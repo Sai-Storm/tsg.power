@@ -286,7 +286,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
 
       <div className="modal-footer">
         <button className="secondary-button" onClick={onClose}>Cancel</button>
-        {isView && <button className="secondary-button" onClick={() => (canPrintDocument(dialog.module, dialog.row) ? printRecordDocument(dialog.module, dialog.row, columns) : printRecordDetails(dialog.row?.[0] || 'Record', columns, values, dialog.row?._record))}>
+        {isView && dialog.module !== 'notifications' && <button className="secondary-button" onClick={() => (canPrintDocument(dialog.module, dialog.row) ? printRecordDocument(dialog.module, dialog.row, columns) : printRecordDetails(dialog.row?.[0] || 'Record', columns, values, dialog.row?._record))}>
           <Download size={15} />{canPrintDocument(dialog.module, dialog.row) ? `Download ${documentLabel(dialog.module)} PDF` : 'Print / Save PDF'}
         </button>}
         {!isView && <button className={type === 'force' ? 'danger-button' : 'primary-button'} disabled={confirmDisabled} onClick={confirm}>{confirmLabel}</button>}

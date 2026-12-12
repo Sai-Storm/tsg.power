@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ClipboardCheck, Clock3, Download, FileText,
-  HandCoins, Landmark, PackageCheck, ReceiptText, ShoppingCart, UsersRound, Wallet,
+  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ClipboardCheck, Download, FileText,
+  HandCoins, Landmark, LayoutDashboard, PackageCheck, ReceiptText, ShoppingCart, UsersRound, Wallet,
 } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
+import PageHeader from '../components/PageHeader.jsx';
 import { moduleInfo } from '../data.js';
 import { normalizeList } from '../lib/records.js';
 import { isAdminRole, isEmployeeRole } from '../lib/roles.js';
@@ -66,21 +67,13 @@ export default function Dashboard({ user }) {
     { label: 'Pending quotations', value: metric(['pendingQuotations', 'pending_quotations', 'quotations.pending']) ?? '—', target: '/quotations', icon: FileText, color: 'teal' },
   ];
   const actions = isAdmin ? ADMIN_ACTIONS : user.role === 'Finance' ? [...FINANCE_ACTIONS, ...STAFF_ACTIONS] : STAFF_ACTIONS;
-  const today = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
 
   return (
     <>
-      <div className="page-heading dashboard-heading">
-        <div>
-          <div className="eyebrow">{isAdmin ? 'COMPANY OVERVIEW' : 'YOUR WORKSPACE'}</div>
-          <h1>{isAdmin ? 'Operations Overview' : 'My work'}</h1>
-          <p>{isAdmin ? 'A clear view of service, finance and customer activity.' : 'Your assigned work and items needing attention.'}</p>
-        </div>
-        <div className="heading-actions">
-          <span className="date-pill"><Clock3 size={15} />{today}</span>
-          <button className="secondary-button" onClick={() => window.print()}><Download size={15} />Export overview</button>
-        </div>
-      </div>
+      <PageHeader icon={LayoutDashboard} title={isAdmin ? 'Operations Overview' : 'My work'}
+        subtitle={isAdmin ? 'A clear view of service, finance and customer activity.' : 'Your assigned work and items needing attention.'}>
+        <button className="secondary-button" onClick={() => window.print()}><Download size={15} />Export overview</button>
+      </PageHeader>
       {dashboardQuery.isError && <div className="dashboard-api-error" role="status">Live summary is temporarily unavailable. Module data remains available below.</div>}
 
       <div className="stat-grid">

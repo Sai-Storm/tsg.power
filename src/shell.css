@@ -1,0 +1,208 @@
+/* ============================================================================
+   App shell refresh: profile card + module search in the sidebar, icon-tile
+   menu, page header cards with live time, summary cards, roomier tables.
+   Loaded after the older stylesheets so these rules win.
+   ========================================================================== */
+.app-shell{
+  --ui-card:#ffffff;--ui-card-2:#f6f8fc;--ui-line:#e2e8f0;--ui-ink:#0f1f36;--ui-muted:#5d6b7e;
+  --ui-accent:#1f63d8;--ui-accent-soft:#e8f0fe;--ui-shadow:0 1px 2px rgba(15,31,54,.05),0 8px 24px rgba(15,31,54,.06);
+  --ui-head:#f1f5fb;
+}
+html[data-theme="dark"] .app-shell{
+  --ui-card:#111f38;--ui-card-2:#0d1a31;--ui-line:#22344f;--ui-ink:#eef3fb;--ui-muted:#9fb0c9;
+  --ui-accent:#5b9bff;--ui-accent-soft:rgba(91,155,255,.14);--ui-shadow:0 1px 2px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.25);
+  --ui-head:#0b172b;
+}
+
+/* ---- Sidebar ------------------------------------------------------------- */
+.app-shell .sidebar{width:280px;padding:0 14px;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#0b1a33 0%,#0a1730 60%,#0b1b36 100%);border-right:1px solid rgba(255,255,255,.06)}
+.app-shell .main-panel{margin-left:280px}
+.app-shell .sidebar .brand{height:auto;padding:18px 6px 14px;border-bottom:0}
+.app-shell .sidebar .brand-logo{height:54px;max-width:180px;object-position:left center}
+
+.side-profile{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:10px;align-items:center;
+  margin:2px 0 12px;padding:14px;border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.03));
+  border:1px solid rgba(255,255,255,.09);color:#eef3fb;transition:border-color .15s,background .15s}
+.side-profile:hover{border-color:rgba(140,180,255,.35);background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.04))}
+.side-avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;overflow:hidden;font-weight:700;font-size:15px;
+  color:#0b1a33;background:linear-gradient(135deg,#9cc2ff,#e6eeff);box-shadow:0 0 0 2px rgba(156,194,255,.55)}
+.side-avatar img{width:100%;height:100%;object-fit:cover}
+.side-profile-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.side-profile-copy b{font-size:15px;font-weight:700;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+.side-profile-copy small{font-size:12.5px;color:#9fb0c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-role{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;
+  background:rgba(4,12,28,.45);font-size:13px;font-weight:700;color:#dce8f8}
+.side-role::before{content:"Role";font-weight:600;color:#9fb0c9}
+
+.app-shell .side-search{position:relative;display:flex;align-items:center;gap:10px;width:auto;height:46px;margin:0 0 6px;padding:0 12px;
+  border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#9fb0c9}
+.app-shell .side-search:focus-within{border-color:rgba(140,180,255,.6);box-shadow:0 0 0 3px rgba(91,155,255,.18)}
+.app-shell .side-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#eef3fb;font-size:14.5px}
+.app-shell .side-search input::placeholder{color:#8496b3}
+.app-shell .side-search>button{border:0;background:none;color:#9fb0c9;display:grid;place-items:center;padding:4px;border-radius:6px;cursor:pointer}
+.app-shell .side-search .module-search-results{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;
+  padding:6px;border-radius:12px;background:#10203d;border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 40px rgba(0,0,0,.4)}
+.app-shell .side-search .module-search-results a{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;color:#dce8f8;font-size:14px}
+.app-shell .side-search .module-search-results a:hover{background:rgba(255,255,255,.07)}
+.app-shell .side-search .module-search-results a span{flex:1}
+.app-shell .side-search .module-search-results>span{padding:10px;color:#9fb0c9;font-size:14px}
+
+.app-shell .nav-list{flex:1;gap:4px;padding:4px 0 10px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.app-shell .nav-section{margin:14px 8px 6px;padding:0;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7f93b3;border:0}
+.app-shell .nav-section-main{margin-top:8px}
+.app-shell .nav-item{position:relative;height:50px;padding:0 10px;gap:12px;border-radius:12px;border:0!important;background:transparent;
+  color:#c7d4e8;font-size:15px;font-weight:600;box-shadow:none!important;transition:background .15s,color .15s}
+.app-shell .nav-item::before,.app-shell .nav-item::after{display:none!important}
+.app-shell .nav-icon{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;
+  background:rgba(255,255,255,.06);color:#b9c9e2;transition:background .15s,color .15s}
+.app-shell .nav-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-shell .nav-item:hover{background:rgba(255,255,255,.05);color:#fff}
+.app-shell .nav-item:hover .nav-icon{background:rgba(255,255,255,.1);color:#fff}
+.app-shell .nav-item.active{background:linear-gradient(90deg,rgba(91,155,255,.22),rgba(91,155,255,.08));color:#fff}
+.app-shell .nav-item.active .nav-icon{background:#2f6fe4;color:#fff;box-shadow:0 6px 14px rgba(47,111,228,.45)}
+.app-shell .nav-item .nav-count{margin-left:auto}
+.app-shell .sidebar-bottom{padding:10px 4px 14px;border-top:1px solid rgba(255,255,255,.06)}
+
+/* ---- Top bar ---------------------------------------------------------------- */
+.app-shell .topbar{background:var(--ui-card);border-bottom:1px solid var(--ui-line);backdrop-filter:none}
+html[data-theme="dark"] .app-shell .topbar{background:rgba(10,20,40,.85);backdrop-filter:blur(12px)}
+
+/* ---- Page header card -------------------------------------------------------- */
+.page-header-card{margin:0 0 18px;padding:20px 22px;border-radius:18px;background:var(--ui-card);border:1px solid var(--ui-line);box-shadow:var(--ui-shadow)}
+.page-header-main{display:flex;align-items:center;gap:16px}
+.page-header-icon{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--ui-accent-soft);color:var(--ui-accent)}
+.page-header-copy{flex:1;min-width:0}
+.page-header-copy h1{margin:0;font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.015em;color:var(--ui-ink)}
+.page-header-copy p{margin:5px 0 0;font-size:14.5px;line-height:1.45;color:var(--ui-muted)}
+.time-pill{flex:none;display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:999px;
+  background:var(--ui-card-2);border:1px solid var(--ui-line);color:var(--ui-ink);font-size:14.5px;white-space:nowrap}
+.time-pill b{font-weight:700}
+.time-pill>span:last-child{color:var(--ui-accent);font-weight:700}
+.time-pill-dot{width:8px;height:8px;border-radius:50%;background:#1fb57a;box-shadow:0 0 0 4px rgba(31,181,122,.18)}
+.time-pill-sep{width:1px;height:18px;background:var(--ui-line)}
+.page-header-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--ui-line)}
+
+/* ---- Summary cards --------------------------------------------------------------- */
+.summary-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.summary-card{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:var(--ui-card);border:1px solid var(--ui-line);box-shadow:var(--ui-shadow)}
+.summary-icon{flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center}
+.summary-card small{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-muted)}
+.summary-card b{display:block;margin-top:2px;font-size:22px;font-weight:700;color:var(--ui-ink)}
+.summary-card em{display:block;font-style:normal;font-size:13px;color:var(--ui-muted)}
+.summary-card.tone-blue .summary-icon{background:rgba(47,111,228,.12);color:#2f6fe4}
+.summary-card.tone-amber .summary-icon{background:rgba(214,150,30,.14);color:#c4861a}
+.summary-card.tone-green .summary-icon{background:rgba(31,181,122,.13);color:#17925f}
+html[data-theme="dark"] .summary-card.tone-blue .summary-icon{color:#8ab4ff}
+html[data-theme="dark"] .summary-card.tone-amber .summary-icon{color:#ffc56b}
+html[data-theme="dark"] .summary-card.tone-green .summary-icon{color:#5fe0a8}
+
+/* ---- List panel and table ---------------------------------------------------------- */
+.app-shell .module-panel{border-radius:18px;background:var(--ui-card);border:1px solid var(--ui-line);box-shadow:var(--ui-shadow)}
+.app-shell .module-table th{background:var(--ui-head);color:var(--ui-muted);font-size:12.5px;letter-spacing:.06em;padding-top:15px;padding-bottom:15px}
+.app-shell .module-table td{font-size:14.5px;padding-top:15px;padding-bottom:15px;border-bottom:1px solid var(--ui-line)}
+.app-shell .module-table th:first-child,.app-shell .module-table td:first-child{background:inherit;box-shadow:none}
+.app-shell .module-table tbody tr:hover td{background:color-mix(in srgb,var(--ui-accent) 6%,transparent)}
+@media (min-width:721px){
+  /* Codes, dates and amounts stay on one line; only descriptive text wraps. */
+  .app-shell .module-table td{white-space:nowrap}
+  .app-shell .module-table td:is([data-label="Purpose"],[data-label="Description"],[data-label="Items"],[data-label="Details"],[data-label="Notification"],[data-label="Title"],[data-label="Customer · machine"],[data-label="Employee / source"],[data-label="Party"]){
+    white-space:normal;min-width:160px;max-width:280px;overflow-wrap:break-word}
+}
+/* One calm surface for the list in both themes (the older theme painted it blue). */
+.app-shell .panel.module-panel,html[data-theme="dark"] .app-shell .panel.module-panel{background:var(--ui-card)!important;border-color:var(--ui-line)!important}
+.app-shell .module-table tbody tr,.app-shell .module-table tbody tr:nth-child(even),
+html[data-theme="dark"] .app-shell .module-table tbody tr,html[data-theme="dark"] .app-shell .module-table tbody tr:nth-child(even){background:transparent!important}
+.app-shell .module-table th:first-child,.app-shell .module-table td:first-child,
+html[data-theme="dark"] .app-shell .module-table th:first-child,html[data-theme="dark"] .app-shell .module-table td:first-child{background:transparent!important;box-shadow:none!important;border-left:0!important}
+.app-shell .module-table thead th,html[data-theme="dark"] .app-shell .module-table thead th{background:var(--ui-head)!important}
+.app-shell .list-toolbar{border-bottom:1px solid var(--ui-line)}
+.app-shell .module-panel .table-footer{border-top:1px solid var(--ui-line);font-size:13.5px}
+/* Sidebar search keeps its dark look in the light theme too. */
+.app-shell .sidebar .side-search,html[data-theme="light"] .app-shell .sidebar .side-search{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.12)!important;box-shadow:none}
+.app-shell .sidebar .side-search input{color:#eef3fb!important}
+
+/* ---- Responsive ------------------------------------------------------------------------ */
+@media (max-width:1150px){
+  .app-shell .sidebar{width:260px}
+  .app-shell .main-panel{margin-left:260px}
+  .summary-cards{gap:10px}
+}
+@media (max-width:900px){
+  .app-shell .sidebar{width:min(320px,88vw)}
+  .app-shell .main-panel{margin-left:0}
+  .summary-cards{grid-template-columns:1fr 1fr}
+  .summary-cards .summary-card:last-child{grid-column:1/-1}
+}
+@media (max-width:650px){
+  .page-header-card{padding:16px}
+  .page-header-main{flex-wrap:wrap;gap:12px}
+  .page-header-icon{width:44px;height:44px}
+  .page-header-copy{flex-basis:calc(100% - 60px)}
+  .page-header-copy h1{font-size:20px}
+  .page-header-copy p{font-size:13.5px}
+  .time-pill{height:36px;font-size:13.5px}
+  .page-header-actions{justify-content:stretch}
+  .page-header-actions>*{flex:1 1 100%}
+  .summary-cards{grid-template-columns:1fr;gap:8px}
+  .summary-card{padding:12px 14px}
+  .summary-card b{font-size:19px}
+}
+
+/* Tighter cells so every column (status and actions included) fits on a laptop screen. */
+@media (min-width:721px){
+  .app-shell .module-table th,.app-shell .module-table td{padding-left:10px;padding-right:10px}
+  .app-shell .module-table td{font-size:14px}
+  .app-shell .module-table th:first-child,.app-shell .module-table td:first-child{padding-left:16px}
+  .app-shell .module-table td:last-child,.app-shell .module-table th:last-child{padding-right:16px}
+  .app-shell .module-table td:is([data-label="Staff member"],[data-label="Requested by"],[data-label="Assigned to"],[data-label="Customer"],[data-label="Supplier"],[data-label="Staff"],[data-label="Name"]){white-space:normal;min-width:110px}
+  .app-shell .module-table td:is([data-label="Purpose"],[data-label="Description"],[data-label="Items"],[data-label="Details"],[data-label="Notification"],[data-label="Title"],[data-label="Customer · machine"],[data-label="Employee / source"],[data-label="Party"]){min-width:130px;max-width:220px}
+  .app-shell .module-table .row-actions{gap:6px}
+  .app-shell .module-table .row-view-button{padding:0 12px}
+}
+
+/* Actions always visible: pinned to the right while the other columns scroll. */
+@media (min-width:721px){
+  .app-shell .module-table th.actions-head,.app-shell .module-table td.actions-cell{position:sticky;right:0;z-index:2;
+    background:var(--ui-card)!important;box-shadow:-14px 0 14px -12px rgba(15,31,54,.28)}
+  html[data-theme="dark"] .app-shell .module-table th.actions-head,html[data-theme="dark"] .app-shell .module-table td.actions-cell{box-shadow:-14px 0 14px -12px rgba(0,0,0,.6)}
+  .app-shell .module-table thead th.actions-head{background:var(--ui-head)!important;z-index:3}
+  .app-shell .module-table tbody tr:hover td.actions-cell{background:color-mix(in srgb,var(--ui-accent) 6%,var(--ui-card))!important}
+  .app-shell .module-panel .table-scroll{overflow-x:auto;scrollbar-width:thin}
+}
+/* Laptop screens: a slimmer sidebar leaves more room for tables. */
+@media (min-width:901px) and (max-width:1500px){
+  .app-shell .sidebar{width:248px}
+  .app-shell .main-panel{margin-left:248px}
+  .app-shell .page-content{padding-left:22px;padding-right:22px}
+}
+
+/* Phones and tablets ------------------------------------------------------------ */
+@media (max-width:900px){
+  /* Search keeps its normal size inside the slide-out menu. */
+  .app-shell .sidebar .side-search{flex:none!important;height:46px!important;min-height:0!important;max-height:46px;width:auto!important;margin:0 0 6px!important;order:0}
+  .app-shell .sidebar .brand{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 4px 12px}
+  .app-shell .sidebar .brand-logo{height:46px!important;max-width:150px!important;width:auto!important}
+  .app-shell .sidebar .close-menu{position:static!important;transform:none!important;flex:none;width:40px;height:40px;color:#c7d4e8;background:rgba(255,255,255,.06);border-radius:10px}
+}
+@media (max-width:650px){
+  /* Two compact summary cards side by side; "last updated" is left out. */
+  .summary-cards{grid-template-columns:1fr 1fr;gap:8px}
+  .summary-cards .summary-card:last-child{display:none}
+  .summary-card{gap:10px;padding:12px}
+  .summary-icon{width:38px;height:38px;border-radius:11px}
+  .summary-card small{font-size:10.5px;letter-spacing:.06em}
+  .summary-card b{font-size:18px}
+  .summary-card em{font-size:12px}
+}
+
+/* Header: time pill and buttons share one line on the right. */
+.page-header-main{flex-wrap:wrap}
+.page-header-side{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-left:auto}
+.page-header-side .page-header-actions{margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:10px}
+.page-header-side .page-header-actions>*{height:42px}
+@media (max-width:650px){
+  .page-header-side{width:100%;justify-content:space-between;margin-left:0}
+  .page-header-side .page-header-actions{width:100%}
+  .page-header-side .page-header-actions>*{flex:1 1 100%}
+}

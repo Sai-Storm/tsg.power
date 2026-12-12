@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import './shell.css';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, Info, DatabaseZap, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
 import { apiRequest } from './api/client.js';
@@ -174,12 +175,28 @@ export default function App() {
         <img className="brand-logo" src="/tsg-logo.png" alt="TSG Power Engineering Co., Ltd." />
         <button className="icon-button close-menu" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18} /></button>
       </div>
-      <div className="nav-label">WORKSPACE</div>
-      <nav className="nav-list">
+      <Link to="/profile" className="side-profile" onClick={() => setMenuOpen(false)} title="My profile">
+        <span className="side-avatar">{user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}</span>
+        <span className="side-profile-copy"><b>{user.name}</b><small>{user.email || user.username}</small></span>
+        <span className="side-role">{user.role}</span>
+      </Link>
+      <div className="global-module-search side-search">
+        <Search size={16} />
+        <input aria-label="Search modules" placeholder="Search modules…" value={globalSearch} onChange={event => setGlobalSearch(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Escape') setGlobalSearch(''); if (event.key === 'Enter' && matchingModules[0]) { navigate(matchingModules[0].path); setGlobalSearch(''); setMenuOpen(false); } }} />
+        {globalSearch && <button aria-label="Clear search" onClick={() => setGlobalSearch('')}><X size={14} /></button>}
+        {globalSearch && <div className="module-search-results">
+          {matchingModules.length
+            ? matchingModules.map(item => <Link key={item.path} to={item.path} onClick={() => { setGlobalSearch(''); setMenuOpen(false); }}><item.icon size={17} /><span>{item.label}</span><ArrowRight size={14} /></Link>)
+            : <span>No matching modules</span>}
+        </div>}
+      </div>
+      <nav className="nav-list" aria-label="Main menu">
+        <div className="nav-section nav-section-main">Main menu</div>
         {navigation.filter(item => item.roles?.includes(user.role)).map((item, i) => (item.section
           ? <div className="nav-section" key={`${item.section}-${i}`}>{item.section}</div>
           : <NavLink key={item.path} to={item.path} end={item.path === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            <item.icon size={18} strokeWidth={1.8} /><span>{item.label}</span>{item.path === '/notifications' && unread > 0 && <i className="nav-count" aria-label={`${unread} unread`}>{unreadLabel}</i>}
+            <span className="nav-icon"><item.icon size={18} strokeWidth={1.9} /></span><span className="nav-text">{item.label}</span>{item.path === '/notifications' && unread > 0 && <i className="nav-count" aria-label={`${unread} unread`}>{unreadLabel}</i>}
           </NavLink>))}
       </nav>
       <div className="sidebar-bottom"><div className="sidebar-version">TSG Management System <span>v1.0.0</span></div></div>
@@ -191,17 +208,6 @@ export default function App() {
         <div className="topbar-left">
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={19} /></button>
           <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} /><b>{currentPage}</b></div>
-        </div>
-        <div className="global-module-search">
-          <Search size={16} />
-          <input aria-label="Search modules" placeholder="Find a module…" value={globalSearch} onChange={event => setGlobalSearch(event.target.value)}
-            onKeyDown={event => { if (event.key === 'Escape') setGlobalSearch(''); if (event.key === 'Enter' && matchingModules[0]) { window.location.assign(matchingModules[0].path); setGlobalSearch(''); } }} />
-          {globalSearch && <button aria-label="Clear search" onClick={() => setGlobalSearch('')}><X size={14} /></button>}
-          {globalSearch && <div className="module-search-results">
-            {matchingModules.length
-              ? matchingModules.map(item => <Link key={item.path} to={item.path} onClick={() => setGlobalSearch('')}><item.icon size={17} /><span>{item.label}</span><ArrowRight size={14} /></Link>)
-              : <span>No matching modules</span>}
-          </div>}
         </div>
         <div className="topbar-right">
           <div className="today-label"><span className="today-dot" />System operational</div>

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Bell, Check, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench } from 'lucide-react';
+import { Activity, BarChart3, Bell, Check, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, ListChecks, MoreHorizontal, Plus, ReceiptText, RefreshCw, Search, Send, ShieldCheck, Trash2, Wrench } from 'lucide-react';
 import { apiRequest, exportModule } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
 import Status from '../components/Status.jsx';
+import PageHeader, { SummaryCards } from '../components/PageHeader.jsx';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import AdvanceExpensesDialog from '../AdvanceExpenses.jsx';
 import { apiEndpoint, initials, isStatus, lookupRecords, normalizeList, requestBody, rowAvatar, toApiRecord } from '../lib/records.js';
@@ -381,8 +382,7 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
   };
 
   return <>
-    <div className="page-heading module-heading">
-      <div><div className="eyebrow">OPERATIONS</div><h1>{info.title}</h1><p>{info.description}</p></div>
+    <PageHeader icon={navigation.find(item => item.path === `/${slug}`)?.icon || LayoutList} title={info.title} subtitle={info.description}>
       {slug === 'advances' && manages && <Link className="secondary-button" to="/advance-overview"><BarChart3 size={15} />Advance overview</Link>}
       {slug === 'accounts' && isAdmin && <button className="secondary-button" onClick={() => setDialog({ type: 'my-account', user })}><ShieldCheck size={15} />My account</button>}
       {slug === 'notifications' && isAdmin && <button className="primary-button" onClick={() => setDialog({ type: 'send-notification', title: 'send' })}><Send size={16} />Send notification</button>}
@@ -390,7 +390,13 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
       {canCreate && slug === 'cash-claims' && <>
         <button className="secondary-button" onClick={() => create('cash-entry')}><Plus size={15} />Cash movement</button>
       </>}
-    </div>
+
+    </PageHeader>
+    <SummaryCards items={[
+      { icon: LayoutList, label: 'Total records', value: listQuery.isLoading ? '…' : totalCount.toLocaleString('en-US'), note: statusFilter ? `Status: ${statusFilter}` : search ? `Matching "${search}"` : 'All records', tone: 'blue' },
+      { icon: ListChecks, label: 'Needs your action', value: listQuery.isLoading ? '…' : visibleRows.filter(row => workflowActions(slug, row, info.columns, user.role).length).length, note: 'On this page', tone: 'amber' },
+      { icon: RefreshCw, label: 'Last updated', value: listQuery.dataUpdatedAt ? new Date(listQuery.dataUpdatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '—', note: 'Refreshes automatically', tone: 'green' },
+    ]} />
 
     {slug === 'jobs' && <div className="job-stage-strip">
       {[['Draft', Wrench], ['Scheduled', Clock3], ['In Progress', Activity], ['On Hold', Bell], ['Completed', Check], ['Invoice Generated', ReceiptText]].map(([stage, Icon]) => <button key={stage} className={statusFilter === stage ? 'selected' : ''} onClick={() => { setStatusFilter(statusFilter === stage ? '' : stage); setPage(1); }}>
