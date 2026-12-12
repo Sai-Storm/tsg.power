@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, BarChart3, BriefcaseBusiness, CheckCircle2, Download, Eye, EyeOff, KeyRound, ShieldCheck, Wallet, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, Eye, EyeOff, KeyRound, ShieldCheck, WifiOff, X } from 'lucide-react';
 import { sendPasswordReset } from '../api/auth.js';
 import './auth.css';
 
@@ -118,12 +118,6 @@ function useInstallPrompt() {
   return { canInstall: available, installed, install };
 }
 
-const HIGHLIGHTS = [
-  [BriefcaseBusiness, 'Jobs & field service', 'Quotations, job orders, service reports and materials.'],
-  [Wallet, 'Advances & expense claims', 'Request, record receipts, approve and settle.'],
-  [BarChart3, 'Cash & reports', 'Cash board, receivables and management reports.'],
-];
-
 export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLoginNotice, notice }) {
   const [mode, setMode] = useState('signin');           // 'signin' | 'forgot'
   const [email, setEmail] = useState('');
@@ -191,25 +185,12 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
     <div className="auth-page">
       <aside className="auth-brand">
         <div className="auth-brand-grid" aria-hidden="true" />
-        <img className="auth-brand-logo" src="/tsg-logo.png" alt="TSG Power Engineering Co., Ltd." />
-        <div className="auth-brand-copy">
-          <p className="auth-kicker">TSG Management System</p>
-          <h1>Operations, field service and finance in one place.</h1>
-          <ul className="auth-highlights">
-            {HIGHLIGHTS.map(([Icon, title, text]) => (
-              <li key={title}>
-                <span className="auth-highlight-icon"><Icon size={18} /></span>
-                <span><b>{title}</b><small>{text}</small></span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="auth-brand-foot">© {new Date().getFullYear()} TSG Power Engineering Co., Ltd.</p>
+        <img className="auth-brand-mark" src="/tsg-mark.png" alt="TSG Power Engineering" />
       </aside>
 
       <main className="auth-main">
         <div className="auth-card">
-          <img className="auth-mobile-logo" src="/tsg-logo.png" alt="TSG Power Engineering Co., Ltd." />
+          <img className="auth-mobile-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
 
           {mode === 'signin' ? <>
             <header className="auth-head">

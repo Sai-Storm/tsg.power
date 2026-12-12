@@ -126,3 +126,9 @@ html[data-theme="dark"] .auth-error{color:#ff8a7d}
 .auth-brand-logo{filter:brightness(0) invert(1)}
 .auth-mobile-logo,.auth-logo-always{background:none!important;padding:0!important;box-sizing:border-box;filter:none}
 html[data-theme="dark"] .auth-mobile-logo,html[data-theme="dark"] .auth-logo-always{filter:brightness(0) invert(1)}
+
+/* Brand panel shows only the T mark, centred. */
+.auth-brand{justify-content:center;align-items:center}
+.auth-brand-mark{width:min(46%,300px);height:auto;filter:brightness(0) invert(1) drop-shadow(0 18px 40px rgba(2,10,30,.45));opacity:.95}
+/* Small T mark above the form on phones and on the reset page. */
+.auth-mobile-logo,.auth-logo-always{width:56px!important;height:auto;margin:0 auto 22px}

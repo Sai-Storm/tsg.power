@@ -54,7 +54,7 @@ export default function ResetPassword({ onDone }) {
     <div className="auth-page auth-page-single">
       <main className="auth-main">
         <div className="auth-card">
-          <img className="auth-mobile-logo auth-logo-always" src="/tsg-logo.png" alt="TSG Power Engineering Co., Ltd." />
+          <img className="auth-mobile-logo auth-logo-always" src="/tsg-mark.png" alt="TSG Power Engineering" />
 
           {state === 'checking' && <header className="auth-head"><h2>Checking your link…</h2><p>One moment.</p></header>}
 
