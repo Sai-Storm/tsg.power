@@ -69,6 +69,17 @@ export async function signInWithPassword(email, password) {
   return loadProfile(data.user);
 }
 
+// Emails a link to set a new password. The link opens /reset-password.
+// Supabase answers the same way whether or not the email has an account,
+// so this never reveals who is registered.
+export async function sendPasswordReset(email) {
+  const client = requireSupabase();
+  const { error } = await client.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/reset-password`,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function signOut() {
   if (!supabase) return;
   await supabase.auth.signOut();

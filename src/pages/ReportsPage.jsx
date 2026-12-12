@@ -57,9 +57,9 @@ const reportCatalog = [
   {
     id: 'cash-book',
     title: 'Cash Book',
-    description: 'Receipts, payments and transaction references.',
+    description: 'Every cash movement in date order with a running balance.',
     icon: WalletIcon,
-    source: 'cash-claims',
+    source: 'cash-book',
   },
   {
     id: 'income-expense',

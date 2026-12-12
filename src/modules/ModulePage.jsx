@@ -39,6 +39,8 @@ const SUCCESS = {
 const STATUS_CHOICES = {
   invoices: () => ['Draft', 'Issued', 'Cancelled', 'Void'],
   'service-reports': admin => (admin ? null : ['Draft', 'Submitted']),
+  // Jobs are closed with "Close job", which records the payment.
+  jobs: () => ['Draft', 'New', 'Assigned', 'Scheduled', 'In Progress', 'On Hold', 'Waiting for Parts', 'Completed', 'Invoice Generated', 'Cancelled'],
 };
 function limitStatusChoices(dialog, isAdmin) {
   const allowed = STATUS_CHOICES[dialog?.module]?.(isAdmin);
@@ -57,7 +59,7 @@ export default function ModuleRoute({ user, notify }) {
   const { pathname } = location;
   const slug = pathname.replace(/^\//, '');
   const info = moduleInfo[slug];
-  if (!info) return <Navigate to="/" replace />;
+  if (!info || info.reportOnly) return <Navigate to="/" replace />;
   const item = navigation.find(n => n.path === pathname);
   if (item && !item.roles.includes(user.role)) return <Navigate to="/" replace />;
   const initialCreateForm = location.state?.openCreate ? (location.state.form || slug) : null;

@@ -88,6 +88,30 @@ or your own domain) in Supabase → Authentication → URL Configuration: set it
 **Site URL** and add `https://<that-address>/**` to **Redirect URLs**, or Google sign-in
 will send people back to the old site.
 
+**Publish only after the tests pass (recommended).** Cloudflare's own Git builds publish
+every push, even one that fails the checks. The `deploy-app` job in
+`.github/workflows/ci.yml` publishes only after lint, build, database and browser tests
+pass. To switch to it:
+
+1. Cloudflare → **My Profile → API Tokens → Create Token → "Edit Cloudflare Workers"**
+   template. Copy the token. Your **Account ID** is on the Workers & Pages overview page.
+2. GitHub → **Settings → Secrets and variables → Actions**:
+   - secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `VITE_SUPABASE_URL`,
+     `VITE_SUPABASE_ANON_KEY` (the `sb_publishable_…` key);
+   - variable `CF_DEPLOY` = `true`.
+3. Cloudflare → **erp → Settings → Build** → disconnect the Git repository, so the app is
+   not published twice.
+
+## Password reset
+
+**Forgot password?** on the sign-in page emails a link that opens `/reset-password`, where
+the person chooses a new password. It works for accounts the administrator created; it never
+reveals whether an email has an account. The address must be allowed in Supabase →
+Authentication → URL Configuration (`https://<app-address>/**` covers it).
+Supabase's built-in email service sends only a few emails per hour; for daily use set up your
+own email sender in Supabase → **Authentication → Emails → SMTP Settings** (for example
+Resend, the same service the alert emails use).
+
 ## How it works
 
 - `supabase/migrations/` creates the PostgreSQL schema, display views, indexes, triggers, document numbering, RLS policies, storage bucket and workflow RPCs.

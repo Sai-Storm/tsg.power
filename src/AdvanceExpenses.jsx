@@ -205,8 +205,7 @@ export default function AdvanceExpensesDialog({ row, readOnly, isAdmin, isFinanc
           <div className="advx-title"><h2>{advance?.number || row?.[0]}</h2>{advance && <span className={statusClass(isOpen(status) ? 'in progress' : status)}>{stageLabel(status)}</span>}{isClaim && <span className="advx-status advx-status-claim">Expense claim</span>}</div>
           <p className="advx-sub">
             <Briefcase size={15} />{isClaim && !jobNumber ? <b>Office expenses (no job order)</b> : <>Job <b>{jobNumber || 'not linked'}</b></>}
-            {advance?.staff_name && advance.staff_name !== '—' && <> · {advance.staff_name}</>}
-            {advance?.purpose && advance.purpose !== '—' && <> · {advance.purpose}</>}
+            {(() => { const rest = [advance?.staff_name, advance?.purpose].filter(value => value && value !== '—'); return rest.length ? <span className="advx-sub-rest">{rest.join(' · ')}</span> : null; })()}
           </p>
         </div>
         <button className="advx-close" onClick={onClose} aria-label="Close dialog" disabled={busy}><X size={20} /></button>
@@ -316,7 +315,7 @@ export default function AdvanceExpensesDialog({ row, readOnly, isAdmin, isFinanc
       </div>
 
       <footer className="advx-foot">
-        <button className="advx-btn" onClick={onClose} disabled={busy}>Close</button>
+        <button className="advx-btn advx-foot-close" onClick={onClose} disabled={busy}>Close</button>
         {canCancel && <button className="advx-btn danger" disabled={busy} onClick={cancelClaim}><Trash2 size={16} />Cancel claim</button>}
         {canRecord && <button className="advx-btn primary" disabled={busy || formDirty || !drafts.length || waiting.length > 0} title={waiting.length ? 'Some expenses are still on this device. Upload them first.' : formDirty ? 'Save or clear the expense you are typing first' : drafts.length ? '' : 'Save at least one expense first'} onClick={submitSettlement}><Send size={16} />Submit to manager{drafts.length ? ` (${drafts.length})` : ''}</button>}
         {canReview && <><button className="advx-btn" disabled={busy} onClick={() => decide('return')}><CornerUpLeft size={16} />Return to staff</button><button className="advx-btn primary" disabled={busy} onClick={() => decide('approve')}><Check size={16} />Approve settlement</button></>}

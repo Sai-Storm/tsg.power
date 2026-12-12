@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowRight, Download, Eye, EyeOff, KeyRound, ShieldCheck, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, BarChart3, BriefcaseBusiness, CheckCircle2, Download, Eye, EyeOff, KeyRound, ShieldCheck, Wallet, WifiOff, X } from 'lucide-react';
+import { sendPasswordReset } from '../api/auth.js';
+import './auth.css';
 
 // Server messages -> words people understand, with what to do next.
 export function describeLoginError(message = '') {
   const text = String(message);
   if (/invalid login credentials|invalid_credentials|invalid grant/i.test(text)) {
-    return { kind: 'credentials', title: 'Wrong email or password', message: 'Check both and try again. If you forgot your password, ask your administrator to reset it.' };
+    return { kind: 'credentials', title: 'Wrong email or password', message: 'Check both and try again, or use "Forgot password?" to set a new one.' };
   }
   // Only administrators create accounts; Supabase reports a refused new
   // account in one of these ways.
@@ -116,31 +118,53 @@ function useInstallPrompt() {
   return { canInstall: available, installed, install };
 }
 
+const HIGHLIGHTS = [
+  [BriefcaseBusiness, 'Jobs & field service', 'Quotations, job orders, service reports and materials.'],
+  [Wallet, 'Advances & expense claims', 'Request, record receipts, approve and settle.'],
+  [BarChart3, 'Cash & reports', 'Cash board, receivables and management reports.'],
+];
+
 export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLoginNotice, notice }) {
+  const [mode, setMode] = useState('signin');           // 'signin' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [failed, setFailed] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const passwordRef = useRef(null);
   const wrongCredentials = Boolean(notice) && describeLoginError(notice.message).kind === 'credentials';
   const [googleBusy, setGoogleBusy] = useState(false);
   const { canInstall, installed, install } = useInstallPrompt();
   const [installMessage, setInstallMessage] = useState('');
+
   const submit = async e => {
     e.preventDefault();
     setBusy(true);
     onClearLoginNotice();
     try {
       await onLogin({ email: email.trim(), password });
-      // Success: the app opens the dashboard straight away, no message.
+      // Success: the app opens the dashboard straight away.
     } catch (err) {
       onLoginError(err.message || 'Could not sign in. Check your details and try again.');
       setFailed(count => count + 1);
       setPassword('');
       setBusy(false);
       window.setTimeout(() => passwordRef.current?.focus(), 60);
+    }
+  };
+  const requestReset = async e => {
+    e.preventDefault();
+    setBusy(true);
+    onClearLoginNotice();
+    try {
+      await sendPasswordReset(email.trim());
+      setResetSent(true);
+    } catch (err) {
+      onLoginError(err.message || 'Could not send the reset email. Try again in a minute.');
+    } finally {
+      setBusy(false);
     }
   };
   const google = async () => {
@@ -155,124 +179,123 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
   };
   const handleInstall = async () => {
     setInstallMessage('');
-    if (canInstall) {
-      await install();
-      return;
-    }
+    if (canInstall) { await install(); return; }
     const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    setInstallMessage(
-      iOS
-        ? 'On iPhone or iPad: tap the Share button, then choose Add to Home Screen.'
-        : 'Open your browser menu and choose Install app or Add to Home screen.',
-    );
+    setInstallMessage(iOS
+      ? 'On iPhone or iPad: tap Share, then Add to Home Screen.'
+      : 'Open your browser menu and choose Install app or Add to Home screen.');
   };
+  const switchMode = next => { onClearLoginNotice(); setResetSent(false); setMode(next); };
+
   return (
-    <div className="login-screen">
-      <div className="login-art">
-        <div className="login-art-grid" />
-        <div className="login-art-content">
-          <div className="login-logo-stage">
-            <span className="login-ring r1" aria-hidden="true" />
-            <span className="login-ring r2" aria-hidden="true" />
-            <div className="login-logo-wrap">
-              <img className="login-center-logo" src="/tsg-mark.png" alt="TSG" />
-            </div>
-          </div>
+    <div className="auth-page">
+      <aside className="auth-brand">
+        <div className="auth-brand-grid" aria-hidden="true" />
+        <img className="auth-brand-logo" src="/tsg-logo.png" alt="TSG Power Engineering Co., Ltd." />
+        <div className="auth-brand-copy">
+          <p className="auth-kicker">TSG Management System</p>
+          <h1>Operations, field service and finance in one place.</h1>
+          <ul className="auth-highlights">
+            {HIGHLIGHTS.map(([Icon, title, text]) => (
+              <li key={title}>
+                <span className="auth-highlight-icon"><Icon size={18} /></span>
+                <span><b>{title}</b><small>{text}</small></span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-      <div className="login-side">
-        <div className="login-form-wrap">
-          <div className="mobile-login-mark">
-            <span className="login-mobile-wrap">
-              <img className="login-mobile-logo" src="/tsg-mark.png" alt="TSG" />
-            </span>
-          </div>
-          <div className="eyebrow">WELCOME BACK</div>
-          <h2>Sign in</h2>
-          <p className="login-subtitle">Use your account to continue.</p>
-          <form onSubmit={submit} key={failed} className={failed ? 'login-form-shake' : undefined}>
-            <label>
-              Email
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="Enter your email"
-              />
-            </label>
-            <div className="login-field">
-              <label htmlFor="login-password">Password</label>
-              <span className={`password-field${wrongCredentials ? ' is-invalid' : ''}`}>
-                <input
-                  ref={passwordRef}
-                  id="login-password"
-                  aria-describedby={capsLock ? 'login-caps' : undefined}
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  aria-invalid={wrongCredentials || undefined}
-                  onChange={e => { setPassword(e.target.value); if (notice) onClearLoginNotice(); }}
-                  onKeyUp={e => setCapsLock(Boolean(e.getModifierState?.('CapsLock')))}
-                  onBlur={() => setCapsLock(false)}
-                  placeholder="Enter password"
-                />
-                <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide characters' : 'Show characters'} aria-pressed={showPassword} title={showPassword ? 'Hide password' : 'Show password'}>
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </span>
-              {capsLock && <small id="login-caps" className="login-hint"><AlertTriangle size={13} />Caps Lock is on</small>}
-            </div>
-            <button className="primary-button login-submit" disabled={busy} aria-busy={busy}>
-              {busy ? <><span className="login-spinner" aria-hidden="true" />Signing in…</> : <>Sign in<ArrowRight size={16} /></>}
-            </button>
-          </form>
-          <div className="login-divider">
-            <span />
-            OR
-            <span />
-          </div>
-          <button type="button" className="google-signin" onClick={google} disabled={googleBusy}>
-            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-              <path
-                fill="#FFC107"
-                d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"
-              />
-              <path
-                fill="#FF3D00"
-                d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
-              />
-              <path
-                fill="#4CAF50"
-                d="M24 44c5.2 0 10-2 13.6-5.2l-6.3-5.3C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"
-              />
-              <path
-                fill="#1976D2"
-                d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.5l6.3 5.3C37 39.2 44 34 44 24c0-1.3-.1-2.3-.4-3.5z"
-              />
-            </svg>
-            {googleBusy ? 'Opening Google…' : 'Continue with Google'}
-          </button>
-          {!installed && (
-            <div className="install-app-row">
-              <button type="button" className="install-app-button" onClick={handleInstall}>
-                <Download size={18} />
-                <span>
-                  <b>Install app</b>
-                  <small>Add TSG to your home screen</small>
+        <p className="auth-brand-foot">© {new Date().getFullYear()} TSG Power Engineering Co., Ltd.</p>
+      </aside>
+
+      <main className="auth-main">
+        <div className="auth-card">
+          <img className="auth-mobile-logo" src="/tsg-logo.png" alt="TSG Power Engineering Co., Ltd." />
+
+          {mode === 'signin' ? <>
+            <header className="auth-head">
+              <h2>Sign in</h2>
+              <p>Use the account your administrator created for you.</p>
+            </header>
+
+            <form onSubmit={submit} key={failed} className={`auth-form${failed ? ' login-form-shake' : ''}`}>
+              <div className="auth-field">
+                <label htmlFor="login-email">Email</label>
+                <input id="login-email" type="email" required autoComplete="email" inputMode="email"
+                  value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" />
+              </div>
+              <div className="auth-field">
+                <div className="auth-label-row">
+                  <label htmlFor="login-password">Password</label>
+                  <button type="button" className="auth-link" onClick={() => switchMode('forgot')}>Forgot password?</button>
+                </div>
+                <span className={`password-field${wrongCredentials ? ' is-invalid' : ''}`}>
+                  <input
+                    ref={passwordRef}
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    aria-invalid={wrongCredentials || undefined}
+                    aria-describedby={capsLock ? 'login-caps' : undefined}
+                    onChange={e => { setPassword(e.target.value); if (notice) onClearLoginNotice(); }}
+                    onKeyUp={e => setCapsLock(Boolean(e.getModifierState?.('CapsLock')))}
+                    onBlur={() => setCapsLock(false)}
+                    placeholder="Enter your password"
+                  />
+                  <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide characters' : 'Show characters'} aria-pressed={showPassword} title={showPassword ? 'Hide password' : 'Show password'}>
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
                 </span>
+                {capsLock && <small id="login-caps" className="login-hint"><AlertTriangle size={13} />Caps Lock is on</small>}
+              </div>
+              <button className="auth-primary" disabled={busy} aria-busy={busy}>
+                {busy ? <><span className="login-spinner" aria-hidden="true" />Signing in…</> : <>Sign in<ArrowRight size={17} /></>}
               </button>
-              {installMessage && <p className="install-app-note">{installMessage}</p>}
-            </div>
-          )}
-          <div className="login-security">
-            <ShieldCheck size={15} /> Secure sign-in · Accounts managed by your administrator
-          </div>
+            </form>
+
+            <div className="auth-divider"><span>or</span></div>
+            <button type="button" className="auth-google" onClick={google} disabled={googleBusy}>
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z" />
+                <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+                <path fill="#4CAF50" d="M24 44c5.2 0 10-2 13.6-5.2l-6.3-5.3C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+                <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.5l6.3 5.3C37 39.2 44 34 44 24c0-1.3-.1-2.3-.4-3.5z" />
+              </svg>
+              {googleBusy ? 'Opening Google…' : 'Continue with Google'}
+            </button>
+          </> : <>
+            <header className="auth-head">
+              <h2>Reset password</h2>
+              <p>Enter your work email. We will send you a link to set a new password.</p>
+            </header>
+            {resetSent ? (
+              <div className="auth-success" role="status">
+                <CheckCircle2 size={20} />
+                <span><b>Check your email</b>If <strong>{email.trim()}</strong> has an account, a reset link is on its way. It can take a few minutes; also look in spam.</span>
+              </div>
+            ) : (
+              <form onSubmit={requestReset} className="auth-form">
+                <div className="auth-field">
+                  <label htmlFor="reset-email">Email</label>
+                  <input id="reset-email" type="email" required autoComplete="email" inputMode="email"
+                    value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" />
+                </div>
+                <button className="auth-primary" disabled={busy} aria-busy={busy}>
+                  {busy ? <><span className="login-spinner" aria-hidden="true" />Sending…</> : <>Send reset link<ArrowRight size={17} /></>}
+                </button>
+              </form>
+            )}
+            <button type="button" className="auth-back" onClick={() => switchMode('signin')}><ArrowLeft size={16} />Back to sign in</button>
+          </>}
+
+          <footer className="auth-card-foot">
+            <span><ShieldCheck size={15} />Accounts are created by your administrator.</span>
+            {!installed && <button type="button" className="auth-link" onClick={handleInstall}><Download size={15} />Install app</button>}
+          </footer>
+          {installMessage && <p className="auth-install-note">{installMessage}</p>}
         </div>
-        <div className="login-copyright">© 2026 TSG</div>
-      </div>
+      </main>
     </div>
   );
 }

@@ -95,3 +95,32 @@ jobs:
       - run: supabase db push --password "$SUPABASE_DB_PASSWORD"
       - run: supabase functions deploy deliver-messages --project-ref "$SUPABASE_PROJECT_ID"
       - run: supabase functions deploy admin-users --project-ref "$SUPABASE_PROJECT_ID"
+
+  deploy-app:
+    name: Publish the app to Cloudflare
+    # Publishes only after lint, build, database tests and browser tests pass,
+    # and after the database update (when that job is turned on).
+    # Off until you turn it on: set the repository variable CF_DEPLOY=true and the
+    # secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, VITE_SUPABASE_URL,
+    # VITE_SUPABASE_ANON_KEY. Then switch off Cloudflare's own Git builds so the
+    # app is not published twice (see README "Hosting on Cloudflare").
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CF_DEPLOY == 'true'
+      && needs.app.result == 'success' && needs.database.result == 'success' && needs.browser.result == 'success'
+      && needs.deploy-database.result != 'failure' && needs.deploy-database.result != 'cancelled'
+    runs-on: ubuntu-latest
+    needs: [app, database, browser, deploy-database]
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx wrangler deploy

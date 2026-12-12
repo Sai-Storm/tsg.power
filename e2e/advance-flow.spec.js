@@ -12,6 +12,8 @@ const accounts = {
   admin: { email: env('E2E_ADMIN_EMAIL'), password: env('E2E_ADMIN_PASSWORD') },
   finance: { email: env('E2E_FINANCE_EMAIL'), password: env('E2E_FINANCE_PASSWORD') },
 };
+// Finance work is done by Admin unless a separate finance account is given.
+if (!accounts.finance.email) accounts.finance = accounts.admin;
 const ready = Object.values(accounts).every(a => a.email && a.password);
 const purpose = `E2E advance ${Date.now()}`;
 const AMOUNT = '1000';
@@ -19,7 +21,7 @@ const AMOUNT = '1000';
 const RECEIPT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 test.describe.configure({ mode: 'serial' });
-test.skip(!ready, 'Set E2E_STAFF_*, E2E_ADMIN_* and E2E_FINANCE_* to run the advance workflow.');
+test.skip(!ready, 'Set E2E_STAFF_* and E2E_ADMIN_* (E2E_FINANCE_* optional) to run the advance workflow.');
 
 async function signIn(browser, who) {
   const context = await browser.newContext();

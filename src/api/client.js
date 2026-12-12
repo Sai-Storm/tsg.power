@@ -151,7 +151,7 @@ const REPORT_SOURCES = {
   'machine-service-history': 'machines',
   'invoice-register': 'invoices',
   'receivables-aging': 'invoices',
-  'cash-book': 'cash-claims',
+  'cash-book': 'cash-book',
   'income-expense': 'cash-claims',
   'advance-outstanding': 'advances',
   'expense-claims': 'staff-claims',
@@ -178,6 +178,7 @@ const PRINT_COLUMNS = {
   advances: ['advance', 'staff_name', 'issued', 'job_order', 'purpose', 'amount', 'spent', 'balance', 'to_reimburse', 'status'],
   'my-advances': ['advance', 'job_order', 'issued', 'purpose', 'amount', 'spent', 'balance', 'to_reimburse', 'status'],
   'my-claims': ['claim', 'date', 'purpose', 'job_order', 'claimed', 'approved', 'paid', 'status'],
+  'cash-book': ['date', 'source', 'reference', 'job_order', 'party', 'description', 'cash_in', 'cash_out', 'balance'],
   'staff-claims': ['claim', 'staff_name', 'date', 'job_order', 'purpose', 'claimed', 'approved', 'to_pay', 'status'],
   'cash-entries': ['number', 'type', 'date', 'account', 'counterparty', 'job_order', 'amount', 'method', 'status', 'description'],
   staff: ['staff_member', 'employee_id', 'designation', 'phone', 'email', 'active_jobs', 'status'],
@@ -388,6 +389,13 @@ async function sendNotification(payload = {}) {
 }
 
 async function listResource(resource, params) {
+  // Cash book: every cash movement with a running balance (finance/admin only).
+  if (resource === 'cash-book') {
+    const rows = await rpc('cash_book', { p_from: params.get('from') || null, p_to: params.get('to') || null }) || [];
+    const limit = Math.max(1, Number(params.get('limit')) || rows.length || 1);
+    const page = Math.max(1, Number(params.get('page')) || 1);
+    return { items: rows.slice((page - 1) * limit, page * limit), total: rows.length };
+  }
   const view = READ_VIEW[resource] || resource;
   let query = supabase.from(view).select('*', { count: 'exact' });
   // Everyone's inbox is their own, admins included (admins may read all rows).

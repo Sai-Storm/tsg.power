@@ -8,6 +8,7 @@ import { isSupabaseConfigured } from './api/supabase.js';
 import { navigation } from './data.js';
 import { AskHost } from './components/AskDialog.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import { initials } from './lib/records.js';
 import { initialUser, oauthErrorFromUrl } from './lib/session.js';
 import { isAdminRole, isFinanceRole } from './lib/roles.js';
@@ -147,6 +148,12 @@ export default function App() {
     return () => { active = false; listener.unsubscribe(); };
   }, []);
 
+  // Opened from the password-reset email: choose a new password first.
+  if (location.pathname === '/reset-password') return <ResetPassword onDone={saved => {
+    if (!saved) { endSession().catch(() => {}); ['tsg_user', 'tsg_token', 'tsg_refresh_token'].forEach(key => sessionStorage.removeItem(key)); setUser(null); }
+    navigate('/', { replace: true });
+    if (saved) notify('Password changed.');
+  }} />;
   if (!user && authChecking) return <div className="login-screen" style={{ display: 'grid', placeItems: 'center' }} aria-busy="true"><img src="/tsg-mark.png" alt="TSG" style={{ width: 72, opacity: 0.9 }} /></div>;
   if (!user) return <>
     <Login onLogin={login} onGoogleLogin={loginWithGoogle} onLoginError={showLoginNotice} onClearLoginNotice={() => setLoginNotice(null)} notice={loginNotice} />
