@@ -185,7 +185,11 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
     <div className="auth-page">
       <aside className="auth-brand">
         <div className="auth-brand-grid" aria-hidden="true" />
-        <img className="auth-brand-mark" src="/tsg-mark.png" alt="TSG Power Engineering" />
+        <div className="auth-mark-stage">
+          <span className="auth-mark-halo" aria-hidden="true" />
+          <span className="auth-mark-ring" aria-hidden="true" />
+          <img className="auth-brand-mark" src="/tsg-mark.png" alt="TSG Power Engineering" />
+        </div>
       </aside>
 
       <main className="auth-main">

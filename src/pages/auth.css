@@ -132,3 +132,33 @@ html[data-theme="dark"] .auth-mobile-logo,html[data-theme="dark"] .auth-logo-alw
 .auth-brand-mark{width:min(46%,300px);height:auto;filter:brightness(0) invert(1) drop-shadow(0 18px 40px rgba(2,10,30,.45));opacity:.95}
 /* Small T mark above the form on phones and on the reset page. */
 .auth-mobile-logo,.auth-logo-always{width:56px!important;height:auto;margin:0 auto 22px}
+
+/* T mark animation: a slow float with a gentle 3D sway, a breathing glow
+   behind it and a light ring. Stays still when the device asks for less motion. */
+.auth-mark-stage{position:relative;display:grid;place-items:center;width:min(52%,340px);aspect-ratio:1;perspective:900px}
+.auth-mark-stage .auth-brand-mark{position:relative;z-index:2;width:88%;
+  animation:auth-mark-enter .9s cubic-bezier(.2,.8,.2,1) both,auth-mark-float 7s ease-in-out .9s infinite;
+  transform-style:preserve-3d;will-change:transform}
+.auth-mark-halo{position:absolute;inset:8%;border-radius:50%;z-index:0;
+  background:radial-gradient(circle,rgba(95,155,255,.45) 0%,rgba(66,133,244,.16) 45%,transparent 70%);
+  filter:blur(6px);animation:auth-mark-glow 7s ease-in-out infinite}
+.auth-mark-ring{position:absolute;inset:-4%;border-radius:50%;z-index:1;border:1px solid rgba(160,195,255,.22);
+  border-top-color:rgba(160,195,255,.65);animation:auth-mark-spin 18s linear infinite}
+@keyframes auth-mark-enter{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:.95;transform:none}}
+@keyframes auth-mark-float{
+  0%,100%{transform:translate3d(0,0,0) rotateY(0deg) rotateZ(0deg)}
+  25%{transform:translate3d(0,-14px,0) rotateY(10deg) rotateZ(-1deg)}
+  50%{transform:translate3d(0,-4px,0) rotateY(0deg) rotateZ(0deg)}
+  75%{transform:translate3d(0,-16px,0) rotateY(-10deg) rotateZ(1deg)}}
+@keyframes auth-mark-glow{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes auth-mark-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  .auth-mark-stage .auth-brand-mark,.auth-mark-halo,.auth-mark-ring{animation:none}
+}
+/* Small T on phones and the reset page: a subtle float too. */
+.auth-mobile-logo,.auth-logo-always{animation:auth-mini-float 6s ease-in-out infinite}
+@keyframes auth-mini-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.auth-mobile-logo,.auth-logo-always{animation:none}}
+/* Keep the floating T inside its ring. */
+.auth-mark-stage .auth-brand-mark{width:70%}
+.auth-mark-ring{inset:-6%}
