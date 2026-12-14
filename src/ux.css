@@ -160,3 +160,17 @@ html[data-theme="dark"] .so-action b{color:#ffc56b}
 
 /* Dashboard "Recent job orders": first column no longer touches the card edge. */
 .app-shell .dashboard-table th:first-child,.app-shell .dashboard-table td:first-child{padding-left:14px}
+
+/* ---- Top bar: solid, so page content never shows through it when scrolling ---- */
+html[data-theme] .app-shell .topbar{position:sticky;top:0;z-index:40;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-theme="light"] .app-shell .topbar{background:linear-gradient(115deg,#ffffff,#eef5ff 60%,#e4efff)!important;border-bottom-color:#dbe6f3}
+html[data-theme="dark"] .app-shell .topbar{background:linear-gradient(100deg,#0a1a3a,#0d2c5c 55%,#123c7c)!important}
+
+/* ---- Insight pages (job profitability, management report) ---- */
+.ins-month{height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--ui-line);background:var(--ui-card-2);color:var(--ui-ink);font:inherit;font-size:14.5px;color-scheme:light dark}
+.ins-howto{margin-top:12px;font-size:14px;color:var(--ui-muted)}
+.ins-howto summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:var(--ui-accent);list-style:none}
+.ins-howto summary::-webkit-details-marker{display:none}
+.ins-howto p{margin:8px 0 0;line-height:1.5;max-width:760px}
+/* Week/Month toggle sits in the shared header. */
+.page-header-actions .ts-toggle{height:auto!important}

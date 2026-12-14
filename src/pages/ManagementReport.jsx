@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { FileBarChart, Info } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
-import { printManagementReport } from '../lib/managementPdf.js';
+import PageHeader from '../components/PageHeader.jsx';
 import '../insights.css';
 
 // One page per month: what was invoiced and collected, what was spent, cash,
@@ -10,7 +10,6 @@ import '../insights.css';
 
 const money = value => `${Math.round(Number(value) || 0).toLocaleString('en-US')} MMK`;
 const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); };
-const monthName = ym => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
 export default function ManagementReport() {
   const [month, setMonth] = useState(lastMonth);
@@ -24,13 +23,9 @@ export default function ManagementReport() {
   const maxJob = Math.max(1, ...jobs.map(j => Math.abs(Number(j.margin) || 0)));
 
   return <div className="ins-root">
-    <div className="page-heading ins-heading">
-      <div><div className="eyebrow">MANAGEMENT</div><h1>Management report</h1><p>The month at a glance. A notification reminds you on the 1st when last month is ready.</p></div>
-      <div className="ins-actions">
-        <label className="ins-filters" style={{ alignItems: 'center' }}><input type="month" value={month} max={new Date().toISOString().slice(0, 7)} onChange={e => e.target.value && setMonth(e.target.value)} aria-label="Month" /></label>
-        <button className="ins-btn primary" disabled={!query.data} onClick={() => printManagementReport(monthName(month), r)}><Download size={16} />Save as PDF</button>
-      </div>
-    </div>
+    <PageHeader icon={FileBarChart} title="Management report" subtitle="The month at a glance. A notification reminds you on the 1st when last month is ready.">
+      <input className="ins-month" type="month" value={month} max={new Date().toISOString().slice(0, 7)} onChange={e => e.target.value && setMonth(e.target.value)} aria-label="Month" />
+    </PageHeader>
     {query.isError && <p className="ins-error">{query.error?.message}</p>}
     {query.isLoading && <p className="ins-empty">Loading…</p>}
 
@@ -69,7 +64,9 @@ export default function ManagementReport() {
             </tr>; })}</tbody>
           </table></div>}
         </section>
-      <p className="ins-hint">Revenue counts invoices dated in the month. Costs are approved/paid expenses dated in the month plus materials issued to the job at cost price. Cash is every money movement in the month.</p>
+      <details className="ins-howto"><summary><Info size={15} />How is this calculated?</summary>
+        <p>Revenue counts invoices dated in the month. Costs are approved/paid expenses dated in the month plus materials issued to the job at cost price. Cash is every money movement in the month.</p>
+      </details>
     </>}
   </div>;
 }

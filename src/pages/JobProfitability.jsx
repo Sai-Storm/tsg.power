@@ -1,8 +1,9 @@
 import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Download, Search, TrendingUp } from 'lucide-react';
+import { ChevronDown, ChevronRight, Info, Search, TrendingUp } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import Status from '../components/Status.jsx';
+import PageHeader from '../components/PageHeader.jsx';
 import '../insights.css';
 
 // Revenue minus costs for every job order.
@@ -48,10 +49,7 @@ export default function JobProfitability() {
   const maxAbs = Math.max(1, ...jobs.map(job => Math.abs(job.margin)));
 
   return <div className="ins-root">
-    <div className="page-heading ins-heading">
-      <div><div className="eyebrow">FINANCE</div><h1>Job profitability</h1><p>Revenue, costs and margin for every job order.</p></div>
-      <button className="ins-btn" onClick={() => window.print()}><Download size={16} />Print / save PDF</button>
-    </div>
+    <PageHeader icon={TrendingUp} title="Job profitability" subtitle="Revenue, costs and margin for every job order." />
 
     <section className="ins-panel ins-filters">
       <label>Job date from<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
@@ -109,7 +107,9 @@ export default function JobProfitability() {
           })}
         </tbody>
       </table></div>}
-      <p className="ins-hint">Revenue is issued invoices. Costs are approved or paid expenses (including approved advance expenses) plus materials issued to the job at cost price. Advances themselves are not counted, so money is never counted twice.</p>
+      <details className="ins-howto"><summary><Info size={15} />How is this calculated?</summary>
+        <p>Revenue is issued invoices. Costs are approved or paid expenses (including approved advance expenses) plus materials issued to the job at cost price. Advances themselves are not counted, so money is never counted twice.</p>
+      </details>
     </section>
   </div>;
 }

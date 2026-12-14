@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import PageHeader from './components/PageHeader.jsx';
 import { apiRequest } from './api/client.js';
 import './schedule.css';
 
 // Team schedule: who is free and which jobs each person is on.
-// Week view = one card per person with a 7-day strip (never scrolls sideways);
-// month view = calendar of free/busy counts. Click a day for the details.
+// Week view = timeline: one row per person, one column per day, each job a bar
+// across the days it covers. Month view = calendar of free/busy counts.
+// Click a day (or a bar) for that day's details below.
 
 const pad = n => String(n).padStart(2, '0');
 const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -95,17 +97,32 @@ export default function TeamSchedule() {
 
   const jobsOn = (id, day) => (byStaffDay.get(id)?.get(day) || []).filter(job => !isDone(job.status));
   const isBusy = (id, day) => jobsOn(id, day).length > 0;
-  const dayTone = (id, day) => { const tones = jobsOn(id, day).map(job => tone(job.status)); return TONE_ORDER.find(t => tones.includes(t)) || 'free'; };
   const matches = person => `${person.name} ${person.designation || ''}`.toLowerCase().includes(search.trim().toLowerCase());
   const searchedStaff = staff.filter(matches);
   const weekKeys = days.map(toKey);
   const busyDaysOf = person => weekKeys.filter(key => isBusy(person.id, key)).length;
   const visibleStaff = busyOnly ? searchedStaff.filter(person => busyDaysOf(person) > 0) : searchedStaff;
   const freeCount = day => searchedStaff.filter(person => !isBusy(person.id, day)).length;
-  const weekJobsOf = person => {
-    const seen = new Map();
-    weekKeys.forEach(key => jobsOn(person.id, key).forEach(job => seen.set(job.id, job)));
-    return [...seen.values()].sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
+
+  // Consecutive days on the same job become one bar; extra jobs on a day show as "+n".
+  const segmentsOf = person => {
+    const segments = [];
+    weekKeys.forEach((key, index) => {
+      const jobs = jobsOn(person.id, key);
+      if (!jobs.length) return;
+      const last = segments[segments.length - 1];
+      const continuing = last && last.end === index - 1 && jobs.find(job => job.id === last.job.id);
+      if (continuing) { last.end = index; last.extra = Math.max(last.extra, jobs.length - 1); return; }
+      const first = [...jobs].sort((x, y) => TONE_ORDER.indexOf(tone(x.status)) - TONE_ORDER.indexOf(tone(y.status)))[0];
+      segments.push({ job: first, start: index, end: index, extra: jobs.length - 1 });
+    });
+    return segments;
+  };
+  const pickDayInBar = (event, segment) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const span = segment.end - segment.start + 1;
+    const offset = Math.min(span - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * span)));
+    setSelected(weekKeys[segment.start + offset]);
   };
 
   const todayKey = toKey(today());
@@ -122,15 +139,12 @@ export default function TeamSchedule() {
   const total = searchedStaff.length;
 
   return <div className="ts-root">
-    <div className="page-heading ts-heading">
-      <div><div className="eyebrow">OPERATIONS</div><h1>Team schedule</h1><p>Who is free, and which job each person is on, day by day.</p></div>
-      <div className="ts-heading-actions">
-        <div className="ts-toggle" role="tablist" aria-label="Calendar view">
-          {['week', 'month'].map(option => <button key={option} role="tab" aria-selected={view === option} className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option === 'week' ? 'Week' : 'Month'}</button>)}
-        </div>
-        <button className="ts-btn" onClick={goToday}><CalendarDays size={16} />Today</button>
+    <PageHeader icon={CalendarDays} title="Team schedule" subtitle="Who is free, and which job each person is on, day by day.">
+      <div className="ts-toggle" role="tablist" aria-label="Calendar view">
+        {['week', 'month'].map(option => <button key={option} role="tab" aria-selected={view === option} className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option === 'week' ? 'Week' : 'Month'}</button>)}
       </div>
-    </div>
+      <button className="ts-btn" onClick={goToday}><CalendarDays size={16} />Today</button>
+    </PageHeader>
 
     <section className="ts-panel">
       <div className="ts-toolbar">
@@ -143,53 +157,60 @@ export default function TeamSchedule() {
         {view === 'week' && <label className="ts-check"><input type="checkbox" checked={busyOnly} onChange={event => setBusyOnly(event.target.checked)} />Only people with jobs</label>}
       </div>
 
+      <div className="ts-legend">
+        <span title="No active job that day. Completed, closed and cancelled jobs do not block a day."><i className="free" />Free</span>
+        {['progress', 'planned', 'hold', 'draft'].map(t => <span key={t}><i className={`tone-${t}`} />{TONE_LABEL[t]}</span>)}
+      </div>
+
       {query.isLoading && <div className="ts-empty">Loading schedule…</div>}
       {query.isError && <div className="ts-empty">Could not load the schedule. {query.error?.message}</div>}
       {data && !staff.length && <div className="ts-empty">No active staff members yet.</div>}
 
-      {data && staff.length > 0 && view === 'week' && <>
-        <div className="ts-days" role="tablist" aria-label="Days of the week">
-          {days.map(day => {
+      {data && staff.length > 0 && view === 'week' && <div className="ts-grid-scroll">
+        <div className="ts-grid" role="grid" aria-label={`Team schedule, ${title}`}>
+          <div className="ts-corner" style={{ gridRow: 1, gridColumn: 1 }}>Staff <small>{visibleStaff.length}</small></div>
+          {days.map((day, index) => {
             const key = toKey(day); const free = freeCount(key); const busy = total - free;
-            return <button key={key} role="tab" aria-selected={key === selected} className={`ts-day ${key === selected ? 'selected' : ''} ${key === todayKey ? 'today' : ''} ${isWeekend(day) ? 'weekend' : ''}`} onClick={() => setSelected(key)}>
-              <span className="ts-day-name">{fmt(day, { weekday: 'short' })}{key === todayKey && <em>Today</em>}</span>
+            return <button key={key} style={{ gridRow: 1, gridColumn: index + 2 }} aria-pressed={key === selected}
+              className={`ts-col-head ${key === selected ? 'selected' : ''} ${key === todayKey ? 'today' : ''} ${isWeekend(day) ? 'weekend' : ''}`}
+              onClick={() => setSelected(key)} title={`${free} free · ${busy} busy`}>
+              <span className="ts-col-day">{fmt(day, { weekday: 'short' })}</span>
               <b>{day.getDate()}</b>
-              <span className="ts-day-count"><strong>{free}</strong> free · <strong>{busy}</strong> busy</span>
               <span className="ts-day-bar" aria-hidden="true"><i style={{ width: total ? `${(busy / total) * 100}%` : 0 }} /></span>
+              <span className="ts-col-free">{free} free</span>
             </button>;
           })}
-        </div>
 
-        <div className="ts-legend" aria-hidden="true">
-          <span><i className="free" />Free</span>
-          {['progress', 'planned', 'hold', 'draft'].map(t => <span key={t}><i className={`tone-${t}`} />{TONE_LABEL[t]}</span>)}
-        </div>
-
-        <div className="ts-people">
-          {visibleStaff.map(person => {
-            const busyDays = busyDaysOf(person); const jobs = weekJobsOf(person);
-            return <article key={person.id} className={`ts-person ${person.isMe ? 'me' : ''}`}>
-              <header className="ts-person-head">
-                <span className="ts-avatar">{initials(person.name)}</span>
-                <div className="ts-person-name"><b>{person.name}{person.isMe && <em>You</em>}</b><small>{person.designation || 'Staff'}</small></div>
-                <span className={`ts-load ${busyDays ? 'booked' : 'free'}`}>{busyDays ? `Busy ${busyDays} of 7 days` : 'Free all week'}</span>
-              </header>
-              <div className="ts-week" role="list" aria-label={`${person.name} this week`}>
-                {days.map(day => {
-                  const key = toKey(day); const t = dayTone(person.id, key); const dayJobs = jobsOn(person.id, key);
-                  const label = dayJobs.length ? dayJobs.map(job => job.number).join(', ') : 'Free';
-                  return <button key={key} role="listitem" className={`ts-slot ${t === 'free' ? 'free' : `tone-${t}`} ${key === selected ? 'selected' : ''} ${key === todayKey ? 'today' : ''}`} onClick={() => setSelected(key)} title={`${fmt(day, { weekday: 'long', day: 'numeric', month: 'short' })}: ${label}`} aria-label={`${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${label}`}>
-                    <span className="ts-slot-day">{WEEKDAYS[(day.getDay() + 6) % 7]}</span>
-                    <span className="ts-slot-text">{dayJobs.length ? dayJobs[0].number : 'Free'}{dayJobs.length > 1 ? ` +${dayJobs.length - 1}` : ''}</span>
-                  </button>;
-                })}
+          {visibleStaff.map((person, row) => {
+            const busyDays = busyDaysOf(person);
+            return <Fragment key={person.id}>
+              <div className={`ts-row-head ${person.isMe ? 'me' : ''}`} style={{ gridRow: row + 2, gridColumn: 1 }}>
+                <span className="ts-avatar small">{initials(person.name)}</span>
+                <span className="ts-row-name"><b>{person.name}{person.isMe && <em>You</em>}</b><small>{busyDays ? `${busyDays}/7 days busy` : 'Free all week'}</small></span>
               </div>
-              {jobs.length > 0 && <div className="ts-person-jobs">{jobs.map(job => <JobCard key={job.id} job={job} />)}</div>}
-            </article>;
+              {days.map((day, index) => {
+                const key = toKey(day); const busy = isBusy(person.id, key);
+                return <button key={key} style={{ gridRow: row + 2, gridColumn: index + 2 }}
+                  className={`ts-cell ${busy ? 'busy' : 'free'} ${key === selected ? 'selected' : ''} ${key === todayKey ? 'today' : ''} ${isWeekend(day) ? 'weekend' : ''}`}
+                  onClick={() => setSelected(key)}
+                  aria-label={`${person.name}, ${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${busy ? jobsOn(person.id, key).map(job => job.number).join(', ') : 'free'}`} />;
+              })}
+              {segmentsOf(person).map(segment => {
+                const t = tone(segment.job.status);
+                return <button key={`${segment.job.id}-${segment.start}`} className={`ts-bar tone-${t}`}
+                  style={{ gridRow: row + 2, gridColumn: `${segment.start + 2} / ${segment.end + 3}` }}
+                  onClick={event => pickDayInBar(event, segment)}
+                  title={`${segment.job.number} · ${segment.job.title || 'Job order'}${segment.job.customer ? ` · ${segment.job.customer}` : ''} (${TONE_LABEL[t]}, ${jobRange(segment.job)})`}>
+                  <b>{segment.job.number}</b>
+                  <span className="ts-bar-title">{segment.job.title || segment.job.customer || ''}</span>
+                  {segment.extra > 0 && <em>+{segment.extra}</em>}
+                </button>;
+              })}
+            </Fragment>;
           })}
-          {!visibleStaff.length && <div className="ts-empty">{search ? `No staff match “${search}”.` : 'Nobody has a job this week.'}</div>}
         </div>
-      </>}
+        {!visibleStaff.length && <div className="ts-empty">{search ? `No staff match “${search}”.` : 'Nobody has a job this week.'}</div>}
+      </div>}
 
       {data && staff.length > 0 && view === 'month' && <div className="ts-month">
         {WEEKDAYS.map(name => <div className="ts-month-head" key={name}>{name}</div>)}
@@ -207,14 +228,18 @@ export default function TeamSchedule() {
 
     {data && staff.length > 0 && <section className="ts-panel ts-detail" aria-live="polite">
       <div className="ts-detail-head">
-        <h3>{fmt(selectedDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h3>
-        <p><strong>{freeOnSelected.length}</strong> of {total} free · <strong>{busyOnSelected.length}</strong> busy{unassignedOnSelected.length ? <> · <strong>{unassignedOnSelected.length}</strong> job{unassignedOnSelected.length === 1 ? '' : 's'} not assigned</> : null}</p>
+        <h3>{fmt(selectedDate, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+        <div className="ts-split" role="img" aria-label={`${freeOnSelected.length} free, ${busyOnSelected.length} busy`}>
+          <i className="free" style={{ flexGrow: freeOnSelected.length }} />
+          <i className="busy" style={{ flexGrow: busyOnSelected.length }} />
+        </div>
+        <p><strong>{freeOnSelected.length}</strong> free · <strong>{busyOnSelected.length}</strong> busy{unassignedOnSelected.length ? <> · <strong>{unassignedOnSelected.length}</strong> not assigned</> : null}</p>
       </div>
       <div className="ts-detail-cols">
         <div>
           <h4><i className="free" />Free ({freeOnSelected.length})</h4>
           {freeOnSelected.length
-            ? <ul className="ts-free-list">{freeOnSelected.map(person => <li key={person.id}><span className="ts-avatar small">{initials(person.name)}</span><span><b>{person.name}{person.isMe && ' (you)'}</b><small>{person.designation || 'Staff'}</small></span></li>)}</ul>
+            ? <ul className="ts-free-chips">{freeOnSelected.map(person => <li key={person.id} title={person.designation || 'Staff'}><span className="ts-avatar small">{initials(person.name)}</span>{person.name}{person.isMe && ' (you)'}</li>)}</ul>
             : <p className="ts-muted">Everyone is booked on this day.</p>}
         </div>
         <div>
@@ -229,7 +254,5 @@ export default function TeamSchedule() {
         </div>}
       </div>
     </section>}
-
-    <p className="ts-note"><CalendarDays size={15} />Free means no active job that day. Completed, closed and cancelled jobs do not block a day.</p>
   </div>;
 }
