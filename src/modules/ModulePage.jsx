@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Bell, Check, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, ListChecks, MoreHorizontal, Plus, ReceiptText, RefreshCw, Search, Send, ShieldCheck, Trash2, Wrench } from 'lucide-react';
+import { Activity, BarChart3, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench } from 'lucide-react';
 import { apiRequest, exportModule } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
 import Status from '../components/Status.jsx';
-import PageHeader, { SummaryCards } from '../components/PageHeader.jsx';
+import PageHeader, { StatusOverview } from '../components/PageHeader.jsx';
+import MoreText from '../components/MoreText.jsx';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import AdvanceExpensesDialog from '../AdvanceExpenses.jsx';
 import { apiEndpoint, initials, isStatus, lookupRecords, normalizeList, requestBody, rowAvatar, toApiRecord } from '../lib/records.js';
@@ -24,6 +25,19 @@ import SendNotificationDialog from './dialogs/SendNotificationDialog.jsx';
 import { isFinanceRole } from '../lib/roles.js';
 
 const PAGE_SIZE = 10;
+// Free-text columns: folded to two lines with a More/Less toggle.
+const LONG_TEXT = /^(purpose|description|items|details|notification|title|customer · machine|items supplied|location)$/i;
+const MONEY = /amount|total|claimed|outstanding|cost|salary/i;
+// On phones a record card shows its first fields and the first amount; the
+// rest open with "Details".
+function cardKeyColumns(columns) {
+  const keep = new Set();
+  let shown = 0;
+  columns.forEach((col, i) => { if (i > 0 && !/status/i.test(col) && !LONG_TEXT.test(col) && shown < 3) { keep.add(i); shown += 1; } });
+  const money = columns.findIndex(col => MONEY.test(col));
+  if (money > 0) keep.add(money);
+  return keep;
+}
 
 const SUCCESS = {
   'reset-password': 'Password reset.', 'account-photo': 'Profile picture updated.', 'my-account': 'Your account has been updated.',
@@ -78,6 +92,7 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
   const [dialog, setDialog] = useState(null);
   const [typedConfirm, setTypedConfirm] = useState('');
   const [openRowActions, setOpenRowActions] = useState(null);
+  const [openCards, setOpenCards] = useState(() => new Set());
 
   const listQuery = useQuery({
     queryKey: ['module', slug, search, statusFilter, dateFrom, dateTo, page],
@@ -339,6 +354,13 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     } catch (error) { notify(error.message, 'error'); }
   };
 
+  const keyColumns = cardKeyColumns(info.columns);
+  const hasExtraFields = info.columns.some((col, i) => i > 0 && !keyColumns.has(i) && !/status/i.test(col));
+  const statusSegments = statusIndex < 0 ? [] : Object.entries(rows.reduce((acc, row) => {
+    const value = String(row[statusIndex] || '').trim();
+    if (value && value !== '—') acc[value] = (acc[value] || 0) + 1;
+    return acc;
+  }, {})).sort((a, b) => b[1] - a[1]);
   const statusValues = [...new Set(rows.flatMap(row => row.filter(cellValue => isStatus(cellValue))))];
   const totalCount = Number(listQuery.data?.total ?? listQuery.data?.pagination?.total ?? visibleRows.length);
   const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -392,11 +414,9 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
       </>}
 
     </PageHeader>
-    <SummaryCards items={[
-      { icon: LayoutList, label: 'Total records', value: listQuery.isLoading ? '…' : totalCount.toLocaleString('en-US'), note: statusFilter ? `Status: ${statusFilter}` : search ? `Matching "${search}"` : 'All records', tone: 'blue' },
-      { icon: ListChecks, label: 'Needs your action', value: listQuery.isLoading ? '…' : visibleRows.filter(row => workflowActions(slug, row, info.columns, user.role).length).length, note: 'On this page', tone: 'amber' },
-      { icon: RefreshCw, label: 'Last updated', value: listQuery.dataUpdatedAt ? new Date(listQuery.dataUpdatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '—', note: 'Refreshes automatically', tone: 'green' },
-    ]} />
+    {slug !== 'jobs' && <StatusOverview icon={LayoutList} total={totalCount} loading={listQuery.isLoading} segments={statusSegments}
+      needsAction={visibleRows.filter(row => workflowActions(slug, row, info.columns, user.role).length).length}
+      selected={statusFilter} onSelect={value => { setStatusFilter(value); setPage(1); }} />}
 
     {slug === 'jobs' && <div className="job-stage-strip">
       {[['Draft', Wrench], ['Scheduled', Clock3], ['In Progress', Activity], ['On Hold', Bell], ['Completed', Check], ['Invoice Generated', ReceiptText]].map(([stage, Icon]) => <button key={stage} className={statusFilter === stage ? 'selected' : ''} onClick={() => { setStatusFilter(statusFilter === stage ? '' : stage); setPage(1); }}>
@@ -435,13 +455,22 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
           {visibleRows.map((row, ri) => {
             const id = String(row._id || row[0]);
             const avatar = slug === 'accounts' ? rowAvatar(row) : '';
-            return <tr key={`${id}-${ri}`}>
-              {row.map((value, ci) => <td key={ci} data-label={info.columns[ci]}>
-                {isStatus(value) ? <Status value={value} />
-                  : ci === 0 && slug === 'accounts' ? <div className="record-user">{avatar ? <img className="record-avatar" src={avatar} alt="" /> : <span className="record-avatar record-avatar-fallback">{initials(value)}</span>}<b className="record-link">{value}</b></div>
-                  : ci === 0 ? <b className="record-link">{value}</b> : value}
-              </td>)}
+            const cardOpen = openCards.has(id);
+            return <tr key={`${id}-${ri}`} className={cardOpen ? 'card-open' : ''}>
+              {row.map((value, ci) => {
+                const status = isStatus(value);
+                const kind = ci === 0 ? 'cell-key' : status ? 'cell-status' : LONG_TEXT.test(info.columns[ci]) ? 'cell-long cell-extra' : keyColumns.has(ci) ? 'cell-main' : 'cell-extra';
+                return <td key={ci} data-label={info.columns[ci]} className={kind}>
+                  {status ? <Status value={value} />
+                    : ci === 0 && slug === 'accounts' ? <div className="record-user">{avatar ? <img className="record-avatar" src={avatar} alt="" /> : <span className="record-avatar record-avatar-fallback">{initials(value)}</span>}<b className="record-link">{value}</b></div>
+                    : ci === 0 ? <b className="record-link">{value}</b>
+                    : LONG_TEXT.test(info.columns[ci]) && value !== '—' ? <MoreText lines={2}>{value}</MoreText> : value}
+                </td>;
+              })}
               <td className="actions-cell"><div className="row-actions">
+                {hasExtraFields && <button type="button" className="card-toggle" aria-expanded={cardOpen} onClick={() => setOpenCards(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; })}>
+                  {cardOpen ? 'Less' : 'Details'}<ChevronDown size={15} />
+                </button>}
                 <button className="row-view-button" onClick={() => setDialog({ type: 'view', row, module: slug })}>View</button>
                 <button className="row-more-button" aria-label={`More actions for ${row[0]}`} title="More actions" aria-expanded={openRowActions?.id === id} onClick={event => {
                   const rect = event.currentTarget.getBoundingClientRect();

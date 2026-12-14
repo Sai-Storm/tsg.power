@@ -65,6 +65,7 @@ export default function CashBoard({ notify }) {
   const jobs = byJob(monthEntries);
   const receivables = data?.receivables || [];
   const agingBuckets = aging(receivables);
+  const agingMax = Math.max(1, ...agingBuckets.map(([, value]) => num(value)));
   const yearIncome = months.reduce((sum, item) => sum + num(item.income), 0);
   const yearExpense = months.reduce((sum, item) => sum + num(item.expense), 0);
 
@@ -146,7 +147,12 @@ export default function CashBoard({ notify }) {
       <div className="cb-grid">
         <section className="panel cb-panel">
           <div className="panel-heading"><div><h2>Receivables (AR)</h2><p>Open invoices by job order.</p></div><Link to="/income" className="text-link">Invoice &amp; income</Link></div>
-          <div className="cb-aging">{agingBuckets.map(([label, value]) => <div key={label}><small>{label}</small><b>{plain(value)}</b></div>)}</div>
+          <div className="cb-aging cb-aging-bars" role="img" aria-label={agingBuckets.map(([label, value]) => `${label}: ${plain(value)}`).join(', ')}>
+            {agingBuckets.map(([label, value], i) => <div key={label} className={`age-${i}`} title={`${label}: ${plain(value)}`}>
+              <span className="age-bar"><span style={{ height: `${Math.max(num(value) > 0 ? 6 : 0, (num(value) / agingMax) * 100)}%` }} /></span>
+              <b>{plain(value)}</b><small>{label}</small>
+            </div>)}
+          </div>
           <div className="table-scroll"><table className="data-table cb-table">
             <thead><tr><th>Invoice</th><th>Job order</th><th>Customer</th><th>Due</th><th className="num">Invoice</th><th className="num">Received</th><th className="num">Outstanding</th></tr></thead>
             <tbody>{receivables.map(item => <tr key={item.number}><td><b>{item.number}</b></td><td>{item.job_number || '—'}</td><td>{item.customer || '—'}</td><td className={num(item.days_overdue) > 0 ? 'out' : ''}>{shortDate(item.due_date)}{num(item.days_overdue) > 0 ? ` · ${item.days_overdue}d late` : ''}</td><td className="num">{plain(item.total)}</td><td className="num in">{plain(item.received)}</td><td className="num"><b>{plain(item.outstanding)}</b></td></tr>)}

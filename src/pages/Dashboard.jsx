@@ -42,6 +42,28 @@ const FINANCE_ACTIONS = [
   ['Purchasing', ShoppingCart, '/purchasing'],
 ];
 
+// Waiting items as bars: the longest bar is the biggest queue.
+function PendingPanel({ title, total, items }) {
+  const max = Math.max(1, ...items.map(([, , , count]) => Number(count) || 0));
+  return (
+    <section className="panel pending-panel">
+      <div className="panel-heading">
+        <div><h2>{title}</h2></div>
+        <span className="attention-count" title="Total waiting">{total ?? '—'}</span>
+      </div>
+      <div className="pending-bars">
+        {items.map(([label, Icon, to, count]) => (
+          <Link to={to} key={label} className="pending-bar-row">
+            <span className="pending-bar-label"><Icon size={16} />{label}</span>
+            <span className="pending-bar-track"><span style={{ width: `${((Number(count) || 0) / max) * 100}%` }} /></span>
+            <b>{count ?? '—'}</b><ArrowRight size={14} />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function Dashboard({ user }) {
   const isAdmin = isAdminRole(user.role);
   const isEmployee = isEmployeeRole(user.role);
@@ -66,6 +88,11 @@ export default function Dashboard({ user }) {
     { label: 'Advance to return', value: mine?.openAdvanceBalance ?? 0, target: '/my-advances', icon: Wallet, color: 'green' },
     { label: 'Pending quotations', value: metric(['pendingQuotations', 'pending_quotations', 'quotations.pending']) ?? '—', target: '/quotations', icon: FileText, color: 'teal' },
   ];
+  const pendingItems = [
+    !isAdmin && ['Quotations', FileText, '/quotations', metric(['pendingQuotations', 'pending_quotations'])],
+    isAdmin && ['Expense claims', ReceiptText, '/staff-claims', metric(['pendingExpenseClaims', 'pending_expense_claims'])],
+    ['Material requests', PackageCheck, '/material-requests', metric(['pendingMaterialRequests', 'pending_material_requests'])],
+  ].filter(Boolean);
   const actions = isAdmin ? ADMIN_ACTIONS : user.role === 'Finance' ? [...FINANCE_ACTIONS, ...STAFF_ACTIONS] : STAFF_ACTIONS;
 
   return (
@@ -86,7 +113,7 @@ export default function Dashboard({ user }) {
 
       <div className="dashboard-quick">
         <section className="panel quick-panel">
-          <div className="panel-heading"><div><h2>Quick actions</h2><p>Common tasks</p></div></div>
+          <div className="panel-heading"><div><h2>Quick actions</h2></div></div>
           <div className="quick-links">
             {actions.map(([label, Icon, target, openCreate]) => (
               <Link to={target} state={openCreate ? { openCreate: true, form: target.replace(/^\//, '') } : undefined} key={label}>
@@ -97,26 +124,13 @@ export default function Dashboard({ user }) {
         </section>
       </div>
 
-      <div className={`analytics-grid ${isEmployee ? 'staff-analytics-grid' : ''}`}>
-        {isAdmin ? <AdminCharts dashboardData={dashboardData} outstandingAmount={outstandingAmount} /> : <JobStatusPanel dashboardData={dashboardData} />}
-      </div>
-
-      <div className="dashboard-grid dashboard-data-grid">
-        {isAdmin ? <RecentPayments cashQuery={cashQuery} cashRows={cashRows} /> : <RecentJobs />}
-      </div>
-
-      <div className="dashboard-pending-row">
-        <section className="panel pending-panel">
-          <div className="panel-heading">
-            <div><h2>{isAdmin ? 'Pending approvals' : 'My outstanding items'}</h2><p>Items requiring attention.</p></div>
-            <span className="attention-count">{metric(['pendingApprovals', 'pending_approvals', 'approvals.pending']) ?? '—'}</span>
-          </div>
-          <div className="pending-links">
-            {!isAdmin && <Link to="/quotations"><FileText size={17} /><span>Quotations</span><b>{metric(['pendingQuotations', 'pending_quotations']) ?? '—'}</b><ArrowRight size={14} /></Link>}
-            {isAdmin && <Link to="/staff-claims"><ReceiptText size={17} /><span>Expense claims</span><b>{metric(['pendingExpenseClaims', 'pending_expense_claims']) ?? '—'}</b><ArrowRight size={14} /></Link>}
-            <Link to="/material-requests"><PackageCheck size={17} /><span>Material requests</span><b>{metric(['pendingMaterialRequests', 'pending_material_requests']) ?? '—'}</b><ArrowRight size={14} /></Link>
-          </div>
-        </section>
+      <div className={`dash-panels ${isAdmin ? 'dash-admin' : 'dash-staff'}`}>
+        {isAdmin ? <>
+          <AdminCharts dashboardData={dashboardData} outstandingAmount={outstandingAmount} />
+          <RecentPayments cashQuery={cashQuery} cashRows={cashRows} />
+        </> : <JobStatusPanel dashboardData={dashboardData} />}
+        <PendingPanel title={isAdmin ? 'Pending approvals' : 'My outstanding items'} total={metric(['pendingApprovals', 'pending_approvals', 'approvals.pending'])} items={pendingItems} />
+        {!isAdmin && <RecentJobs />}
       </div>
     </>
   );

@@ -17,24 +17,19 @@ export function AdminCharts({ dashboardData, outstandingAmount }) {
   const invoiceRows = normalizeList(invoicesQuery.data, moduleInfo.invoices.columns);
   const revenueSeries = getDashboardSeries(dashboardData, ['monthlyRevenueExpenses', 'revenueVsExpenses', 'revenue_expense_trend', 'analytics.revenueExpenses']);
   const cashFlowSeries = getDashboardSeries(dashboardData, ['monthlyCashFlow', 'cashFlow', 'cash_flow', 'analytics.cashFlow']);
-  const openCount = invoiceRows.filter(row => /unpaid|partial|overdue|issued/i.test(String(row[invoiceCol('Status')] || ''))).length;
 
   return <>
     <section className="panel analytics-panel revenue-panel">
-      <PanelHeading title="Revenue vs expenses" subtitle="Monthly financial performance" to="/reports" linkLabel="Reports" />
-      <MiniBarChart series={revenueSeries} emptyText="Monthly totals will appear here when provided by the dashboard API." />
+      <PanelHeading title="Revenue vs expenses" subtitle="Monthly" to="/reports" linkLabel="Reports" />
+      <MiniBarChart series={revenueSeries} emptyText="No monthly totals yet." />
     </section>
     <section className="panel analytics-panel cash-trend-panel">
-      <PanelHeading title="Monthly cash flow" subtitle="Money received over time" to="/cash-claims" linkLabel="Cash & bank" />
-      <MiniBarChart series={cashFlowSeries} cash emptyText="Monthly totals will appear here when provided by the dashboard API." />
+      <PanelHeading title="Monthly cash flow" subtitle="Money received per month" to="/cash-claims" linkLabel="Cash & bank" />
+      <MiniBarChart series={cashFlowSeries} cash emptyText="No monthly totals yet." />
     </section>
     <section className="panel invoice-summary-panel">
       <PanelHeading title="Outstanding invoices" subtitle="Open customer balances" to="/receivables" linkLabel="Receivables" />
       <div className="invoice-summary-value">{moneyText(outstandingAmount ?? '—')}</div>
-      <div className="invoice-summary-meta">
-        <span>{openCount} open in recent records</span>
-        <span className="summary-status">{invoiceRows.length ? `${invoiceRows.length} recent invoices` : invoicesQuery.isLoading ? 'Loading…' : 'No invoice records'}</span>
-      </div>
       <div className="invoice-mini-list">
         {invoiceRows.slice(0, 3).map(row => (
           <Link to="/income" key={row[0]}>
@@ -53,7 +48,7 @@ export function RecentPayments({ cashQuery, cashRows }) {
   const payments = cashRows.filter(row => /payment|receipt|received/i.test(String(row[1] || ''))).slice(0, 4);
   return (
     <section className="panel activity-panel">
-      <PanelHeading title="Recent customer payments" subtitle="Latest receipts and invoice payments." to="/cash-claims" linkLabel="Cash & bank" />
+      <PanelHeading title="Recent customer payments" subtitle="Latest receipts" to="/cash-claims" linkLabel="Cash & bank" />
       <div className="attention-list">
         {payments.map(row => (
           <div className="attention-row" key={row[0]}>

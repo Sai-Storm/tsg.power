@@ -178,7 +178,7 @@ export default function App() {
       <Link to="/profile" className="side-profile" onClick={() => setMenuOpen(false)} title="My profile">
         <span className="side-avatar">{user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}</span>
         <span className="side-profile-copy"><b>{user.name}</b><small>{user.email || user.username}</small></span>
-        <span className="side-role">{user.role}</span>
+        <span className="side-role-pill">{user.role}</span>
       </Link>
       <div className="global-module-search side-search">
         <Search size={16} />

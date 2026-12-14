@@ -1,0 +1,162 @@
+/* ============================================================================
+   Usability pass: less text, more diagrams, foldable long text and fixes for
+   overlapping or squeezed layouts. Loaded last (see main.jsx) so it wins.
+   ========================================================================== */
+
+/* ---- Foldable text (MoreText) ------------------------------------------------ */
+.more-text{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;max-width:100%}
+.more-text-body{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.more-text.is-open .more-text-body{display:block}
+.more-text-toggle{border:0;background:none;padding:0;color:var(--ui-accent,#2f6fe4);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.more-text-toggle:hover{text-decoration:underline}
+.more-text-toggle:focus-visible{outline:2px solid var(--ui-accent,#2f6fe4);outline-offset:2px;border-radius:3px}
+.page-header-copy .more-text{display:flex;margin:5px 0 0}
+
+/* ---- Sidebar: compact profile so more of the menu fits ----------------------- */
+/* Avatar | name, with the role pill underneath (the email lives on My profile). */
+.app-shell .side-profile{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;row-gap:3px;column-gap:10px;padding:10px 12px;margin:0 0 10px;border-radius:14px}
+.app-shell .side-profile .side-avatar{grid-row:1/3}
+.app-shell .side-profile-copy small{display:none}
+.app-shell .side-role-pill{grid-column:2;justify-self:start}
+.app-shell .side-avatar{width:38px;height:38px;font-size:13px}
+.app-shell .side-profile-copy b{font-size:14px;text-transform:none}
+.app-shell .side-profile-copy small{font-size:12px}
+.side-role-pill{flex:none;padding:3px 9px;border-radius:999px;background:rgba(91,155,255,.18);color:#cfe0ff;font-size:11px;font-weight:700;letter-spacing:.02em}
+.app-shell .sidebar .side-search{height:40px;margin-bottom:4px}
+.app-shell .nav-section{margin:12px 8px 4px;font-size:11px}
+.app-shell .nav-section-main{display:none}
+.app-shell .nav-list{gap:2px}
+.app-shell .nav-item{height:42px;font-size:14.5px}
+.app-shell .nav-icon{width:30px;height:30px;border-radius:8px}
+
+/* ---- Page header ----------------------------------------------------------------- */
+.app-shell .page-header-card{padding:16px 20px;margin-bottom:16px}
+.app-shell .page-header-icon{width:46px;height:46px}
+.app-shell .page-header-copy h1{font-size:22px}
+
+/* ---- Records overview (status diagram above every list) --------------------------- */
+.status-overview{display:flex;align-items:center;gap:18px;margin:0 0 16px;padding:14px 18px;border-radius:16px;
+  background:var(--ui-card);border:1px solid var(--ui-line);box-shadow:var(--ui-shadow);color:var(--ui-ink)}
+.so-total{display:flex;align-items:center;gap:10px;flex:none}
+.so-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ui-accent-soft);color:var(--ui-accent)}
+.so-total b{display:block;font-size:22px;line-height:1.1}
+.so-total small,.so-action small{display:block;font-size:12px;color:var(--ui-muted)}
+.so-chart{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+.so-bar{display:flex;gap:2px;height:12px;border-radius:999px;overflow:hidden;background:var(--ui-card-2)}
+.so-seg{flex-basis:0;min-width:8px;border:0;padding:0;cursor:pointer;transition:opacity .15s,filter .15s}
+.so-seg:hover{filter:brightness(1.15)}
+.so-seg.dim{opacity:.28}
+.so-legend{display:flex;flex-wrap:wrap;gap:6px}
+.so-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--ui-line);
+  background:var(--ui-card-2);color:var(--ui-ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.so-chip i{width:8px;height:8px;border-radius:50%}
+.so-chip b{color:var(--ui-muted);font-weight:700}
+.so-chip:hover{border-color:var(--ui-accent)}
+.so-chip.selected{border-color:var(--ui-accent);background:var(--ui-accent-soft)}
+.so-empty{font-size:13px;color:var(--ui-muted)}
+.so-action{flex:none;padding:8px 14px;border-radius:12px;background:rgba(224,161,40,.14);text-align:center}
+.so-action b{display:block;font-size:20px;line-height:1.1;color:#c4861a}
+html[data-theme="dark"] .so-action b{color:#ffc56b}
+.status-overview .tone-green{background:#1fb57a}.status-overview .tone-blue{background:#2f88f5}.status-overview .tone-amber{background:#e0a128}
+.status-overview .tone-red{background:#e5566a}.status-overview .tone-gray{background:#8a9bb3}
+
+/* ---- Tables (laptop and up) ----------------------------------------------------- */
+@media (min-width:721px){
+  /* Headings wrap instead of being cut off ("TO REIMBU…"), and tighter cells
+     let ten columns fit beside the pinned Actions column on a laptop. */
+  .app-shell .module-table th{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;letter-spacing:.04em;vertical-align:bottom;min-width:0}
+  .app-shell .module-table th,.app-shell .module-table td{padding-left:8px;padding-right:8px}
+  .app-shell .module-table th:first-child,.app-shell .module-table td:first-child{padding-left:14px}
+  .app-shell .module-table td.actions-cell,.app-shell .module-table th.actions-head{padding-right:12px}
+  /* The sticky first column used a blur filter that painted a dark band. */
+  .app-shell .module-panel .module-table th:first-child,
+  .app-shell .module-panel .module-table td:first-child{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--ui-card)!important}
+  .app-shell .module-panel .module-table thead th:first-child{background:var(--ui-head)!important}
+  .app-shell .module-panel .module-table tbody tr:hover td:first-child{background:color-mix(in srgb,var(--ui-accent) 6%,var(--ui-card))!important}
+  .app-shell .module-table td.cell-long{white-space:normal;min-width:120px;max-width:240px}
+  .app-shell .module-table .card-toggle{display:none}
+}
+
+/* ---- Phones: compact record cards with a Details toggle ---------------------------- */
+.card-toggle{display:inline-flex;align-items:center;gap:4px;margin-right:auto;min-height:42px;padding:0 12px;border-radius:10px;
+  border:1px solid var(--ui-line);background:transparent;color:var(--ui-accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.card-toggle svg{transition:transform .2s}
+.card-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+@media (max-width:720px){
+  .app-shell .module-table tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:row dense;
+    column-gap:14px;row-gap:4px;padding:12px 14px;margin:0 0 10px}
+  .app-shell .module-table td,html[data-theme] .app-shell .module-table td{background:transparent!important;border:0!important;box-shadow:none!important}
+  .app-shell .module-table td{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:1px;padding:3px 0;text-align:left;font-size:14.5px}
+  .app-shell .module-table td[data-label]::before{max-width:none;font-size:11px;letter-spacing:.05em}
+  .app-shell .module-table td>*{max-width:100%}
+  .app-shell .module-table td.cell-key{grid-column:1;grid-row:1;padding-bottom:8px;font-size:16px}
+  .app-shell .module-table td.cell-status{grid-column:2;grid-row:1;align-items:flex-end;padding-bottom:8px}
+  .app-shell .module-table td.cell-key::before,.app-shell .module-table td.cell-status::before{content:none}
+  .app-shell .module-table td.cell-long{grid-column:1/-1}
+  .app-shell .module-table td.cell-extra{display:none}
+  .app-shell .module-table tr.card-open td.cell-extra{display:flex}
+  .app-shell .module-table td.actions-cell{grid-column:1/-1;flex-direction:row;margin-top:6px;padding-top:10px;border-top:1px solid var(--ui-line)!important}
+  .app-shell .module-table td.empty-state{grid-column:1/-1;align-items:center}
+}
+
+/* ---- Dashboard ------------------------------------------------------------------- */
+.app-shell .stat-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.app-shell .dashboard-quick .quick-links{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.dash-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px;align-items:stretch}
+.dash-panels>.panel{margin:0!important;min-width:0}
+.dash-admin>.pending-panel,.dash-panels>.jobs-panel{grid-column:1/-1}
+.pending-bars{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.pending-bar-row{display:grid;grid-template-columns:minmax(130px,200px) minmax(60px,1fr) 32px 14px;align-items:center;gap:12px;padding:10px 12px;
+  border-radius:12px;border:1px solid var(--ui-line);color:var(--ui-ink);text-decoration:none;transition:border-color .15s,background .15s}
+.pending-bar-row:hover{border-color:var(--ui-accent);background:var(--ui-accent-soft)}
+.pending-bar-label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pending-bar-track{height:8px;border-radius:999px;background:rgba(127,147,179,.2);overflow:hidden}
+.pending-bar-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#f2ad4b,#ec7182);transition:width .4s}
+.pending-bar-row b{font-size:16px;text-align:right}
+@media (max-width:900px){
+  .dash-panels{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:650px){
+  .app-shell .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-shell .stat-grid>:last-child:nth-child(odd){grid-column:1/-1}
+  .app-shell .metric-card{min-height:0}
+  /* Quick actions become a grid of icon tiles instead of a long list. */
+  .app-shell .dashboard-quick .quick-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .app-shell .dashboard-quick .quick-links>a{flex-direction:column;justify-content:center;align-items:center;gap:6px;min-height:84px;padding:10px 6px;text-align:center;font-size:12px;line-height:1.25}
+  .app-shell .dashboard-quick .quick-links>a .quick-arrow{display:none}
+  .pending-bar-row{grid-template-columns:minmax(0,1fr) 70px 26px 14px;gap:8px}
+  /* Page header: the clock is not needed on a phone; buttons share a row. */
+  .app-shell .page-header-side .time-pill{display:none}
+  .app-shell .page-header-side .page-header-actions>*{flex:1 1 140px}
+  .status-overview{flex-wrap:wrap;gap:12px;padding:12px 14px}
+  .so-chart{order:3;flex-basis:100%}
+  .so-action{margin-left:auto}
+}
+
+/* ---- Cash board ------------------------------------------------------------------- */
+/* Six figures in one row squeezed the labels onto two lines on laptops. */
+.app-shell .cb-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:1600px){.app-shell .cb-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (max-width:650px){.app-shell .cb-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Receivable aging as a small column chart. */
+.app-shell .cb-aging-bars{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:10px;padding:4px 18px 14px}
+.app-shell .cb-aging-bars>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;background:none!important;text-align:center}
+.app-shell .cb-aging-bars .age-bar{display:flex;align-items:flex-end;width:100%;max-width:58px;height:64px;border-radius:8px;background:rgba(127,147,179,.14);overflow:hidden}
+.app-shell .cb-aging-bars .age-bar span{display:block;width:100%;border-radius:8px 8px 0 0}
+.app-shell .cb-aging-bars .age-0 .age-bar span{background:#1fb57a}
+.app-shell .cb-aging-bars .age-1 .age-bar span{background:#2f88f5}
+.app-shell .cb-aging-bars .age-2 .age-bar span{background:#e0a128}
+.app-shell .cb-aging-bars .age-3 .age-bar span{background:#ec8a4b}
+.app-shell .cb-aging-bars .age-4 .age-bar span{background:#e5566a}
+.app-shell .cb-aging-bars small{font-size:11px;white-space:nowrap}
+@media (max-width:650px){.app-shell .cb-aging-bars{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 12px 12px}.app-shell .cb-aging-bars small{font-size:10px}}
+
+/* ---- Reports: "Clear filters" was stretched to the full row height ------------------- */
+.app-shell .report-filters>.row-action-button{align-self:end;height:46px;min-height:46px}
+@media (min-width:721px){
+  .app-shell .module-table td:is([data-label="Staff member"],[data-label="Requested by"],[data-label="Assigned to"],[data-label="Staff"],[data-label="Name"]){min-width:90px}
+  .app-shell .module-table .row-view-button{padding:0 10px}
+}
+
+/* Dashboard "Recent job orders": first column no longer touches the card edge. */
+.app-shell .dashboard-table th:first-child,.app-shell .dashboard-table td:first-child{padding-left:14px}

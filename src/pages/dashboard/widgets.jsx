@@ -19,7 +19,7 @@ export function MetricCard({ stat, value, delta, index }) {
 export function PanelHeading({ title, subtitle, to, linkLabel }) {
   return (
     <div className="panel-heading">
-      <div><h2>{title}</h2><p>{subtitle}</p></div>
+      <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
       {to && <Link to={to} className="text-link">{linkLabel} <ArrowRight size={14} /></Link>}
     </div>
   );

@@ -11,8 +11,8 @@ export function JobStatusPanel({ dashboardData }) {
   const counts = dashboardData.jobsByStatus || dashboardData.jobStatusCounts || dashboardData.job_status_counts || {};
   return (
     <section className="panel analytics-panel job-status-panel">
-      <PanelHeading title="Job order status" subtitle="Current workload distribution" to="/jobs" linkLabel="All jobs" />
-      <JobStatusDonut counts={counts} emptyText="Status totals were not included in the dashboard response." />
+      <PanelHeading title="Job order status" subtitle="By status" to="/jobs" linkLabel="All jobs" />
+      <JobStatusDonut counts={counts} emptyText="No job orders yet." />
     </section>
   );
 }
@@ -22,7 +22,7 @@ export function RecentJobs() {
   const rows = normalizeList(query.data, moduleInfo.jobs.columns);
   return (
     <section className="panel jobs-panel">
-      <PanelHeading title="Recent job orders" subtitle="Latest service work across your team." to="/jobs" linkLabel="View all" />
+      <PanelHeading title="Recent job orders" subtitle="Latest five" to="/jobs" linkLabel="View all" />
       <div className="table-scroll">
         <table className="data-table dashboard-table">
           <thead><tr><th>JOB ORDER</th><th>CUSTOMER / MACHINE</th><th>ASSIGNED TO</th><th>STATUS</th><th>DUE</th></tr></thead>
