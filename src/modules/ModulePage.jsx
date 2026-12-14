@@ -7,7 +7,7 @@ import { apiRequest, exportModule } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
 import Status from '../components/Status.jsx';
-import PageHeader, { StatusOverview } from '../components/PageHeader.jsx';
+import PageHeader from '../components/PageHeader.jsx';
 import MoreText from '../components/MoreText.jsx';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import AdvanceExpensesDialog from '../AdvanceExpenses.jsx';
@@ -356,11 +356,6 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
 
   const keyColumns = cardKeyColumns(info.columns);
   const hasExtraFields = info.columns.some((col, i) => i > 0 && !keyColumns.has(i) && !/status/i.test(col));
-  const statusSegments = statusIndex < 0 ? [] : Object.entries(rows.reduce((acc, row) => {
-    const value = String(row[statusIndex] || '').trim();
-    if (value && value !== '—') acc[value] = (acc[value] || 0) + 1;
-    return acc;
-  }, {})).sort((a, b) => b[1] - a[1]);
   const statusValues = [...new Set(rows.flatMap(row => row.filter(cellValue => isStatus(cellValue))))];
   const totalCount = Number(listQuery.data?.total ?? listQuery.data?.pagination?.total ?? visibleRows.length);
   const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -414,9 +409,6 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
       </>}
 
     </PageHeader>
-    {slug !== 'jobs' && <StatusOverview icon={LayoutList} total={totalCount} loading={listQuery.isLoading} segments={statusSegments}
-      needsAction={visibleRows.filter(row => workflowActions(slug, row, info.columns, user.role).length).length}
-      selected={statusFilter} onSelect={value => { setStatusFilter(value); setPage(1); }} />}
 
     {slug === 'jobs' && <div className="job-stage-strip">
       {[['Draft', Wrench], ['Scheduled', Clock3], ['In Progress', Activity], ['On Hold', Bell], ['Completed', Check], ['Invoice Generated', ReceiptText]].map(([stage, Icon]) => <button key={stage} className={statusFilter === stage ? 'selected' : ''} onClick={() => { setStatusFilter(statusFilter === stage ? '' : stage); setPage(1); }}>

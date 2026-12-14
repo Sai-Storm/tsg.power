@@ -34,32 +34,6 @@
 .app-shell .page-header-icon{width:46px;height:46px}
 .app-shell .page-header-copy h1{font-size:22px}
 
-/* ---- Records overview (status diagram above every list) --------------------------- */
-.status-overview{display:flex;align-items:center;gap:18px;margin:0 0 16px;padding:14px 18px;border-radius:16px;
-  background:var(--ui-card);border:1px solid var(--ui-line);box-shadow:var(--ui-shadow);color:var(--ui-ink)}
-.so-total{display:flex;align-items:center;gap:10px;flex:none}
-.so-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ui-accent-soft);color:var(--ui-accent)}
-.so-total b{display:block;font-size:22px;line-height:1.1}
-.so-total small,.so-action small{display:block;font-size:12px;color:var(--ui-muted)}
-.so-chart{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
-.so-bar{display:flex;gap:2px;height:12px;border-radius:999px;overflow:hidden;background:var(--ui-card-2)}
-.so-seg{flex-basis:0;min-width:8px;border:0;padding:0;cursor:pointer;transition:opacity .15s,filter .15s}
-.so-seg:hover{filter:brightness(1.15)}
-.so-seg.dim{opacity:.28}
-.so-legend{display:flex;flex-wrap:wrap;gap:6px}
-.so-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--ui-line);
-  background:var(--ui-card-2);color:var(--ui-ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
-.so-chip i{width:8px;height:8px;border-radius:50%}
-.so-chip b{color:var(--ui-muted);font-weight:700}
-.so-chip:hover{border-color:var(--ui-accent)}
-.so-chip.selected{border-color:var(--ui-accent);background:var(--ui-accent-soft)}
-.so-empty{font-size:13px;color:var(--ui-muted)}
-.so-action{flex:none;padding:8px 14px;border-radius:12px;background:rgba(224,161,40,.14);text-align:center}
-.so-action b{display:block;font-size:20px;line-height:1.1;color:#c4861a}
-html[data-theme="dark"] .so-action b{color:#ffc56b}
-.status-overview .tone-green{background:#1fb57a}.status-overview .tone-blue{background:#2f88f5}.status-overview .tone-amber{background:#e0a128}
-.status-overview .tone-red{background:#e5566a}.status-overview .tone-gray{background:#8a9bb3}
-
 /* ---- Tables (laptop and up) ----------------------------------------------------- */
 @media (min-width:721px){
   /* Headings wrap instead of being cut off ("TO REIMBU…"), and tighter cells
@@ -128,9 +102,6 @@ html[data-theme="dark"] .so-action b{color:#ffc56b}
   /* Page header: the clock is not needed on a phone; buttons share a row. */
   .app-shell .page-header-side .time-pill{display:none}
   .app-shell .page-header-side .page-header-actions>*{flex:1 1 140px}
-  .status-overview{flex-wrap:wrap;gap:12px;padding:12px 14px}
-  .so-chart{order:3;flex-basis:100%}
-  .so-action{margin-left:auto}
 }
 
 /* ---- Cash board ------------------------------------------------------------------- */
