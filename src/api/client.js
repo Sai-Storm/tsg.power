@@ -278,16 +278,17 @@ async function readBody(options) {
   return body;
 }
 
-async function uploadFile(file) {
+async function uploadFile(file, bucket = 'attachments') {
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData?.user?.id || 'anonymous';
   const safeName = String(file.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '-');
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
-  const { error } = await supabase.storage.from('attachments').upload(path, file, {
+  const { error } = await supabase.storage.from(bucket).upload(path, file, {
     contentType: file.type || undefined,
     upsert: false,
   });
   if (error) throw new Error(errorMessage(error));
+  if (bucket !== 'attachments') return path; // private bucket: keep the path, sign it when opened
   const { data } = supabase.storage.from('attachments').getPublicUrl(path);
   return data.publicUrl;
 }
@@ -849,14 +850,18 @@ export async function exportModule(module, format, filters = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Old-data import (Excel) and document archive (PDF)
+// Old-data import (Excel), opening balances and document archive (PDF)
 
-const IMPORT_TABLE_UNIQUE = { customers: 'customers', suppliers: 'suppliers', machines: 'machines', inventory: 'inventory_items', 'fixed-assets': 'fixed_assets', staff: 'staff' };
+const IMPORT_TABLE = {
+  customers: 'customers', suppliers: 'suppliers', machines: 'machines', inventory: 'inventory_items',
+  'fixed-assets': 'fixed_assets', staff: 'staff', expenses: 'expenses', 'cash-entries': 'cash_entries',
+  receivables: 'invoices',
+};
 
-async function fetchAllRows(table, columns) {
+async function fetchAllRows(table, columns, apply = query => query) {
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from(table).select(columns).is('deleted_at', null).range(from, from + 999);
+    const { data, error } = await apply(supabase.from(table).select(columns).is('deleted_at', null)).range(from, from + 999);
     if (error) throw new Error(errorMessage(error));
     rows.push(...(data || []));
     if (!data || data.length < 1000) return rows;
@@ -877,25 +882,52 @@ export async function importLookupIndex(source) {
   return index;
 }
 
-/** Values already stored in a unique column (to skip records that exist). */
-export async function importExistingValues(resource, column) {
+/** Existing records of an import target (id + the given columns), to find duplicates and update them. */
+export async function importExistingRows(target, columns) {
   requireSupabase();
-  const table = IMPORT_TABLE_UNIQUE[resource];
-  if (!table || !column) return new Set();
-  const rows = await fetchAllRows(table, column);
-  return new Set(rows.map(row => importKey(row[column])).filter(Boolean));
+  const table = IMPORT_TABLE[target];
+  if (!table || !columns.length) return [];
+  return fetchAllRows(table, ['id', ...new Set(columns)].join(','));
+}
+
+export async function createImportBatch(payload) {
+  requireSupabase();
+  const created_by = await currentUserId();
+  const { data, error } = await supabase.from('import_batches').insert({ ...clean(payload), created_by, status: 'Running' }).select('id').single();
+  if (error) throw new Error(/import_batches/.test(error.message || '') ? 'The import tables are missing. Run the newest files in supabase/migrations, then reload.' : errorMessage(error));
+  return data.id;
+}
+
+export async function finishImportBatch(id, payload) {
+  requireSupabase();
+  const { error } = await supabase.from('import_batches').update({ ...payload, status: 'Done' }).eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function listImportBatches() {
+  requireSupabase();
+  const { data, error } = await supabase.from('import_batches')
+    .select('id, target, file_name, sheet, total_rows, imported, updated, failed, status, created_at, undone_at, archived_document_id, created_by, by:profiles!import_batches_created_by_fkey(name)')
+    .order('created_at', { ascending: false }).limit(50);
+  if (error) throw new Error(errorMessage(error));
+  return data || [];
+}
+
+export async function undoImport(id) {
+  return rpc('undo_import', { p_batch: id });
 }
 
 /**
- * Insert many records. Rows go in batches of 50; when a batch is refused each
- * row is retried alone so one bad row does not block the others.
- * Returns [{ index, error }] for the rows that failed.
+ * Insert many records tagged with the import batch. Rows go in batches of 50;
+ * when a batch is refused each row is retried alone so one bad row does not
+ * block the others. Returns [{ index, error }] for the rows that failed.
  */
-export async function importRecords(resource, records, onProgress) {
+export async function importRecords(target, records, batchId, onProgress) {
   requireSupabase();
-  const table = WRITE_TABLE[resource] || resource;
+  const table = IMPORT_TABLE[target];
+  const resource = target === 'receivables' ? 'invoices' : target;
   const failed = [];
-  const insert = rows => supabase.from(table).insert(rows.map(row => preparePayload(resource, row)));
+  const insert = rows => supabase.from(table).insert(rows.map(row => ({ ...preparePayload(resource, row), import_batch: batchId })));
   for (let start = 0; start < records.length; start += 50) {
     const batch = records.slice(start, start + 50);
     const { error } = await insert(batch);
@@ -910,21 +942,100 @@ export async function importRecords(resource, records, onProgress) {
   return failed;
 }
 
-export async function uploadArchiveFile(file) {
+/** Update existing records: [{ id, patch }]. Returns [{ index, error }] for failures. */
+export async function importUpdates(target, updates, onProgress) {
   requireSupabase();
-  return uploadFile(file);
+  const table = IMPORT_TABLE[target];
+  const failed = [];
+  for (const [index, { id, patch }] of updates.entries()) {
+    const payload = filterColumns(target, patch);
+    if (Object.keys(payload).length) {
+      const { error } = await supabase.from(table).update(payload).eq('id', id);
+      if (error) failed.push({ index, error: errorMessage(error) });
+    }
+    if (index % 10 === 9 || index === updates.length - 1) onProgress?.(index + 1, updates.length);
+  }
+  return failed;
 }
 
+/** Ids of the inventory items an import created, by SKU. */
+export async function importedItemsBySku(batchId) {
+  requireSupabase();
+  const rows = await fetchAllRows('inventory_items', 'id,sku', query => query.eq('import_batch', batchId));
+  return new Map(rows.map(row => [importKey(row.sku), row.id]));
+}
+
+export async function importOpeningStock(batchId, items) {
+  if (!items.length) return 0;
+  return rpc('import_opening_stock', { p_batch: batchId, p_items: items });
+}
+
+export async function getOpeningCash() {
+  requireSupabase();
+  const { data, error } = await supabase.from('settings').select('key, value, updated_at').in('key', ['opening_cash_balance', 'opening_cash_breakdown']);
+  if (error) throw new Error(errorMessage(error));
+  const byKey = Object.fromEntries((data || []).map(row => [row.key, row]));
+  let breakdown = {};
+  try { breakdown = JSON.parse(byKey.opening_cash_breakdown?.value || '{}'); } catch { breakdown = {}; }
+  return { total: Number(String(byKey.opening_cash_balance?.value || '0').replace(/[^0-9.-]/g, '')) || 0, asOf: breakdown.as_of || '', accounts: breakdown.accounts || [], updatedAt: byKey.opening_cash_breakdown?.updated_at || byKey.opening_cash_balance?.updated_at || null };
+}
+
+export async function setOpeningCash(asOf, accounts) {
+  return rpc('set_opening_cash', { p_as_of: asOf || null, p_accounts: accounts });
+}
+
+/** Records a document can be linked to: [{ id, label }]. */
+const RECORD_OPTIONS = {
+  customers: { table: 'customers', columns: 'id,name,number', label: r => [r.name, r.number].filter(Boolean).join(' · ') },
+  suppliers: { table: 'suppliers', columns: 'id,name,number', label: r => [r.name, r.number].filter(Boolean).join(' · ') },
+  machines: { table: 'machines', columns: 'id,name,serial_no', label: r => [r.name, r.serial_no].filter(Boolean).join(' · ') },
+  'fixed-assets': { table: 'fixed_assets', columns: 'id,name,asset_tag', label: r => [r.name, r.asset_tag].filter(Boolean).join(' · ') },
+  staff: { table: 'staff', columns: 'id,name,employee_id', label: r => [r.name, r.employee_id].filter(Boolean).join(' · ') },
+  jobs: { table: 'jobs', columns: 'id,number,title', label: r => [r.number, r.title].filter(Boolean).join(' · ') },
+  quotations: { table: 'quotations', columns: 'id,number,date', label: r => [r.number, r.date].filter(Boolean).join(' · ') },
+  invoices: { table: 'invoices', columns: 'id,number,date,total', label: r => [r.number, r.date, r.total != null ? `${Number(r.total).toLocaleString('en-US')} MMK` : ''].filter(Boolean).join(' · ') },
+};
+export const LINKABLE_MODULES = Object.keys(RECORD_OPTIONS);
+export async function listRecordOptions(module) {
+  requireSupabase();
+  const source = RECORD_OPTIONS[module];
+  if (!source) return [];
+  const rows = await fetchAllRows(source.table, source.columns);
+  return rows.map(row => ({ id: row.id, label: source.label(row) || row.id })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export async function uploadArchiveFile(file) {
+  requireSupabase();
+  return uploadFile(file, 'archive');
+}
+
+/** A link the signed-in user can open for an archived document. */
+export async function resolveArchiveUrl(doc) {
+  if (doc?.storage_bucket !== 'archive') return resolveAttachmentUrl(doc?.file_url);
+  const { data, error } = await supabase.storage.from('archive').createSignedUrl(doc.file_url, 3600);
+  if (error || !data?.signedUrl) throw new Error(error ? errorMessage(error) : 'This file could not be opened.');
+  return data.signedUrl;
+}
+
+const ARCHIVE_COLUMNS = '*, uploaded_by:profiles!archived_documents_created_by_fkey(name)';
 export async function listArchivedDocuments() {
   requireSupabase();
-  const { data, error } = await supabase.from('archived_documents').select('*, uploaded_by:profiles!archived_documents_created_by_fkey(name)').order('created_at', { ascending: false }).limit(1000);
+  const { data, error } = await supabase.from('archived_documents').select(ARCHIVE_COLUMNS).order('created_at', { ascending: false }).limit(1000);
   if (error) throw new Error(errorMessage(error));
+  return data || [];
+}
+
+export async function listDocumentsForRecord(recordId) {
+  if (!recordId || !supabase) return [];
+  const { data, error } = await supabase.from('archived_documents').select(ARCHIVE_COLUMNS).eq('record_id', recordId).order('document_date', { ascending: false, nullsFirst: false });
+  if (error) return []; // not finance, or the table is not there yet
   return data || [];
 }
 
 export async function createArchivedDocument(payload) {
   requireSupabase();
-  const { data, error } = await supabase.from('archived_documents').insert(clean(payload)).select('id').single();
+  const created_by = await currentUserId();
+  const { data, error } = await supabase.from('archived_documents').insert({ ...clean(payload), created_by }).select('id').single();
   if (error) throw new Error(errorMessage(error));
   return data;
 }

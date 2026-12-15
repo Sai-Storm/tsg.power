@@ -30,3 +30,11 @@ td .att-file span,td .att-file small{display:none}
 .att-lightbox-bar b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .att-lightbox-bar a{display:inline-flex;align-items:center;gap:6px;color:#cfe2ff;text-decoration:none;font-weight:600}
 .att-lightbox-bar button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:8px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer}
+
+/* Archived documents inside a record's details */
+.rd-docs{margin-top:16px}
+.rd-docs h4{margin:0 0 8px;font-size:15px}
+.rd-docs ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rd-docs li button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#d3dde8);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rd-docs li button:hover{border-color:#0b57c2}
+.rd-docs li small{margin-left:auto;opacity:.7;white-space:nowrap}

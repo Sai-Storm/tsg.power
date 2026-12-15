@@ -5,6 +5,7 @@ import { apiRequest } from '../../api/client.js';
 import { formSchemas } from '../../formSchemas.js';
 import FormField, { readFormValues } from '../../components/FormField.jsx';
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
+import RecordDocuments from '../../components/RecordDocuments.jsx';
 import { initials, lookupOptions, lookupRecords, rowAvatar, toDisplayRow } from '../../lib/records.js';
 import { canPrintDocument, documentLabel, printRecordDetails, printRecordDocument } from '../../lib/print.js';
 
@@ -271,6 +272,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
             : <div className="detail-value">{values[i] || '—'}</div>}
         </label>)}
         {isView && <AttachmentGallery groups={collectAttachments(dialog.row?._record)} title="Uploaded files" />}
+        {isView && <RecordDocuments recordId={dialog.row?._record?.id || dialog.row?._id} />}
       </div>}
 
       {isSchemaForm && <div className="record-fields schema-fields">

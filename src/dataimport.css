@@ -49,3 +49,20 @@
   .di-tabs{width:100%}
   .di-tabs button{flex:1;justify-content:center;padding:0 8px}
 }
+
+.di-msg-update{color:var(--in-blue)}
+.di-row-update td:first-child{box-shadow:inset 4px 0 0 var(--in-blue)}
+.di-tag-undone{opacity:.7;text-decoration:line-through}
+.ins-title small svg{vertical-align:-2px}
+
+.di-accounts{display:flex;flex-direction:column;gap:8px;margin-top:12px;max-width:720px}
+.di-account{display:grid;grid-template-columns:minmax(0,1fr) 200px auto;gap:8px}
+.di-account input,.di-form input.invalid{min-height:44px;padding:8px 12px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 15px 'DM Sans',sans-serif}
+.di-account input:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+.di-account input:disabled{opacity:.8}
+.di-root input.invalid{border-color:var(--in-loss);background:var(--in-loss-bg)}
+.di-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;max-width:720px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--in-soft);font-weight:700}
+.di-total b{font-size:20px;font-variant-numeric:tabular-nums}
+.di-cards .ins-hint{margin-top:0}
+@media (max-width:640px){.di-account{grid-template-columns:1fr 1fr auto}}
+

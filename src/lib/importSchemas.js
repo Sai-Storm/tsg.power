@@ -5,13 +5,16 @@ import { serialToIsoDate } from './sheetReader.js';
 // field types: text | phone | email | number | date | select | lookup
 //   select  options + default; strict = unknown values fall back to the default
 //   lookup  matched by name/number against an existing record (lookup: resource)
-// unique: a field whose value marks a record that already exists in the ERP.
+// unique: the fields that together identify a record already in the ERP.
+//   With one field the existing record can also be updated from the sheet.
+// adminOnly: master data only an administrator may write.
+// extra: a value used by the import but not stored as a column of its own.
 
 const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 
 export const IMPORT_TARGETS = {
   customers: {
-    label: 'Customers', resource: 'customers', unique: 'name',
+    label: 'Customers', resource: 'customers', unique: ['name'],
     fields: [
       f('name', 'Company name', 'text', { required: true, synonyms: ['customer', 'customer name', 'company', 'company name', 'client', 'client name', 'legal name'] }),
       f('trading_name', 'Trading name', 'text', { synonyms: ['brand', 'dba', 'short name'] }),
@@ -30,7 +33,7 @@ export const IMPORT_TARGETS = {
     ],
   },
   suppliers: {
-    label: 'Suppliers', resource: 'suppliers', unique: 'name',
+    label: 'Suppliers', resource: 'suppliers', unique: ['name'], adminOnly: true,
     fields: [
       f('name', 'Supplier name', 'text', { required: true, synonyms: ['supplier', 'vendor', 'vendor name', 'company', 'company name'] }),
       f('supplier_type', 'Supplier type', 'select', { options: ['Parts', 'Service', 'Contractor', 'General'], default: 'General', strict: true, synonyms: ['type', 'category'] }),
@@ -48,7 +51,7 @@ export const IMPORT_TARGETS = {
     ],
   },
   machines: {
-    label: 'Machines', resource: 'machines', unique: 'serial_no',
+    label: 'Machines', resource: 'machines', unique: ['serial_no'], adminOnly: true,
     fields: [
       f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', synonyms: ['customer', 'customer name', 'owner', 'client'] }),
       f('name', 'Machine name', 'text', { synonyms: ['machine', 'equipment', 'equipment name', 'description'] }),
@@ -69,8 +72,8 @@ export const IMPORT_TARGETS = {
     ],
   },
   inventory: {
-    label: 'Inventory items', resource: 'inventory', unique: 'sku',
-    note: 'Quantities on hand are not imported: stock changes only through stock movements, so record opening stock with a stock movement after the import.',
+    label: 'Inventory items', resource: 'inventory', unique: ['sku'], adminOnly: true,
+    note: 'An opening quantity is added to stock as an "Opening stock" movement. For items already in the ERP use "Opening stock" instead.',
     fields: [
       f('sku', 'Item code', 'text', { required: true, synonyms: ['sku', 'code', 'item code', 'part code', 'item no', 'stock code'] }),
       f('name', 'Item name', 'text', { required: true, synonyms: ['item', 'description', 'item description', 'product', 'product name'] }),
@@ -83,10 +86,20 @@ export const IMPORT_TARGETS = {
       f('cost_price', 'Cost price', 'number', { synonyms: ['cost', 'unit cost', 'purchase price', 'buying price'] }),
       f('sell_price', 'Selling price', 'number', { synonyms: ['price', 'sell price', 'sale price', 'unit price', 'selling price', 'rate'] }),
       f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
+      f('opening_qty', 'Opening quantity', 'number', { extra: true, synonyms: ['qty', 'quantity', 'on hand', 'qty on hand', 'stock', 'balance', 'closing stock', 'opening stock', 'balance qty'] }),
+    ],
+  },
+  'opening-stock': {
+    label: 'Opening stock (existing items)', resource: 'opening-stock', adminOnly: true,
+    note: 'Adds the quantity to items already in the ERP, as an "Opening stock" movement. Undo takes it off again.',
+    fields: [
+      f('item_id', 'Item (code or name)', 'lookup', { lookup: 'inventory', required: true, synonyms: ['item', 'item code', 'sku', 'code', 'part code', 'item name', 'description'] }),
+      f('quantity', 'Quantity', 'number', { required: true, positive: true, synonyms: ['qty', 'on hand', 'qty on hand', 'stock', 'balance', 'closing stock', 'opening stock', 'balance qty'] }),
+      f('note', 'Note', 'text', { synonyms: ['remark', 'remarks', 'location', 'notes'] }),
     ],
   },
   'fixed-assets': {
-    label: 'Fixed assets', resource: 'fixed-assets', unique: 'asset_tag',
+    label: 'Fixed assets', resource: 'fixed-assets', unique: ['asset_tag'], adminOnly: true,
     fields: [
       f('name', 'Asset name', 'text', { required: true, synonyms: ['asset', 'description', 'item'] }),
       f('asset_tag', 'Asset tag / serial', 'text', { synonyms: ['tag', 'asset code', 'asset no', 'serial', 'serial no', 'code'] }),
@@ -105,7 +118,7 @@ export const IMPORT_TARGETS = {
     ],
   },
   staff: {
-    label: 'Staff', resource: 'staff', unique: 'name',
+    label: 'Staff', resource: 'staff', unique: ['name'], adminOnly: true,
     fields: [
       f('name', 'Full name', 'text', { required: true, synonyms: ['name', 'staff', 'staff name', 'employee', 'employee name'] }),
       f('phone', 'Phone', 'phone', { synonyms: ['mobile', 'tel', 'phone no', 'contact number', 'contact no'] }),
@@ -117,7 +130,7 @@ export const IMPORT_TARGETS = {
     ],
   },
   expenses: {
-    label: 'Company expenses (history)', resource: 'expenses',
+    label: 'Company expenses (history)', resource: 'expenses', unique: ['date', 'amount', 'description'],
     note: 'Historical expenses are imported as Approved so they show in reports without going through approval again.',
     fields: [
       f('date', 'Expense date', 'date', { required: true, synonyms: ['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on'] }),
@@ -134,7 +147,7 @@ export const IMPORT_TARGETS = {
     ],
   },
   'cash-entries': {
-    label: 'Cash / bank transactions (history)', resource: 'cash-entries',
+    label: 'Cash / bank transactions (history)', resource: 'cash-entries', unique: ['date', 'type', 'amount', 'counterparty'],
     note: 'Historical transactions are imported as Approved. Post them from Expenses & cash if they should count in the cash balance.',
     fields: [
       f('date', 'Transaction date', 'date', { required: true, synonyms: [...new Set(['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on', 'txn date', 'value date'])] }),
@@ -150,6 +163,29 @@ export const IMPORT_TARGETS = {
       f('status', 'Status', 'select', { options: ['Draft', 'Pending Approval', 'Approved', 'Rejected', 'Posted'], default: 'Approved', strict: true }),
     ],
   },
+  receivables: {
+    label: 'Opening receivables (unpaid invoices)', resource: 'receivables', unique: ['customer_id', 'date', 'total'],
+    note: 'Each row becomes an issued invoice for the amount still unpaid, so Receivables and customer statements are right from day one. Old payments are not recorded as cash received.',
+    fields: [
+      f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', required: true, synonyms: ['customer', 'customer name', 'client', 'party', 'name'] }),
+      f('old_ref', 'Old invoice number', 'text', { extra: true, synonyms: ['invoice', 'invoice no', 'invoice number', 'inv no', 'bill no', 'reference', 'ref', 'ref no'] }),
+      f('date', 'Invoice date', 'date', { required: true, synonyms: ['date', 'invoice date', 'bill date', 'issued', 'issue date'] }),
+      f('due_date', 'Due date', 'date', { synonyms: ['due', 'due on', 'payment due'] }),
+      f('total', 'Amount still unpaid', 'number', { required: true, positive: true, synonyms: ['outstanding', 'balance', 'balance due', 'amount due', 'unpaid', 'due amount', 'receivable', 'outstanding amount', 'balance amount'] }),
+      f('original_amount', 'Original invoice amount', 'number', { extra: true, synonyms: ['invoice amount', 'amount', 'total', 'invoice total', 'gross'] }),
+      f('payment_terms', 'Payment terms', 'text', { synonyms: ['terms', 'credit terms'] }),
+      f('note', 'Note', 'text', { extra: true, synonyms: ['remark', 'remarks', 'description', 'details', 'job'] }),
+    ],
+    // The invoice the ERP stores for one opening-balance row.
+    transform: ({ old_ref, original_amount, note, ...invoice }) => ({
+      ...invoice,
+      items: [{
+        description: ['Opening balance', old_ref && `old invoice ${old_ref}`, original_amount && `original amount ${Number(original_amount).toLocaleString('en-US')}`, note].filter(Boolean).join(' · '),
+        qty: 1, unit: 'lot', unit_price: invoice.total, discount: 0,
+      }],
+      subtotal: invoice.total, tax_rate: 0, tax: 0, status: 'Issued',
+    }),
+  },
 };
 
 // Where lookups search, and which columns identify a record.
@@ -158,7 +194,20 @@ export const LOOKUP_SOURCES = {
   suppliers: { table: 'suppliers', columns: ['name', 'number'] },
   staff: { table: 'staff', columns: ['name', 'employee_id', 'email'] },
   jobs: { table: 'jobs', columns: ['number'] },
+  inventory: { table: 'inventory_items', columns: ['sku', 'name'] },
 };
+
+// One comparable key from the unique fields ('' when they are all empty).
+export function recordKey(record, unique) {
+  if (!unique?.length || !record) return '';
+  const parts = unique.map(key => {
+    const value = record[key];
+    if (value == null || value === '') return '';
+    if (typeof value === 'number' || /^-?\d+(\.\d+)?$/.test(String(value))) return String(Number(value));
+    return normalizeKey(value);
+  });
+  return parts.some(Boolean) ? parts.join('|') : '';
+}
 
 export const normalizeKey = value => String(value ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 
