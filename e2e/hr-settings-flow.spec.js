@@ -3,7 +3,9 @@
 //   adding a bank, the cash board Excel downloads (master data + advance sheets
 //   inside "Excel · month" and "Excel · year"), recording leave and overtime as
 //   admin and seeing them on the team schedule, removing them again, the
-//   short name field when creating an account, and the staff read-only views.
+//   short name field when creating an account, editing an existing account,
+//   staff registering overtime and the admin confirming it, the staff ID card
+//   generator, the advance settlement date options, and the staff views.
 // Runs only when the test accounts are set (see e2e/README.md). It creates real
 // records, so point it at a TEST Supabase project.
 import { readFile } from 'node:fs/promises';
@@ -146,7 +148,7 @@ test('admin records overtime and removes it with a reason', async ({ browser }) 
   await expect(page.getByText(/OT-.* removed\./)).toBeVisible();
   await expect(page.locator('tr', { hasText: otReason })).toHaveCount(0);
   await page.getByLabel('Show removed').check();
-  await expect(page.locator('tr', { hasText: otReason })).toContainText('Removed: Entered by mistake');
+  await expect(page.locator('tr', { hasText: otReason })).toContainText('Entered by mistake');
   await close();
 });
 
@@ -170,6 +172,96 @@ test('creating an account asks for a unique short name', async ({ browser }) => 
   await short.fill('np-1');
   await expect(short).toHaveValue('NP1');
   await expect(modal.getByText(/TSG-NP1-[A-Z][a-z]{2}-001/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await close();
+});
+
+test('staff register overtime; admin confirms it with a corrected time', async ({ browser }) => {
+  test.skip(!accounts.staff.email, 'Set E2E_STAFF_* to check staff overtime.');
+  const staffOt = `E2E staff OT ${stamp}`;
+  const staffSession = await signIn(browser, 'staff');
+  let page = staffSession.page;
+  await page.goto('/leave-overtime');
+  await page.getByRole('tab', { name: 'Overtime' }).click();
+  await page.getByRole('button', { name: 'Register overtime' }).click();
+  await page.locator('label', { hasText: 'OT date' }).locator('input').fill(today);
+  await page.locator('label', { hasText: 'Start time' }).locator('input').fill('06:00');
+  await page.locator('label', { hasText: 'End time' }).locator('input').fill('08:30');
+  await page.locator('label', { hasText: 'What was the overtime for?' }).locator('input').fill(staffOt);
+  await page.locator('form').getByRole('button', { name: 'Register overtime' }).click();
+  await expect(page.getByText(/registered: 2\.5 h, waiting for the administrator to confirm/)).toBeVisible();
+  await expect(page.locator('tr', { hasText: staffOt })).toContainText('Waiting for confirmation');
+  await staffSession.close();
+
+  const adminSession = await signIn(browser, 'admin');
+  page = adminSession.page;
+  await page.goto('/leave-overtime');
+  await page.getByRole('tab', { name: /Overtime/ }).click();
+  const row = page.locator('tr', { hasText: staffOt });
+  await row.getByRole('button', { name: 'Confirm' }).click();
+  await row.getByLabel('End time').fill('08:00');
+  await row.getByPlaceholder(/Note to the staff member/).fill('Finished at 8');
+  await row.getByRole('button', { name: 'Confirm 2 h' }).click();
+  await expect(page.getByText(/confirmed: 2 h counts for the bonus/)).toBeVisible();
+  await expect(page.locator('tr', { hasText: staffOt })).toContainText('Confirmed');
+  await expect(page.locator('tr', { hasText: staffOt })).toContainText('registered 2.5');
+  await adminSession.close();
+});
+
+test('admin edits an existing account and its short name', async ({ browser }) => {
+  test.skip(!accounts.staff.email, 'Set E2E_STAFF_* to edit a staff account.');
+  const { page, close } = await signIn(browser, 'admin');
+  await page.goto('/accounts');
+  await page.getByPlaceholder(/^Search/).fill(accounts.staff.email.split('@')[0]);
+  const row = page.locator('tbody tr').first();
+  await row.getByRole('button', { name: /More actions/ }).click();
+  await page.getByRole('menuitem', { name: /Edit account/ }).click();
+  const modal = page.getByRole('dialog', { name: 'Edit account' });
+  const short = modal.getByLabel('Short name');
+  const before = await short.inputValue();
+  const next = `E${String(stamp).slice(-4)}`;
+  await short.fill(next);
+  await expect(modal.getByText(new RegExp(`TSG-${next}-[A-Z][a-z]{2}-001`))).toBeVisible();
+  await modal.getByRole('button', { name: 'Save account' }).click();
+  await expect(page.getByText('Account updated.')).toBeVisible();
+  await expect(page.locator('tbody tr').first()).toContainText(next);
+  // put the original short name back
+  if (before) {
+    await page.locator('tbody tr').first().getByRole('button', { name: /More actions/ }).click();
+    await page.getByRole('menuitem', { name: /Edit account/ }).click();
+    await page.getByRole('dialog', { name: 'Edit account' }).getByLabel('Short name').fill(before);
+    await page.getByRole('dialog', { name: 'Edit account' }).getByRole('button', { name: 'Save account' }).click();
+    await expect(page.getByText('Account updated.')).toBeVisible();
+  }
+  await close();
+});
+
+test('staff ID card button opens the card generator', async ({ browser }) => {
+  const { page, close } = await signIn(browser, 'admin');
+  await page.getByRole('button', { name: 'Staff ID card' }).click();
+  const modal = page.getByRole('dialog', { name: 'Generate staff ID cards' });
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('button', { name: /Print/ })).toBeDisabled();
+  await modal.getByRole('button', { name: 'All' }).click();
+  await expect(modal.getByRole('button', { name: /Print/ })).toBeEnabled();
+  await expect(modal.frameLocator('iframe[title="ID card preview"]').getByText('STAFF ID CARD')).toBeVisible();
+  const [popup] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: /Print/ }).click()]);
+  await expect(popup.getByText('STAFF ID CARD').first()).toBeVisible();
+  await close();
+});
+
+test('advance settlement date: automatic +14 days or a manual date, never before the request date', async ({ browser }) => {
+  const { page, close } = await signIn(browser, 'admin');
+  await page.goto('/advances');
+  await page.getByRole('button', { name: 'New advance' }).click();
+  const modal = page.locator('.modal');
+  await modal.locator('label', { hasText: 'Request date' }).locator('input').fill('2026-12-15');
+  await expect(modal.locator('label', { hasText: 'Expected settlement date' }).locator('select')).toHaveValue(/Auto \(request date \+ \d+ days\)/);
+  await expect(modal.locator('label', { hasText: 'Settle by' }).locator('input')).toHaveValue('2026-12-29');
+  await modal.locator('label', { hasText: 'Settle by' }).locator('input').fill('2026-11-22');
+  await expect(modal.locator('label', { hasText: 'Expected settlement date' }).locator('select')).toHaveValue('Manual date');
+  await expect(modal.getByText('The expected settlement date cannot be before the request date.')).toBeVisible();
+  await expect(modal.getByRole('button', { name: 'Issue staff advance' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await close();
 });

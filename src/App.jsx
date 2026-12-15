@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './shell.css';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, Info, DatabaseZap, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
 import { apiRequest } from './api/client.js';
 import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword, signOut as endSession } from './api/auth.js';
 import { isSupabaseConfigured } from './api/supabase.js';
@@ -33,6 +33,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
 const MySalary = lazy(() => import('./pages/MySalary.jsx'));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
+const IdCardDialog = lazy(() => import('./components/IdCardDialog.jsx'));
 
 const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/advance-overview': 'Advance overview', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
 
@@ -49,6 +50,7 @@ export default function App() {
   const [loginNotice, setLoginNotice] = useState(null);
   const [welcome, setWelcome] = useState(null);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [idCardOpen, setIdCardOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('tsg-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } });
   const location = useLocation();
   const navigate = useNavigate();
@@ -185,6 +187,7 @@ export default function App() {
         <span className="side-profile-copy"><b>{user.name}</b><small>{user.email || user.username}</small></span>
         <span className="side-role-pill">{user.role}</span>
       </Link>
+      <button type="button" className="side-idcard" onClick={() => { setIdCardOpen(true); setMenuOpen(false); }}><IdCard size={17} /><span>Staff ID card</span></button>
       <div className="global-module-search side-search">
         <Search size={16} />
         <input aria-label="Search modules" placeholder="Search modules…" value={globalSearch} onChange={event => setGlobalSearch(event.target.value)}
@@ -263,6 +266,7 @@ export default function App() {
     </main>
     <SignInSuccess welcome={welcome} onDone={closeWelcome} />
     <AskHost />
+    {idCardOpen && <Suspense fallback={null}><IdCardDialog admin={isAdmin} notify={notify} onClose={() => setIdCardOpen(false)} /></Suspense>}
     {toast && createPortal(<div key={toast.id} className={`toast toast-${toast.tone}`} role={toast.tone === 'error' ? 'alert' : 'status'} aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}>
       <span className="toast-icon">{toast.tone === 'error' ? <AlertCircle size={17} /> : toast.tone === 'info' ? <Info size={17} /> : <Check size={17} />}</span>
       <span className="toast-text"><b>{toast.tone === 'error' ? 'Something needs attention' : toast.tone === 'info' ? 'Note' : 'Done'}</b><span>{toast.message}</span></span>

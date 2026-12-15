@@ -203,3 +203,9 @@ html[data-theme="dark"] .app-shell .module-table th:first-child,html[data-theme=
   .page-header-side .page-header-actions{width:100%}
   .page-header-side .page-header-actions>*{flex:1 1 100%}
 }
+
+/* Staff ID card button (above the module search) */
+.app-shell .side-idcard{display:flex;align-items:center;gap:10px;width:100%;height:42px;margin:0 0 8px;padding:0 12px;border-radius:12px;cursor:pointer;
+  border:1px solid rgba(242,183,5,.45);background:linear-gradient(135deg,rgba(242,183,5,.16),rgba(242,183,5,.06));color:#f7d46b;font:600 14px inherit;text-align:left}
+.app-shell .side-idcard:hover{background:rgba(242,183,5,.22);color:#ffe28a}
+.app-shell .side-idcard:focus-visible{outline:2px solid #f2b705;outline-offset:2px}

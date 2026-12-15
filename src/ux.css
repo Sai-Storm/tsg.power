@@ -145,3 +145,8 @@ html[data-theme="dark"] .app-shell .topbar{background:linear-gradient(100deg,#0a
 .ins-howto p{margin:8px 0 0;line-height:1.5;max-width:760px}
 /* Week/Month toggle sits in the shared header. */
 .page-header-actions .ts-toggle{height:auto!important}
+
+/* Inline form error (e.g. a due date before the base date) */
+.field-error { color: #c0392b; font-weight: 600; margin: 0; }
+.record-fields .field-error { grid-column: 1 / -1; }
+small.field-error { font-weight: 600; }

@@ -157,12 +157,14 @@ The database tests (`supabase/tests`) build a fresh database from every migratio
 money logic (advances, settlements, returns, reimbursements, cash board totals, job profitability)
 and the access rules (staff only see their own advances, claims and nothing of salaries or the cash book).
 They also cover document numbers (PREFIX-SHORT NAME-Month-NNN, never reused), banks, invoice due
-dates, official receipts, leave and overtime recorded by the admin, the team schedule, bonus,
+dates, advance settlement dates, official receipts, leave recorded by the admin, overtime registered
+by staff and confirmed by the admin, the team schedule, bonus, account short names, staff ID cards,
 salary with OT bonus and staff loans, and the master cash book / advance report.
 
 The unit tests (`tests/unit`) write real `.xlsx` workbooks and read them back (sheet names, values,
 SUM totals, autofilter, frozen header; master data and advance sheets of the cash board Excel files),
-and render the printable PDFs (salary slip with OT bonus and loan deduction, invoice, table report)
+and the leave / overtime / bonus / loan sheets, and render the printable PDFs (salary slip with OT
+bonus and loan deduction, invoice, table report, staff ID cards with barcode)
 into a fake browser window to check the HTML.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, build, the database tests and the browser

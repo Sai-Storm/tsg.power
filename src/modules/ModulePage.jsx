@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, BarChart3, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench } from 'lucide-react';
-import { apiRequest, exportModule } from '../api/client.js';
+import { apiRequest, exportModule, setAccountShortName } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
 import Status from '../components/Status.jsx';
@@ -22,6 +22,7 @@ import StaffProfileDialog from './dialogs/StaffProfileDialog.jsx';
 import StockMovementDialog from './dialogs/StockMovementDialog.jsx';
 import JobFinanceDialog from './dialogs/JobFinanceDialog.jsx';
 import SendNotificationDialog from './dialogs/SendNotificationDialog.jsx';
+import AccountEditDialog from './dialogs/AccountEditDialog.jsx';
 import { isFinanceRole } from '../lib/roles.js';
 
 const PAGE_SIZE = 10;
@@ -40,7 +41,7 @@ function cardKeyColumns(columns) {
 }
 
 const SUCCESS = {
-  'reset-password': 'Password reset.', 'account-photo': 'Profile picture updated.', 'my-account': 'Your account has been updated.',
+  'reset-password': 'Password reset.', 'account-edit': 'Account updated.', 'account-photo': 'Profile picture updated.', 'my-account': 'Your account has been updated.',
   'staff-profile': 'Staff profile updated.', 'salary-payment': 'Salary marked as paid. Voucher generated in Expenses & cash.',
   payment: 'Payment recorded.', 'advance-issue': 'Money released. The staff member can now record expenses.',
   'service-report': 'Completion report submitted for manager review.', 'assign-job': 'Job assignment saved.', 'job-invoice': 'Invoice generated.',
@@ -187,6 +188,18 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
       switch (dialog.type) {
         case 'reset-password': await post(`/users/${recordId}/reset-password`, { password: dialog.password }); break;
         case 'account-photo': await put(`/users/${recordId}`, { avatar: dialog.photo }); break;
+        case 'account-edit': {
+          const edit = dialog.accountEdit;
+          const before = edit.original || {};
+          const profileId = before.id || dialog.row?._id;
+          if (edit.name !== (before.user || '') || edit.username !== (before.username || '') || edit.phone !== (before.phone || '')) {
+            await put(`/users/${encodeURIComponent(profileId)}`, { name: edit.name, username: edit.username, phone: edit.phone || null });
+          }
+          if (edit.short_name !== (before.short_name || '')) await setAccountShortName(profileId, edit.short_name);
+          if (edit.role !== before.role) await put(`/users/${encodeURIComponent(profileId)}`, { role: edit.role });
+          await queryClient.invalidateQueries({ queryKey: ['module'] });
+          break;
+        }
         case 'my-account': {
           const payload = { name: dialog.myAccount.name, username: dialog.myAccount.username, avatar: dialog.myAccount.avatar };
           if (dialog.myAccount.password) payload.password = dialog.myAccount.password;
@@ -283,6 +296,7 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
       }
       case 'reset-password': return open('reset-password');
       case 'update-photo': return open('account-photo');
+      case 'edit-account': return open('account-edit');
       case 'record-payment': return open('payment');
       case 'service-report': return open('service-report');
       case 'issue-materials': return setDialog({ type: 'stock-movement', movement: 'issue', row });
@@ -390,6 +404,7 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     const key = `${dialog.type}-${dialog.row?._id || dialog.row?.[0] || dialog.title || slug}`;
     if (['job-invoice', 'job-close', 'job-cancel'].includes(dialog.type)) return <JobFinanceDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'advance-expenses') return <AdvanceExpensesDialog key={key} row={dialog.row} columns={info.columns} readOnly={!ownMoneyPage} isAdmin={isAdmin && !ownMoneyPage} isFinance={!ownMoneyPage && isFinanceRole(user.role)} notify={notify} onClose={closeDialog} onChanged={() => { queryClient.invalidateQueries({ queryKey: ['module'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }); }} />;
+    if (dialog.type === 'account-edit') return <AccountEditDialog key={key} dialog={dialog} currentUserId={user.id} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'staff-profile') return <StaffProfileDialog key={key} dialog={dialog} columns={info.columns} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'send-notification') return <SendNotificationDialog key={key} user={user} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'advance-issue') return <AdvanceIssueDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;

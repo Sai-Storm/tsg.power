@@ -25,6 +25,17 @@ function readPhoto(file, apply, setError) {
   reader.readAsDataURL(file);
 }
 
+const addDays = (isoDate, days) => {
+  const [y, m, d] = String(isoDate).slice(0, 10).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
+const DUE_RULES = {
+  invoices: { setting: 'default_due_days', base: 'invoice date', noun: 'due date', label: days => `Default period (invoice date + ${days} days)` },
+  income: { setting: 'default_due_days', base: 'invoice date', noun: 'due date', label: days => `Default period (invoice date + ${days} days)` },
+  'new-advance': { setting: 'advance_settlement_days', base: 'request date', noun: 'expected settlement date', label: days => `Auto (request date + ${days} days)` },
+  'my-advance': { setting: 'advance_settlement_days', base: 'request date', noun: 'expected settlement date', label: days => `Auto (request date + ${days} days)` },
+};
+
 export default function RecordDialog({ dialog, columns, typedConfirm, setTypedConfirm, onClose, onConfirm }) {
   const formFields = dialog.fields?.length ? dialog.fields : formSchemas[dialog.module] || [];
   const type = dialog.type;
@@ -94,23 +105,26 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       - ['loan_deduction', 'deductions'].reduce((sum, key) => sum + (Number(fieldValues[key]) || 0), 0)
     : null;
 
-  // Invoice due date: default period (Settings, 14 days) or a manual date.
-  const isInvoiceForm = isSchemaForm && (dialog.module === 'invoices' || dialog.module === 'income');
-  const dueDaysQuery = useQuery({ queryKey: ['setting-values', 'default_due_days'], queryFn: () => settingValues(['default_due_days']), enabled: isInvoiceForm, staleTime: 60_000 });
-  const defaultDueDays = Number.parseInt(dueDaysQuery.data?.default_due_days, 10);
-  const dueDays = Number.isFinite(defaultDueDays) ? defaultDueDays : 14;
-  const defaultDueLabel = `Default period (invoice date + ${dueDays} days)`;
+  // Due dates with two options: automatic (base date + days from Settings,
+  // 14 by default) or a manual date. Invoices: payment due date; advances:
+  // expected settlement date.
+  const dueRule = isSchemaForm ? DUE_RULES[dialog.module] : null;
+  const dueDaysQuery = useQuery({ queryKey: ['setting-values', dueRule?.setting], queryFn: () => settingValues([dueRule.setting]), enabled: Boolean(dueRule), staleTime: 60_000 });
+  const settingDueDays = Number.parseInt(dueDaysQuery.data?.[dueRule?.setting], 10);
+  const dueDays = Number.isFinite(settingDueDays) ? settingDueDays : 14;
+  const defaultDueLabel = dueRule ? dueRule.label(dueDays) : '';
   useEffect(() => {
-    if (!isInvoiceForm) return;
-    // An invoice that already has a due date keeps it (manual), new ones start on the default.
+    if (!dueRule) return;
+    // A record that already has a due date keeps it (manual), new ones start on the automatic date.
     if (type === 'edit' && fieldValues.due_date) setField('due_option', 'Manual date');
-  }, [isInvoiceForm]);
+  }, [Boolean(dueRule)]);
   useEffect(() => {
-    if (!isInvoiceForm || fieldValues.due_option === 'Manual date' || !fieldValues.date) return;
-    const [y, m, d] = String(fieldValues.date).slice(0, 10).split('-').map(Number);
-    const due = new Date(Date.UTC(y, m - 1, d + dueDays)).toISOString().slice(0, 10);
+    if (!dueRule || fieldValues.due_option === 'Manual date' || !fieldValues.date) return;
+    const due = addDays(fieldValues.date, dueDays);
     if (due !== fieldValues.due_date) setField('due_date', due);
-  }, [isInvoiceForm, fieldValues.due_option, fieldValues.date, dueDays]);
+  }, [Boolean(dueRule), fieldValues.due_option, fieldValues.date, dueDays]);
+  const dueError = dueRule && fieldValues.date && fieldValues.due_date && String(fieldValues.due_date) < String(fieldValues.date).slice(0, 10)
+    ? `The ${dueRule.noun} cannot be before the ${dueRule.base}.` : '';
 
   // Jobs, quotations and invoices: fill customer / quotation details automatically.
   useEffect(() => {
@@ -161,6 +175,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     if (!field.money && field.type === 'number' && value !== '' && value != null && Number(value) < Number(field.min || 0)) return true;
     if (field.type === 'email' && value && !/^\S+@\S+\.\S+$/.test(value)) return true;
     if (['suppliers', 'customers'].includes(dialog.module) && field.key === 'phone' && !String(value || '').trim() && !String(fieldValues.email || '').trim()) return true;
+    if (dueRule && field.key === 'due_date' && fieldValues.date && value && value < String(fieldValues.date).slice(0, 10)) return true;
     if (dialog.module === 'quotations' && field.key === 'valid_until' && fieldValues.date && value && value < fieldValues.date) return true;
     if (dialog.module === 'jobs' && field.key === 'planned_end_date' && fieldValues.planned_start_date && value && value < fieldValues.planned_start_date) return true;
     return false;
@@ -322,8 +337,9 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
           onChange={value => {
             setField(field.key, value);
             // Typing a due date by hand switches to "Manual date".
-            if (isInvoiceForm && field.key === 'due_date' && fieldValues.due_option !== 'Manual date') setField('due_option', 'Manual date');
+            if (dueRule && field.key === 'due_date' && fieldValues.due_option !== 'Manual date') setField('due_option', 'Manual date');
           }} />)}
+        {dueError && <p className="wide-field field-error" role="alert">{dueError}</p>}
         {(dialog.module === 'quotations' || dialog.module === 'invoices') && <div className="total-preview">
           <span>Subtotal <b>MMK {subtotal.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b></span>
           <span>Tax <b>MMK {tax.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b></span>

@@ -31,5 +31,7 @@ Needs `E2E_ADMIN_*` (and `E2E_STAFF_*` for the staff checks). Checks the three s
 adds a bank (and that a duplicate is refused), downloads **Excel · month** and **Excel · year**
 from the cash board and checks their sheets (master data and advance sheets included), records
 leave and overtime as admin, sees the leave on the team schedule, removes the overtime with a
-reason, opens the bonus tab, checks the short name field when creating an account, and checks that
-staff only see their own records read-only.
+reason, opens the bonus tab, checks the short name field when creating an account, edits an
+existing account's short name, opens the staff ID card generator and prints, and checks the advance
+settlement date options. With `E2E_STAFF_*` it also has the staff member register overtime and the
+admin confirm it with a corrected time, and checks the staff views.

@@ -72,7 +72,7 @@ const WRITE_COLUMNS = {
   advances: ['staff_id', 'job_id', 'date', 'due_date', 'amount', 'purpose', 'claimed', 'status', 'issued_on', 'issued_by', 'settled_at'],
   'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
   'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
-  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id'],
+  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact'],
   salary: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   salaries: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   users: ['name', 'username', 'avatar', 'phone', 'role', 'is_active'],
@@ -102,7 +102,7 @@ const SEARCH_COLUMNS = {
   staff: ['staff_member', 'employee_id', 'designation'],
   salary: ['voucher', 'staff_member'],
   salaries: ['voucher', 'staff_member'],
-  accounts: ['user', 'username', 'role'],
+  accounts: ['user', 'username', 'role', 'short_name'],
   users: ['user', 'username', 'role'],
   notifications: ['notification', 'details'],
   settings: ['setting', 'current_value'],
@@ -191,13 +191,27 @@ const PRINT_COLUMNS = {
   'recycle-bin': ['module', 'record', 'deleted_by', 'deleted_date', 'deletion_mode'],
 };
 
+// Excel exports carry every business field (the PDF list above stays short to fit the page).
+const EXCEL_COLUMNS = {
+  invoices: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
+  income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
+  'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks'],
+  advances: ['advance', 'staff_name', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
+  'my-advances': ['advance', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
+  staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'blood_group', 'emergency_contact', 'active_jobs', 'status'],
+  salary: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
+  salaries: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
+  accounts: ['user', 'short_name', 'username', 'email', 'phone', 'role', 'last_login', 'created', 'status'],
+  users: ['user', 'short_name', 'username', 'email', 'phone', 'role', 'last_login', 'created', 'status'],
+};
+
 const PRINT_SKIP_KEY = /(^id$|_id$|_by$|^created_at$|^updated_at$|^deleted_at$|^avatar$|^attachments$|^documents$|^receipt_file$|^technician_signature$|^customer_signature$|^equipment_records$|^assigned_employees$|^materials$|^notes$|^is_active$|^password$|^record$|^access_token$|^refresh_token$)/;
 
 const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function printKeys(rows, resource) {
+function printKeys(rows, resource, list = PRINT_COLUMNS) {
   const available = rows.length ? Object.keys(rows[0]) : [];
-  const preferred = (PRINT_COLUMNS[resource] || []).filter(key => available.includes(key));
+  const preferred = (list[resource] || PRINT_COLUMNS[resource] || []).filter(key => available.includes(key));
   const base = preferred.length >= 3
     ? preferred
     : available.filter(key => !PRINT_SKIP_KEY.test(key) && !rows.every(row => row[key] == null || row[key] === '' || UUID_TEXT.test(String(row[key])))).slice(0, 12);
@@ -554,7 +568,7 @@ export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of'];
 
-const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at';
+const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at,blood_group,emergency_contact';
 const returnColumns = resource => (resource === 'staff' ? STAFF_RETURN_COLUMNS : '*');
 
 async function insertResource(resource, payload) {
@@ -862,7 +876,7 @@ export async function exportModule(module, format, filters = {}) {
   }
   if (format === 'xlsx') {
     const { downloadXlsx, guessColumnType } = await import('../excel.js');
-    const keys = printKeys(rows, resource);
+    const keys = printKeys(rows, resource, EXCEL_COLUMNS);
     const headers = keys.map(humanizeKey);
     const values = rows.map(row => keys.map(key => printableValue(row[key])));
     const title = (reportId || resource).replace(/[_-]+/g, ' ').replace(/\w/g, char => char.toUpperCase());
@@ -1121,7 +1135,8 @@ const HR_TABLE = { leave: 'leave_requests', overtime: 'overtime_entries' };
 export async function listHr(kind, { staffId, from, to, removed = false } = {}) {
   const dateColumn = kind === 'leave' ? 'start_date' : 'ot_date';
   let query = requireSupabase().from(HR_TABLE[kind]).select('*, staff:staff_id(name, short_name)').order(dateColumn, { ascending: false }).limit(1000);
-  if (!removed) query = query.eq('status', 'Recorded');
+  // Leave: recorded only. Overtime: waiting for confirmation and confirmed.
+  if (!removed) query = kind === 'overtime' ? query.in('status', ['Pending', 'Recorded']) : query.eq('status', 'Recorded');
   if (staffId) query = query.eq('staff_id', staffId);
   if (from) query = query.gte(dateColumn, from);
   if (to) query = query.lte(dateColumn, to);
@@ -1129,6 +1144,9 @@ export async function listHr(kind, { staffId, from, to, removed = false } = {}) 
 }
 export const recordLeave = payload => rpc('record_leave', { p_payload: payload });
 export const recordOvertime = payload => rpc('record_overtime', { p_payload: payload });
+export const submitOvertime = payload => rpc('submit_overtime', { p_payload: payload });
+export const confirmOvertime = (id, payload = {}) => rpc('confirm_overtime', { p_id: id, p_payload: payload });
+export const staffIdCards = (staffIds = null) => rpc('staff_id_cards', { p_staff: staffIds });
 export const removeHr = (kind, id, reason) => rpc('remove_hr_record', { p_kind: kind, p_id: id, p_reason: reason || null });
 export const shortNameAvailable = (shortName, staffId = null) => rpc('short_name_available', { p_short: shortName, p_staff: staffId });
 export const setAccountShortName = (profileId, shortName) => rpc('set_account_short_name', { p_profile: profileId, p_short: shortName });

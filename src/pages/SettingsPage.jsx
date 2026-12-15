@@ -21,6 +21,8 @@ const PREFIXES = [
 ];
 const RULES = [
   ['default_due_days', 'Default payment period (days after invoice date)', 'number'],
+  ['advance_settlement_days', 'Advance settlement period (days after request date)', 'number'],
+  ['overtime_submit_days', 'Staff can register overtime up to this many days back', 'number'],
   ['ot_rate_per_hour', 'Overtime rate per hour (MMK)', 'number'],
   ['attendance_bonus_amount', 'Monthly attendance bonus (MMK, 0 = off)', 'number'],
   ['attendance_bonus_max_leave_days', 'Attendance bonus: most counted leave days in the month', 'number'],
