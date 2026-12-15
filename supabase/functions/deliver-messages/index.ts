@@ -1,10 +1,10 @@
-// Sends queued alerts (public.outbound_messages) by email and Telegram.
+// Sends queued alerts (public.outbound_messages) by email.
 //
 // Secrets (Supabase dashboard > Edge Functions > Secrets):
-//   RESEND_API_KEY      email through https://resend.com (optional)
-//   ALERT_EMAIL_FROM    sender, e.g. "TSG Power <alerts@yourdomain.com>"
-//   TELEGRAM_BOT_TOKEN  bot from @BotFather (optional)
-// A channel without its secret is skipped and its messages stay queued.
+//   TSG_SECRET_KEY      your sb_secret_ key (Project Settings > API Keys)
+//   RESEND_API_KEY      email through https://resend.com
+//   ALERT_EMAIL_FROM    sender, e.g. "TSG Power <alerts@yourdomain.com>" (a domain verified in Resend)
+// Without RESEND_API_KEY messages stay queued.
 //
 // Called by the app after it queues messages, and every few minutes by
 // pg_cron (see README). Any signed-in user may trigger it: it only sends what
@@ -20,7 +20,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-type Message = { id: string; channel: 'email' | 'telegram'; recipient: string; subject: string | null; body: string; attempts: number; parse_mode: string | null };
+type Message = { id: string; recipient: string; subject: string | null; body: string; attempts: number };
 
 async function sendEmail(m: Message, key: string, from: string) {
   const res = await fetch('https://api.resend.com/emails', {
@@ -29,26 +29,6 @@ async function sendEmail(m: Message, key: string, from: string) {
     body: JSON.stringify({ from, to: [m.recipient], subject: m.subject || 'TSG Power', text: m.body }),
   });
   if (!res.ok) throw new Error(`Email failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
-}
-
-async function sendTelegram(m: Message, token: string) {
-  const post = (payload: Record<string, unknown>) => fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: m.recipient, text: m.body, ...payload }),
-  });
-  let res = await post({ parse_mode: m.parse_mode || 'Markdown' });
-  // Formatting Telegram cannot read (e.g. a stray _ or *): send it as plain text instead.
-  if (res.status === 400) {
-    const detail = await res.text();
-    if (!/can't parse entities/i.test(detail)) throw new Error(`Telegram failed (400): ${detail.slice(0, 200)}`);
-    res = await post({ text: m.parse_mode === 'HTML' ? m.body.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : m.body });
-  }
-  if (!res.ok) {
-    const detail = (await res.text()).slice(0, 200);
-    if (res.status === 403) throw new Error(`The person blocked the bot or never pressed Start: ${detail}`);
-    throw new Error(`Telegram failed (${res.status}): ${detail}`);
-  }
 }
 
 Deno.serve(async req => {
@@ -70,13 +50,11 @@ Deno.serve(async req => {
 
   const resendKey = Deno.env.get('RESEND_API_KEY') || '';
   const from = Deno.env.get('ALERT_EMAIL_FROM') || 'TSG Power <onboarding@resend.dev>';
-  const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
-  const channels = [...(resendKey ? ['email'] : []), ...(botToken ? ['telegram'] : [])];
-  if (!channels.length) return json({ sent: 0, failed: 0, note: 'No channel configured (set RESEND_API_KEY and/or TELEGRAM_BOT_TOKEN).' });
+  if (!resendKey) return json({ sent: 0, failed: 0, note: 'Email is not configured (set RESEND_API_KEY).' });
 
   const { data: queue, error } = await admin.from('outbound_messages')
-    .select('id, channel, recipient, subject, body, attempts, parse_mode')
-    .eq('status', 'Queued').in('channel', channels).lt('attempts', 5)
+    .select('id, recipient, subject, body, attempts')
+    .eq('status', 'Queued').eq('channel', 'email').lt('attempts', 5)
     .order('created_at').limit(50);
   if (error) return json({ error: error.message }, 500);
 
@@ -84,8 +62,7 @@ Deno.serve(async req => {
   let failed = 0;
   for (const m of (queue || []) as Message[]) {
     try {
-      if (m.channel === 'email') await sendEmail(m, resendKey, from);
-      else await sendTelegram(m, botToken);
+      await sendEmail(m, resendKey, from);
       await admin.from('outbound_messages').update({ status: 'Sent', sent_at: new Date().toISOString(), attempts: m.attempts + 1, error: null }).eq('id', m.id);
       sent += 1;
     } catch (e) {

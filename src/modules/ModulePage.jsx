@@ -491,22 +491,23 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
   </>;
 }
 
-// "Sent to 12 people in the app. Telegram: 8 delivered, 1 failed, 3 not connected."
+// "Sent to 12 people in the app. Email: 11 delivered, 1 without an email address."
 function notificationSummary(result) {
   const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
   const parts = [];
   if (result.in_app) parts.push(`Sent to ${people(result.in_app)} in the app.`);
-  if (result.telegram || result.not_linked) {
+  if (result.email || result.no_email) {
     const d = result.delivery || {};
-    if (d.note === 'not-configured') parts.push(`Telegram is not set up yet (add the TELEGRAM_BOT_TOKEN secret): ${result.telegram} message${result.telegram === 1 ? '' : 's'} will wait in the queue.`);
+    if (d.note === 'not-configured') parts.push(`Email is not set up yet (add the RESEND_API_KEY secret): ${result.email} email${result.email === 1 ? '' : 's'} will wait in the queue.`);
+    else if (d.note === 'unreachable') parts.push(`${result.email} email${result.email === 1 ? '' : 's'} queued; the email service could not be reached, they will go out on the next scheduled run.`);
     else {
       const bits = [];
       if (d.sent) bits.push(`${d.sent} delivered`);
       if (d.queued) bits.push(`${d.queued} still sending`);
       if (d.failed) bits.push(`${d.failed} failed${d.error ? ` (${String(d.error).slice(0, 80)})` : ''}`);
-      if (!d.sent && !d.queued && !d.failed && result.telegram) bits.push(`${result.telegram} queued`);
-      if (result.not_linked) bits.push(`${people(result.not_linked)} not connected`);
-      parts.push(`Telegram: ${bits.join(', ') || 'nobody is connected'}.`);
+      if (!d.sent && !d.queued && !d.failed && result.email) bits.push(`${result.email} queued`);
+      if (result.no_email) bits.push(`${people(result.no_email)} without an email address`);
+      parts.push(`Email: ${bits.join(', ')}.`);
     }
   }
   return parts.join(' ') || `Notification sent to ${people(result.sent || 0)}.`;

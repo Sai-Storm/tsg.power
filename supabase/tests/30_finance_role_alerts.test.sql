@@ -68,12 +68,10 @@ select tests.ok('other files are not private', not public.is_private_attachment(
 -- 4. Alerts are queued for people who opted in
 -- ---------------------------------------------------------------------------
 reset role;
-update public.profiles set email_alerts = true, telegram_chat_id = '12345' where id = '00000000-0000-0000-0000-0000000000b1';
+update public.profiles set email_alerts = true where id = '00000000-0000-0000-0000-0000000000b1';
 select public.notify_staff((select id from public.staff where profile_id = '00000000-0000-0000-0000-0000000000b1' limit 1), 'Test alert', 'Hello', 'T-1');
 select tests.eq('email queued for an opted-in user',
   (select count(*) from public.outbound_messages where channel = 'email' and related_to = 'T-1'), 1::bigint);
-select tests.eq('telegram queued for a linked chat',
-  (select count(*) from public.outbound_messages where channel = 'telegram' and recipient = '12345'), 1::bigint);
 select tests.eq('nothing queued for users who did not opt in',
   (select count(*) from public.outbound_messages where recipient = 'staff2@test.local'), 0::bigint);
 
