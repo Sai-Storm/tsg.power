@@ -85,3 +85,11 @@
 .cb-table td.muted{color:#a3adb8}
 [data-theme="dark"] .cb-table td.muted{color:rgba(200,220,240,.38)}
 @media(max-width:640px){.cb-panel .panel-heading{padding:14px 12px 10px}}
+
+/* Master data / advance exports */
+.cb-exports{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cb-export{display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.cb-export h2{display:flex;align-items:center;gap:7px;margin:0 0 4px;font-size:15px}
+.cb-export p{margin:0;color:#5b6f83;font-size:12.5px;line-height:1.45}
+.cb-export-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+@media (max-width:900px){.cb-exports{grid-template-columns:1fr}}

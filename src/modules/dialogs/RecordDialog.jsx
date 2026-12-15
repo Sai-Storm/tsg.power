@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ShieldCheck, X } from 'lucide-react';
-import { apiRequest } from '../../api/client.js';
+import { apiRequest, settingLists, listBanks } from '../../api/client.js';
 import { formSchemas } from '../../formSchemas.js';
 import FormField, { readFormValues } from '../../components/FormField.jsx';
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
@@ -59,7 +59,8 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
 
   // Payment
   const invoiceDue = isPayment ? Number(dialog.row?._record?.outstanding_value ?? String(dialog.row?.[columns ? columns.indexOf('Outstanding') : -1] ?? '').replace(/[^0-9.]/g, '')) || 0 : 0;
-  const [payment, setPayment] = useState({ amount: invoiceDue ? String(invoiceDue) : '', method: 'Bank transfer', date: new Date().toISOString().slice(0, 10) });
+  const [payment, setPayment] = useState({ amount: invoiceDue ? String(invoiceDue) : '', method: 'Bank Transfer', date: new Date().toISOString().slice(0, 10), bank_id: '', reference: '', remarks: '' });
+  const paymentBanks = useQuery({ queryKey: ['banks'], queryFn: listBanks, enabled: isPayment, staleTime: 60_000 });
 
   // Completion report
   const [report, setReport] = useState({
@@ -78,6 +79,20 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     enabled: lookupResources.length > 0,
     staleTime: 60_000,
   });
+
+  // Dropdowns kept in Settings (payment methods, expense categories...).
+  const settingKeys = [...new Set([...formFields.map(field => field.settingOptions).filter(Boolean), ...(isPayment ? ['payment_methods'] : [])])];
+  const settingsQuery = useQuery({ queryKey: ['setting-lists', settingKeys], queryFn: () => settingLists(settingKeys), enabled: settingKeys.length > 0, staleTime: 60_000 });
+  const settingOptionsFor = (field, current) => {
+    const list = settingsQuery.data?.[field.settingOptions] || [];
+    if (!list.length) return field.options;
+    return current && !list.includes(current) ? [...list, current] : list;
+  };
+  const paymentMethods = settingsQuery.data?.payment_methods?.length ? settingsQuery.data.payment_methods : ['Cash', 'Bank Transfer', 'Mobile Banking', 'Other'];
+  const netPreview = dialog.module === 'salary' || dialog.module === 'salaries'
+    ? ['basic_salary', 'ot_bonus', 'allowances'].reduce((sum, key) => sum + (Number(fieldValues[key]) || 0), 0)
+      - ['loan_deduction', 'deductions'].reduce((sum, key) => sum + (Number(fieldValues[key]) || 0), 0)
+    : null;
 
   // Jobs, quotations and invoices: fill customer / quotation details automatically.
   useEffect(() => {
@@ -162,7 +177,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     if (isAccountPhoto) { dialog.photo = photo; dialog.accountUsername = dialog.row?.[1]; }
     if (isMyAccount) dialog.myAccount = { name: mine.name.trim(), username: mine.username.trim(), avatar: photo, password: mine.password };
     if (isReset) dialog.password = password;
-    if (isPayment) dialog.payment = { amount: Number(payment.amount), date: payment.date, method: payment.method };
+    if (isPayment) dialog.payment = { amount: Number(payment.amount), date: payment.date, method: payment.method, bank_id: payment.bank_id || null, reference: payment.reference.trim() || null, remarks: payment.remarks.trim() || null };
     if (isJobNote) dialog.note = jobNote;
     if (isServiceReport) dialog.serviceReport = {
       work_done: report.workDone, findings: report.findings, customer_complaint: report.complaint, test_results: report.testResults,
@@ -231,8 +246,11 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       {isPayment && <div className="record-fields special-fields">
         <label>Amount<input type="number" value={payment.amount} onChange={e => setPayment({ ...payment, amount: e.target.value })} placeholder="0.00" /></label>
         <label>Payment date<input type="date" value={payment.date} onChange={e => setPayment({ ...payment, date: e.target.value })} /></label>
-        <label>Payment method<select value={payment.method} onChange={e => setPayment({ ...payment, method: e.target.value })}><option>Bank transfer</option><option>Cash</option><option>Cheque</option><option>UPI</option></select></label>
-        <p>Recording a payment also creates the matching cash-in entry.</p>
+        <label>Payment method<select value={payment.method} onChange={e => setPayment({ ...payment, method: e.target.value })}>{paymentMethods.map(method => <option key={method}>{method}</option>)}</select></label>
+        <label>Bank name<select value={payment.bank_id} onChange={e => setPayment({ ...payment, bank_id: e.target.value })}><option value="">— None (cash) —</option>{(paymentBanks.data || []).filter(bank => bank.is_active).map(bank => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label>
+        <label>Bank / slip reference<input value={payment.reference} onChange={e => setPayment({ ...payment, reference: e.target.value })} placeholder="e.g. transfer ID (cannot be used twice)" /></label>
+        <label className="wide-field">Remarks<input value={payment.remarks} onChange={e => setPayment({ ...payment, remarks: e.target.value })} placeholder="Optional" /></label>
+        <p>An official receipt number is given automatically, and the team leader is taken from the job order. Recording a payment also creates the matching cash-in entry.</p>
       </div>}
 
       {isJobNote && <div className="record-fields special-fields">
@@ -276,7 +294,9 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       </div>}
 
       {isSchemaForm && <div className="record-fields schema-fields">
-        {formFields.filter(field => !hiddenField(field)).map(field => <FormField key={field.key} field={field} value={fieldValues[field.key]}
+        {formFields.filter(field => !hiddenField(field)).map(field => <FormField key={field.key}
+          field={field.settingOptions ? { ...field, options: settingOptionsFor(field, fieldValues[field.key]) } : field}
+          value={field.key === 'net_preview' && netPreview !== null ? `MMK ${Math.max(0, netPreview).toLocaleString('en-US')}` : fieldValues[field.key]}
           options={['lookup', 'lookup-multiple', 'materials', 'request-items'].includes(field.type) ? lookupOptions(field.resource, lookupsQuery.data?.[field.resource], field) : []}
           onChange={value => setField(field.key, value)} />)}
         {(dialog.module === 'quotations' || dialog.module === 'invoices') && <div className="total-preview">

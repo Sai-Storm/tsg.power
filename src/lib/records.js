@@ -123,6 +123,7 @@ export function lookupOptions(resource, response, field = {}) {
   return raw
     .filter(record => resource !== 'quotations' || ['approved', 'accepted'].includes(String(record.status || '').toLowerCase()))
     .filter(record => !field.allowedStatuses?.length || field.allowedStatuses.includes(String(record.status || '').toLowerCase()))
+    .filter(record => resource !== 'banks' || record.is_active !== false)
     .map(record => ({
       value: record.id ?? record.uuid ?? record.code ?? record.number,
       label: record.name || record.legal_name || record.legal_company_name || record.title || record.number || record.code || record.username || String(record.id),

@@ -1,4 +1,4 @@
-import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp } from 'lucide-react';
+import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp, CalendarClock, Banknote, Hash } from 'lucide-react';
 
 export const navigation = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard, roles: ['Admin', 'Finance', 'Staff'] },
@@ -31,12 +31,15 @@ export const navigation = [
   { label: 'Job profitability', path: '/job-profitability', icon: TrendingUp, roles: ['Admin', 'Finance'] },
   { label: 'Management report', path: '/management-report', icon: FileBarChart, roles: ['Admin', 'Finance'] },
   { label: 'Import old data', path: '/data-import', icon: FileUp, roles: ['Admin', 'Finance'] },
+  { label: 'Leave, OT & bonus', path: '/leave-overtime', icon: CalendarClock, roles: ['Admin', 'Finance', 'Staff'] },
+  { label: 'My salary', path: '/my-salary', icon: Banknote, roles: ['Finance', 'Staff'] },
   { label: 'My profile', path: '/profile', icon: UserRound, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Staff management', path: '/staff', icon: UsersRound, roles: ['Admin'] },
   { label: 'Salary management', path: '/salary', icon: Wallet, roles: ['Admin'] },
   { label: 'Account management', path: '/accounts', icon: UserCog, roles: ['Admin'] },
   { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Settings', path: '/settings', icon: Settings2, roles: ['Admin'] },
+  { label: 'Banks & numbering', path: '/company-setup', icon: Hash, roles: ['Admin'] },
 ];
 
 export const moduleInfo = {

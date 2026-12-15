@@ -29,6 +29,9 @@ const Receivables = lazy(() => import('./pages/Receivables.jsx'));
 const Purchasing = lazy(() => import('./pages/Purchasing.jsx'));
 const ManagementReport = lazy(() => import('./pages/ManagementReport.jsx'));
 const DataImport = lazy(() => import('./pages/DataImport.jsx'));
+const CompanySetup = lazy(() => import('./pages/CompanySetup.jsx'));
+const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
+const MySalary = lazy(() => import('./pages/MySalary.jsx'));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
 
 const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/advance-overview': 'Advance overview', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
@@ -168,6 +171,7 @@ export default function App() {
   const currentPage = navigation.find(item => item.path === location.pathname)?.label || PAGE_TITLES[location.pathname] || 'Dashboard';
   const matchingModules = navigation.filter(item => item.path && item.roles?.includes(user.role) && item.label.toLowerCase().includes(globalSearch.trim().toLowerCase())).slice(0, 6);
   const financeOnly = element => (isFinance ? element : <Navigate to="/" replace />);
+  const adminOnly = element => (isAdmin ? element : <Navigate to="/" replace />);
   const unreadLabel = unread > 99 ? '99+' : String(unread);
 
   return <div className="app-shell">
@@ -247,6 +251,9 @@ export default function App() {
             <Route path="/my-expense-claims" element={<Navigate to="/my-claims" replace />} />
             <Route path="/management-report" element={financeOnly(<ManagementReport />)} />
             <Route path="/data-import" element={financeOnly(<DataImport user={user} notify={notify} />)} />
+            <Route path="/company-setup" element={adminOnly(<CompanySetup notify={notify} />)} />
+            <Route path="/leave-overtime" element={<LeaveOvertime user={user} notify={notify} />} />
+            <Route path="/my-salary" element={<MySalary />} />
             <Route path="*" element={<ModuleRoute user={user} notify={notify} />} />
           </Routes>
         </Suspense>

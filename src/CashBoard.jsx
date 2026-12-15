@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Database, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
 import { apiRequest } from './api/client.js';
 import { downloadXlsx } from './excel.js';
+import { exportAdvanceMonth, exportAdvanceYear, exportMasterCashBook } from './financeExports.js';
 import './cashboard.css';
 
 const pad = n => String(n).padStart(2, '0');
@@ -45,6 +46,14 @@ export default function CashBoard({ notify }) {
   const [flow, setFlow] = useState('all');
   const [search, setSearch] = useState('');
   const year = month.slice(0, 4);
+  const [range, setRange] = useState(() => ({ from: `${thisMonth().slice(0, 4)}-01-01`, to: new Date().toISOString().slice(0, 10) }));
+  const [exporting, setExporting] = useState('');
+  const runExport = async (key, task, done) => {
+    setExporting(key);
+    try { const result = await task(); notify?.(done(result)); }
+    catch (error) { notify?.(error.message, 'error'); }
+    finally { setExporting(''); }
+  };
   const query = useQuery({
     queryKey: ['cash-board', year],
     queryFn: () => apiRequest(`/cash-board?from=${year}-01-01&to=${year}-12-31`),
@@ -109,6 +118,24 @@ export default function CashBoard({ notify }) {
         <button className="primary-button" onClick={() => exportExcel('year')} disabled={!data}><FileDown size={15} />Excel · {year}</button>
       </div>
     </div>
+
+    <section className="panel cb-panel cb-exports">
+      <div className="cb-export">
+        <div><h2><Database size={16} /> Master data Excel</h2><p>Every cash and bank transaction with reference, type, customer / staff, job order, payment method, bank, debit, credit and balance. Filter, sort and build your own reports.</p></div>
+        <div className="cb-export-controls">
+          <label className="cb-month"><span>From</span><input type="date" value={range.from} max={range.to} onChange={event => setRange(old => ({ ...old, from: event.target.value }))} /></label>
+          <label className="cb-month"><span>To</span><input type="date" value={range.to} min={range.from} onChange={event => setRange(old => ({ ...old, to: event.target.value }))} /></label>
+          <button className="primary-button" disabled={exporting === 'master' || !range.from || !range.to} onClick={() => runExport('master', () => exportMasterCashBook(range.from, range.to), r => `Master data exported: ${r.rows} transactions.`)}><FileDown size={15} />{exporting === 'master' ? 'Preparing…' : 'Download'}</button>
+        </div>
+      </div>
+      <div className="cb-export">
+        <div><h2><CircleDollarSign size={16} /> Advance sheet Excel</h2><p>Advance amount, expenses submitted and approved, money returned, extra paid by the company, remaining balance and settlement status per staff member.</p></div>
+        <div className="cb-export-controls">
+          <button className="secondary-button" disabled={exporting === 'adv-month'} onClick={() => runExport('adv-month', () => exportAdvanceMonth(month), r => `Advance sheet for ${longMonth(month)}: ${r.rows} advance(s).`)}><FileDown size={15} />{longMonth(month)}</button>
+          <button className="secondary-button" disabled={exporting === 'adv-year'} onClick={() => runExport('adv-year', () => exportAdvanceYear(year), r => `Advance report for ${year}: ${r.rows} advance(s).`)}><FileDown size={15} />Year {year}</button>
+        </div>
+      </div>
+    </section>
 
     {query.isLoading && <section className="panel cb-empty">Loading cash board…</section>}
     {query.isError && <section className="panel cb-empty">Could not load the cash board. {query.error?.message}</section>}

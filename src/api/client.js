@@ -70,11 +70,11 @@ const WRITE_COLUMNS = {
   invoices: ['customer_id', 'attention', 'po_number', 'job_id', 'quotation_id', 'service_report_id', 'date', 'due_date', 'payment_terms', 'items', 'tax_rate', 'subtotal', 'tax', 'additional_charges', 'discount', 'total', 'status'],
   expenses: ['category', 'office_type', 'job_id', 'supplier_id', 'supplier_name', 'employee_id', 'date', 'amount', 'currency', 'description', 'payment_source', 'advance_id', 'receipt_file', 'exception_reason', 'status', 'approved_by', 'approved_at', 'reimbursed_at'],
   advances: ['staff_id', 'job_id', 'date', 'due_date', 'amount', 'purpose', 'claimed', 'status', 'issued_on', 'issued_by', 'settled_at'],
-  'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'description', 'attachment', 'status', 'posted_at'],
+  'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
   'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
-  staff: ['name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id'],
-  salary: ['staff_id', 'salary_month', 'basic_salary', 'allowances', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
-  salaries: ['staff_id', 'salary_month', 'basic_salary', 'allowances', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
+  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id'],
+  salary: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
+  salaries: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   users: ['name', 'username', 'avatar', 'phone', 'role', 'is_active'],
   accounts: ['name', 'username', 'avatar', 'phone', 'role', 'is_active'],
   notifications: ['title', 'details', 'related_to', 'is_read', 'user_id'],
@@ -538,7 +538,7 @@ async function updateSetting(id, payload) {
 
 // staff.salary is not selectable through the API (admin reads it via v_staff),
 // so writes to staff must not ask for it back.
-const STAFF_RETURN_COLUMNS = 'id,employee_id,name,phone,email,designation,join_date,status,profile_id,created_at,updated_at';
+const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at';
 const returnColumns = resource => (resource === 'staff' ? STAFF_RETURN_COLUMNS : '*');
 
 async function insertResource(resource, payload) {
@@ -1058,3 +1058,75 @@ export async function deleteArchivedDocument(id) {
   const { error } = await supabase.from('archived_documents').delete().eq('id', id);
   if (error) throw new Error(errorMessage(error));
 }
+
+// ---------------------------------------------------------------------------
+// Settings lists, banks, short names, HR, salary, loans, finance exports
+// ---------------------------------------------------------------------------
+async function must(promise) {
+  const { data, error } = await promise;
+  if (error) throw new Error(errorMessage(error));
+  return data;
+}
+
+/** One-per-line settings (payment methods, leave types...) as arrays. */
+export async function settingLists(keys) {
+  const rows = await must(requireSupabase().from('settings').select('key,value').in('key', keys));
+  const lists = Object.fromEntries(keys.map(key => [key, []]));
+  for (const row of rows || []) lists[row.key] = String(row.value || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  return lists;
+}
+
+export async function settingValues(keys) {
+  const rows = await must(requireSupabase().from('settings').select('key,value').in('key', keys));
+  return Object.fromEntries((rows || []).map(row => [row.key, row.value ?? '']));
+}
+
+export async function saveSettingValues(values) {
+  const me = await currentUserId();
+  for (const [key, value] of Object.entries(values)) {
+    await must(requireSupabase().from('settings').update({ value: String(value ?? ''), updated_by: me }).eq('key', key));
+  }
+}
+
+export const listBanks = () => must(requireSupabase().from('banks').select('id,name,account_number,is_active').order('name'));
+export async function saveBank(bank) {
+  const row = { name: String(bank.name || '').trim(), account_number: String(bank.account_number || '').trim() || null, is_active: bank.is_active !== false };
+  if (!row.name) throw new Error('Enter the bank name.');
+  if (bank.id) return must(requireSupabase().from('banks').update(row).eq('id', bank.id).select().single());
+  return must(requireSupabase().from('banks').insert({ ...row, created_by: await currentUserId() }).select().single());
+}
+
+export const listStaffShortNames = () => must(requireSupabase().from('v_staff').select('id,name,employee_id,designation,status,short_name').order('name'));
+export async function saveShortName(id, shortName) {
+  return must(requireSupabase().from('staff').update({ short_name: String(shortName || '').trim() || null }).eq('id', id).select('id,short_name').single());
+}
+
+const HR_TABLE = { leave: 'leave_requests', overtime: 'overtime_entries' };
+export async function listHr(kind, { staffId, from, to } = {}) {
+  const dateColumn = kind === 'leave' ? 'start_date' : 'ot_date';
+  let query = requireSupabase().from(HR_TABLE[kind]).select('*, staff:staff_id(name, short_name)').order(dateColumn, { ascending: false }).limit(1000);
+  if (staffId) query = query.eq('staff_id', staffId);
+  if (from) query = query.gte(dateColumn, from);
+  if (to) query = query.lte(dateColumn, to);
+  return must(query);
+}
+export const submitLeave = payload => rpc('submit_leave_request', { p_payload: payload });
+export const submitOvertime = payload => rpc('submit_overtime', { p_payload: payload });
+export const decideHr = (kind, id, decision, note) => rpc('decide_hr_request', { p_kind: kind, p_id: id, p_decision: decision, p_note: note || null });
+export const bonusPreview = month => rpc('bonus_preview', { p_month: month });
+export const applyBonus = (month, staffIds) => rpc('apply_bonus_to_salary', { p_month: month, p_staff: staffIds });
+
+export const mySalary = () => rpc('my_salary');
+export const listLoans = () => must(requireSupabase().from('staff_loans').select('*, staff:staff_id(name), bank:bank_id(name)').is('deleted_at', null).order('date', { ascending: false }));
+export async function createLoan(payload) {
+  if (!(Number(payload.amount) > 0)) throw new Error('Enter the loan amount.');
+  if (!payload.staff_id) throw new Error('Choose the staff member.');
+  return must(requireSupabase().from('staff_loans').insert({
+    staff_id: payload.staff_id, date: payload.date, amount: Number(payload.amount), reason: payload.reason || null,
+    method: payload.method || 'Cash', bank_id: payload.bank_id || null, created_by: await currentUserId(),
+  }).select().single());
+}
+export const loanOutstanding = staffId => rpc('staff_loan_outstanding', { p_staff: staffId });
+
+export const masterCashBook = (from, to) => rpc('master_cash_book', { p_from: from, p_to: to });
+export const advanceReport = (from, to) => rpc('advance_report', { p_from: from, p_to: to });
