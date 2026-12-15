@@ -102,6 +102,25 @@ pass. To switch to it:
 3. Cloudflare → **erp → Settings → Build** → disconnect the Git repository, so the app is
    not published twice.
 
+## Access from Myanmar (and other places that block Supabase)
+
+Some internet providers block `*.supabase.co`, so the page opens but sign-in and data fail.
+`worker/index.js` forwards `/supabase/*` on the app's own address to the Supabase project
+(set in `wrangler.jsonc` → `vars.SUPABASE_URL`). To use it:
+
+1. Add the build variable `VITE_SUPABASE_PROXY` = `true` wherever the app is built
+   (Cloudflare build variables, the GitHub secrets/env of `deploy-app`, or `.env` for
+   `npm run deploy`), then deploy again.
+2. Password-reset emails link straight to Supabase. In Supabase → Authentication → Email
+   Templates → **Reset Password**, replace `{{ .ConfirmationURL }}` with
+   `{{ .SiteURL }}/supabase/auth/v1/verify?token={{ .TokenHash }}&type=recovery&redirect_to={{ .RedirectTo }}`
+   (the Site URL must be the app's address).
+3. Google sign-in still passes through `supabase.co` and stays blocked there; use email and
+   password in those places.
+
+If `*.workers.dev` itself is blocked, connect your own domain: Cloudflare → erp →
+Settings → Domains & Routes → Add → Custom domain.
+
 ## Password reset
 
 **Forgot password?** on the sign-in page emails a link that opens `/reset-password`, where
@@ -185,10 +204,14 @@ go by email. Messages are queued in `outbound_messages` and sent by the `deliver
 
 1. Deploy the function: `supabase functions deploy deliver-messages`
 2. Add secrets in Supabase (**Edge Functions → Secrets**): `TSG_SECRET_KEY` = your `sb_secret_…` key
-   (Project Settings → API Keys; needed by both functions), plus `RESEND_API_KEY` and `ALERT_EMAIL_FROM`
-   (e.g. `TSG Power <alerts@yourdomain.com>`) for email via resend.com. Resend only delivers to other
-   people once your domain is verified there (Resend → Domains); until then it only emails your own Resend
-   account address. In Supabase, switch off **Enforce JWT verification** for `deliver-messages`.
+   (Project Settings → API Keys; needed by both functions), and one way to send:
+   - **Gmail (no domain needed):** `GMAIL_USER` (e.g. `tsgpower.alerts@gmail.com`) and `GMAIL_APP_PASSWORD`
+     (turn on 2-Step Verification for that Google account, then create an App Password). Optional
+     `GMAIL_FROM_NAME` (default `TSG Power`). Gmail allows about 500 emails a day.
+   - **Resend (needs a verified domain):** `RESEND_API_KEY` and `ALERT_EMAIL_FROM`
+     (e.g. `TSG Power <alerts@yourdomain.com>`).
+
+   In Supabase, switch off **Enforce JWT verification** for `deliver-messages` (the function checks the caller itself).
 3. Send the queue every 5 minutes (SQL Editor; needs the `pg_cron` and `pg_net` extensions):
 
 ```sql

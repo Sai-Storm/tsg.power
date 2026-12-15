@@ -499,7 +499,7 @@ function notificationSummary(result) {
   if (result.email || result.no_email) {
     const d = result.delivery || {};
     if (d.note === 'not-configured') parts.push(`Email is not set up yet (add the RESEND_API_KEY secret): ${result.email} email${result.email === 1 ? '' : 's'} will wait in the queue.`);
-    else if (d.note === 'unreachable') parts.push(`${result.email} email${result.email === 1 ? '' : 's'} queued; the email service could not be reached, they will go out on the next scheduled run.`);
+    else if (d.note === 'unreachable') parts.push(`${result.email} email${result.email === 1 ? '' : 's'} queued, but the email service (the deliver-messages function) could not be reached. They will be sent the next time it is reached.`);
     else {
       const bits = [];
       if (d.sent) bits.push(`${d.sent} delivered`);
