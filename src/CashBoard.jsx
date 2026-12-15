@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
 import { advanceReport, apiRequest, masterCashBook } from './api/client.js';
 import { downloadXlsx } from './excel.js';
-import { advanceMonthSheets, advanceYearSheets, masterDataSheets } from './lib/financeSheets.js';
+import { advanceMonthSheets, advanceYearSheets, cashBookSheets, masterDataSheets } from './lib/financeSheets.js';
 import './cashboard.css';
 
 const pad = n => String(n).padStart(2, '0');
@@ -84,11 +84,7 @@ export default function CashBoard({ notify }) {
     if (!data) return;
     const isMonth = scope === 'month';
     const entries = isMonth ? monthEntries : withBalance(data.ledger || [], data.opening);
-    const opening = isMonth ? num(summary.opening) : num(data.opening);
     const label = isMonth ? longMonth(month) : `Year ${year}`;
-    const ledgerRow = entry => [entry.date, entry.reference, entry.category, entry.job_number || '', entry.party || '', entry.description || ''];
-    const income = entries.filter(entry => num(entry.cash_in));
-    const expense = entries.filter(entry => num(entry.cash_out));
     const summaryRows = (isMonth ? months.filter(item => item.month === month) : months).map(item => [monthLabel(item.month), num(item.opening), num(item.income), num(item.expense), num(item.income) - num(item.expense), num(item.opening) + num(item.income) - num(item.expense), num(item.invoiced), num(item.collected), num(item.receivable)]);
     const subtitle = `TSG Power Engineering · ${label} · exported ${new Date().toLocaleString()}`;
     const from = isMonth ? `${month}-01` : `${year}-01-01`;
@@ -100,9 +96,8 @@ export default function CashBoard({ notify }) {
     setExporting('');
     downloadXlsx(`TSG-income-expense-${isMonth ? month : year}`, [
       { name: 'Summary', title: `Cash summary – ${label}`, subtitle, columns: [{ header: 'Month', width: 12 }, { header: 'Opening', type: 'number' }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }, { header: 'Closing', type: 'number' }, { header: 'Invoiced', type: 'number' }, { header: 'Collected', type: 'number' }, { header: 'Receivable (AR)', type: 'number', width: 17 }], rows: summaryRows, totals: { label: 'Total', columns: [2, 3, 4, 6, 7] } },
-      { name: 'Income', title: `Income – ${label}`, subtitle, columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Category', width: 18 }, { header: 'Job order', width: 12 }, { header: 'Received from', width: 26 }, { header: 'Description', width: 34 }, { header: 'Amount', type: 'number' }], rows: income.map(entry => [...ledgerRow(entry), num(entry.cash_in)]), totals: { label: 'Total income', columns: [6] } },
-      { name: 'Expense', title: `Expense – ${label}`, subtitle, columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Category', width: 22 }, { header: 'Job order', width: 12 }, { header: 'Paid to', width: 26 }, { header: 'Description', width: 34 }, { header: 'Amount', type: 'number' }], rows: expense.map(entry => [...ledgerRow(entry), num(entry.cash_out)]), totals: { label: 'Total expense', columns: [6] } },
-      { name: 'Cash book', title: `Cash book – ${label}`, subtitle: `Opening balance ${plain(opening)} · Closing balance ${plain(opening + income.reduce((s, e) => s + num(e.cash_in), 0) - expense.reduce((s, e) => s + num(e.cash_out), 0))}`, columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Category', width: 22 }, { header: 'Job order', width: 12 }, { header: 'Party', width: 26 }, { header: 'Description', width: 34 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Balance', type: 'number' }], rows: [['', '', 'Opening balance', '', '', '', '', '', opening], ...entries.map(entry => [...ledgerRow(entry), num(entry.cash_in) || '', num(entry.cash_out) || '', entry.balance])], totals: { label: 'Total', columns: [6, 7] } },
+      // Income, Expense and Cash book list every line with its payment method and bank.
+      ...cashBookSheets(master, label, subtitle),
       { name: 'By job order', title: `Income & expense by job order – ${label}`, subtitle, columns: [{ header: 'Job order', width: 14 }, { header: 'Income', type: 'number' }, { header: 'Expense', type: 'number' }, { header: 'Net', type: 'number' }], rows: byJob(entries).map(row => [row.job, row.cash_in, row.cash_out, row.net]), totals: { label: 'Total', columns: [1, 2, 3] } },
       ...masterDataSheets(master, label),
       ...(isMonth ? advanceMonthSheets(advances, label) : advanceYearSheets(advances, year)),

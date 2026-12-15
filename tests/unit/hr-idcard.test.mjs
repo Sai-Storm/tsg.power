@@ -96,3 +96,10 @@ test('printing opens a window, and asks to allow pop-ups when blocked', () => {
   fakeBrowser({ blockPopups: true });
   assert.throws(() => printIdCards([{ name: 'A' }]), /Allow pop-ups/);
 });
+
+test('an issued card keeps the dates the administrator set', () => {
+  const doc = idCardsDocument([{ name: 'A One', employee_id: 'A1', issued_on: '2026-01-05', valid_until: '2026-07-04' }], { issued: '2026-12-16' });
+  assert.match(doc, /05-Jan-26/);
+  assert.match(doc, /04-Jul-26/);
+  assert.doesNotMatch(doc, /16-Dec-26/);
+});

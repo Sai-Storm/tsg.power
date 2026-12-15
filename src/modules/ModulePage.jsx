@@ -23,6 +23,7 @@ import StockMovementDialog from './dialogs/StockMovementDialog.jsx';
 import JobFinanceDialog from './dialogs/JobFinanceDialog.jsx';
 import SendNotificationDialog from './dialogs/SendNotificationDialog.jsx';
 import AccountEditDialog from './dialogs/AccountEditDialog.jsx';
+import IdCardDialog from '../components/IdCardDialog.jsx';
 import { isFinanceRole } from '../lib/roles.js';
 
 const PAGE_SIZE = 10;
@@ -297,6 +298,7 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
       case 'reset-password': return open('reset-password');
       case 'update-photo': return open('account-photo');
       case 'edit-account': return open('account-edit');
+      case 'id-card': return open('id-card');
       case 'record-payment': return open('payment');
       case 'service-report': return open('service-report');
       case 'issue-materials': return setDialog({ type: 'stock-movement', movement: 'issue', row });
@@ -404,6 +406,7 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     const key = `${dialog.type}-${dialog.row?._id || dialog.row?.[0] || dialog.title || slug}`;
     if (['job-invoice', 'job-close', 'job-cancel'].includes(dialog.type)) return <JobFinanceDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'advance-expenses') return <AdvanceExpensesDialog key={key} row={dialog.row} columns={info.columns} readOnly={!ownMoneyPage} isAdmin={isAdmin && !ownMoneyPage} isFinance={!ownMoneyPage && isFinanceRole(user.role)} notify={notify} onClose={closeDialog} onChanged={() => { queryClient.invalidateQueries({ queryKey: ['module'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }); }} />;
+    if (dialog.type === 'id-card') return <IdCardDialog key={key} staffId={dialog.row?._id} staffName={dialog.row?.[0]} notify={notify} onClose={closeDialog} />;
     if (dialog.type === 'account-edit') return <AccountEditDialog key={key} dialog={dialog} currentUserId={user.id} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'staff-profile') return <StaffProfileDialog key={key} dialog={dialog} columns={info.columns} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'send-notification') return <SendNotificationDialog key={key} user={user} onClose={closeDialog} onConfirm={confirmWith} />;

@@ -1,69 +1,98 @@
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Printer, X } from 'lucide-react';
-import { staffIdCards } from '../api/client.js';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, Printer, X } from 'lucide-react';
+import { issueIdCard, myIdCard, staffIdCards } from '../api/client.js';
 import { idCardsDocument, idCardValidUntil, printIdCards } from '../lib/idCard.js';
 import '../hr.css';
 
-// Staff ID cards. Admin chooses staff (all active staff are listed); everyone
-// else gets their own card. Shows a live preview and prints / saves as PDF.
-export default function IdCardDialog({ admin, notify, onClose }) {
-  const query = useQuery({ queryKey: ['staff-id-cards'], queryFn: () => staffIdCards() });
-  const cards = useMemo(() => query.data || [], [query.data]);
-  const [picked, setPicked] = useState(null);
-  const [issued, setIssued] = useState(() => new Date().toISOString().slice(0, 10));
-  const [validUntil, setValidUntil] = useState(() => idCardValidUntil(new Date().toISOString().slice(0, 10)));
-  const [search, setSearch] = useState('');
-  const chosenIds = picked ?? (admin ? [] : cards.map(card => card.id));
-  const chosen = cards.filter(card => chosenIds.includes(card.id));
-  const previewCard = chosen[0] || cards[0];
-  const visible = cards.filter(card => !search || `${card.name} ${card.short_name} ${card.employee_id} ${card.designation}`.toLowerCase().includes(search.toLowerCase()));
-  const toggle = id => setPicked(old => { const list = old ?? []; return list.includes(id) ? list.filter(x => x !== id) : [...list, id]; });
-  const missing = previewCard ? ['avatar', 'phone', 'blood_group', 'emergency_contact'].filter(key => !previewCard[key]) : [];
-  const preview = previewCard ? idCardsDocument([previewCard], { logoUrl: new URL('/tsg-mark.png', window.location.href).href, issued, validUntil }) : '';
+const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const logoUrl = () => new URL('/tsg-mark.png', window.location.href).href;
+const Preview = ({ card }) => <div className="idcard-preview"><iframe title="ID card preview" srcDoc={idCardsDocument([card], { logoUrl: logoUrl() })} /></div>;
 
-  const print = () => {
-    try { printIdCards(chosen, { issued, validUntil }); notify?.(`${chosen.length} ID card${chosen.length === 1 ? '' : 's'} ready to print or save as PDF.`); }
-    catch (error) { notify?.(error.message, 'error'); }
+// Admin: Staff management → ⋯ → Generate ID card. The admin fills in every
+// detail on the card and its dates; the photo is the account's profile picture.
+export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: ['staff-id-card', staffId], queryFn: () => staffIdCards([staffId]).then(list => list[0] || null) });
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
+
+  useEffect(() => {
+    const card = query.data;
+    if (!card || form) return;
+    const issued = card.issued_on || todayIso();
+    setForm({
+      employee_id: card.employee_id || '', designation: card.designation === 'Staff' ? '' : card.designation || '', phone: card.phone || '',
+      blood_group: card.blood_group || '', emergency_contact: card.emergency_contact || '',
+      issued_on: issued, valid_until: card.valid_until || idCardValidUntil(issued),
+    });
+  }, [query.data, form]);
+
+  const card = query.data && form ? { ...query.data, ...form } : null;
+  const invalid = !form || !form.employee_id.trim() || !form.designation.trim() || !form.issued_on || !form.valid_until || form.valid_until <= form.issued_on;
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const issued = await issueIdCard(staffId, form);
+      await client.invalidateQueries({ queryKey: ['module', 'staff'] });
+      await client.invalidateQueries({ queryKey: ['staff-id-card', staffId] });
+      try { printIdCards([issued]); } catch (error) { notify?.(error.message, 'error'); }
+      notify?.(`ID card for ${issued.name} saved. ${staffName || 'The staff member'} can now download it from My profile.`);
+      onClose();
+    } catch (error) { notify?.(/staff_employee_id_key|already used/i.test(error.message) ? 'That employee ID is already used by another staff member.' : error.message, 'error'); }
+    finally { setBusy(false); }
   };
 
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
     <section className="modal idcard-modal" role="dialog" aria-modal="true" aria-labelledby="idcard-title">
       <div className="modal-header">
-        <div><div className="eyebrow">STAFF ID CARD</div><h2 id="idcard-title">{admin ? 'Generate staff ID cards' : 'My staff ID card'}</h2></div>
+        <div><div className="eyebrow">STAFF ID CARD · {staffName}</div><h2 id="idcard-title">Generate ID card</h2></div>
         <button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button>
       </div>
       {query.isError && <p className="ins-error">{query.error?.message}</p>}
-      <div className="idcard-layout">
-        <div className="idcard-side">
-          <div className="idcard-dates">
-            <label>Issued<input type="date" value={issued} onChange={e => { setIssued(e.target.value); setValidUntil(idCardValidUntil(e.target.value)); }} /></label>
-            <label>Valid until<input type="date" min={issued} value={validUntil} onChange={e => setValidUntil(e.target.value)} /></label>
-          </div>
-          {admin && <>
-            <div className="idcard-tools">
-              <input placeholder="Search staff…" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search staff" />
-              <button type="button" className="ins-btn" onClick={() => setPicked(chosenIds.length === cards.length ? [] : cards.map(card => card.id))}>{chosenIds.length === cards.length && cards.length ? 'Clear' : 'All'}</button>
-            </div>
-            <div className="idcard-list" role="list">
-              {query.isLoading && <p className="hr-muted">Loading staff…</p>}
-              {visible.map(card => <label key={card.id} role="listitem" className={chosenIds.includes(card.id) ? 'on' : ''}>
-                <input type="checkbox" checked={chosenIds.includes(card.id)} onChange={() => toggle(card.id)} />
-                <span><b>{card.name}</b><small>{[card.employee_id, card.designation].filter(Boolean).join(' · ')}</small></span>
-              </label>)}
-            </div>
-          </>}
-          {missing.length > 0 && <p className="ins-hint">{previewCard.name}: no {missing.map(key => ({ avatar: 'photo', phone: 'phone', blood_group: 'blood group', emergency_contact: 'emergency contact' })[key]).join(', ')} yet. {admin ? 'Add them in Staff management (photo: Account management → Update photo).' : 'Ask the administrator to add them.'}</p>}
+      {query.isLoading && <p className="hr-muted">Loading…</p>}
+      {card && <div className="idcard-layout">
+        <div className="idcard-side idcard-form">
+          <label>Employee ID<input value={form.employee_id} onChange={e => set('employee_id', e.target.value.toUpperCase())} placeholder="e.g. TSG-0012" /></label>
+          <label>Designation<input value={form.designation} onChange={e => set('designation', e.target.value)} placeholder="e.g. Senior Technician" /></label>
+          <label>Phone<input value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="09 …" /></label>
+          <label>Blood group<select value={form.blood_group} onChange={e => set('blood_group', e.target.value)}><option value="">—</option>{BLOOD_GROUPS.map(group => <option key={group}>{group}</option>)}</select></label>
+          <label className="idcard-wide">Emergency contact<input value={form.emergency_contact} onChange={e => set('emergency_contact', e.target.value)} placeholder="e.g. Daw Mya · 09 123456789" /></label>
+          <label>Issued<input type="date" value={form.issued_on} onChange={e => setForm(old => ({ ...old, issued_on: e.target.value, valid_until: idCardValidUntil(e.target.value) }))} /></label>
+          <label>Valid until<input type="date" min={form.issued_on} value={form.valid_until} onChange={e => set('valid_until', e.target.value)} /></label>
+          <p className="ins-hint idcard-wide">{card.has_photo
+            ? 'Photo: taken from the profile picture.'
+            : 'No profile picture yet: the card shows initials. Add one in Account management → Update photo.'}
+            {' '}Name and short name come from the staff record.</p>
+          {form.valid_until <= form.issued_on && <p className="field-error idcard-wide">The card must be valid after the issue date.</p>}
         </div>
-        <div className="idcard-preview">
-          {preview ? <iframe title="ID card preview" srcDoc={preview} /> : <p className="hr-muted">{query.isLoading ? '' : 'No staff record found.'}</p>}
-        </div>
-      </div>
+        <Preview card={card} />
+      </div>}
       <div className="modal-footer">
-        <button className="secondary-button" onClick={onClose}>Close</button>
-        <button className="primary-button" disabled={!chosen.length} onClick={print}><Printer size={15} />{chosen.length > 1 ? `Print ${chosen.length} cards / PDF` : 'Print / save PDF'}</button>
+        <button className="secondary-button" onClick={onClose}>Cancel</button>
+        <button className="primary-button" disabled={invalid || busy} onClick={save}><Printer size={15} />{busy ? 'Saving…' : 'Save & download ID card'}</button>
       </div>
     </section>
   </div>;
 }
 
+// Everyone (My profile): their own card exactly as the administrator issued it. Download only.
+export function MyIdCard({ notify }) {
+  const query = useQuery({ queryKey: ['my-id-card'], queryFn: myIdCard });
+  const card = query.data;
+  const expired = card?.valid_until && card.valid_until < todayIso();
+  return <section className="panel idcard-panel">
+    <div className="idcard-panel-head">
+      <div><h2>My staff ID card</h2>
+        <p className="hr-muted">{card
+          ? `Issued by the administrator · valid until ${new Date(`${card.valid_until}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}${expired ? ' (expired: ask the administrator for a new card)' : ''}. To correct anything on it, ask the administrator.`
+          : query.isLoading ? 'Loading…' : 'Your ID card has not been issued yet. The administrator generates it.'}</p></div>
+      {card && <button className="primary-button" onClick={() => { try { printIdCards([card]); } catch (error) { notify?.(error.message, 'error'); } }}><Download size={15} />Download ID card</button>}
+    </div>
+    {query.isError && <p className="ins-error">{query.error?.message}</p>}
+    {card && <Preview card={card} />}
+  </section>;
+}

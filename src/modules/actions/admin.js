@@ -2,7 +2,7 @@ import { adminOnly, statusOf } from './shared.js';
 
 export const recycleBinActions = () => [{ label: 'Restore', action: 'restore' }, { label: 'Purge permanently', action: 'purge' }];
 
-export const staffActions = (_row, _columns, role) => adminOnly(role, [{ label: 'Edit profile', action: 'edit-profile' }]);
+export const staffActions = (_row, _columns, role) => adminOnly(role, [{ label: 'Edit profile', action: 'edit-profile' }, { label: 'Generate ID card', action: 'id-card' }]);
 
 export function salaryActions(row, columns, role) {
   const status = statusOf(row, columns) || String(row[5] || '').toLowerCase();

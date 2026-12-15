@@ -1147,6 +1147,8 @@ export const recordOvertime = payload => rpc('record_overtime', { p_payload: pay
 export const submitOvertime = payload => rpc('submit_overtime', { p_payload: payload });
 export const confirmOvertime = (id, payload = {}) => rpc('confirm_overtime', { p_id: id, p_payload: payload });
 export const staffIdCards = (staffIds = null) => rpc('staff_id_cards', { p_staff: staffIds });
+export const issueIdCard = (staffId, payload) => rpc('issue_id_card', { p_staff: staffId, p_payload: payload });
+export const myIdCard = () => rpc('my_id_card');
 export const removeHr = (kind, id, reason) => rpc('remove_hr_record', { p_kind: kind, p_id: id, p_reason: reason || null });
 export const shortNameAvailable = (shortName, staffId = null) => rpc('short_name_available', { p_short: shortName, p_staff: staffId });
 export const setAccountShortName = (profileId, shortName) => rpc('set_account_short_name', { p_profile: profileId, p_short: shortName });

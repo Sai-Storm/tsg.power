@@ -4,8 +4,8 @@
 //   inside "Excel · month" and "Excel · year"), recording leave and overtime as
 //   admin and seeing them on the team schedule, removing them again, the
 //   short name field when creating an account, editing an existing account,
-//   staff registering overtime and the admin confirming it, the staff ID card
-//   generator, the advance settlement date options, and the staff views.
+//   staff registering overtime and the admin confirming it, the admin generating
+//   a staff ID card from Staff management (staff can only download it), the advance settlement date options, and the staff views.
 // Runs only when the test accounts are set (see e2e/README.md). It creates real
 // records, so point it at a TEST Supabase project.
 import { readFile } from 'node:fs/promises';
@@ -82,10 +82,12 @@ test('cash board Excel month and year include master data and advance sheets', a
   await expect(monthButton).toBeEnabled();
   const [monthFile] = await Promise.all([page.waitForEvent('download'), monthButton.click()]);
   expect(monthFile.suggestedFilename()).toMatch(/^TSG-income-expense-\d{4}-\d{2}\.xlsx$/);
-  expect(await sheetNamesOf(monthFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'By method & bank', 'Advance sheet', 'Receivables']);
+  expect(await sheetNamesOf(monthFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'Advance sheet', 'Receivables']);
+  // payment method is a column, not its own sheet
+  expect((await readFile(await monthFile.path())).toString('utf8')).toContain('Payment method');
   const yearButton = page.getByRole('button', { name: /^Excel · \d{4}$/ });
   const [yearFile] = await Promise.all([page.waitForEvent('download'), yearButton.click()]);
-  expect(await sheetNamesOf(yearFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'By method & bank', 'Advance summary', 'Advances by staff', 'Advance sheet', 'Receivables']);
+  expect(await sheetNamesOf(yearFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'Advance summary', 'Advances by staff', 'Advance sheet', 'Receivables']);
   // no separate export panel any more
   await expect(page.getByText(/Master data & advance/i)).toHaveCount(0);
   await close();
@@ -236,17 +238,25 @@ test('admin edits an existing account and its short name', async ({ browser }) =
   await close();
 });
 
-test('staff ID card button opens the card generator', async ({ browser }) => {
+test('admin generates a staff ID card from Staff management', async ({ browser }) => {
   const { page, close } = await signIn(browser, 'admin');
-  await page.getByRole('button', { name: 'Staff ID card' }).click();
-  const modal = page.getByRole('dialog', { name: 'Generate staff ID cards' });
-  await expect(modal).toBeVisible();
-  await expect(modal.getByRole('button', { name: /Print/ })).toBeDisabled();
-  await modal.getByRole('button', { name: 'All' }).click();
-  await expect(modal.getByRole('button', { name: /Print/ })).toBeEnabled();
-  await expect(modal.frameLocator('iframe[title="ID card preview"]').getByText('STAFF ID CARD')).toBeVisible();
-  const [popup] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: /Print/ }).click()]);
+  // no ID card button in the sidebar any more
+  await expect(page.getByRole('button', { name: 'Staff ID card' })).toHaveCount(0);
+  await page.goto('/staff');
+  const row = page.locator('tbody tr').first();
+  await row.getByRole('button', { name: /More actions/ }).click();
+  await page.getByRole('menuitem', { name: 'Generate ID card' }).click();
+  const modal = page.getByRole('dialog', { name: 'Generate ID card' });
+  await expect(modal.getByText(/profile picture/)).toBeVisible();
+  const employeeId = modal.getByLabel('Employee ID');
+  if (!(await employeeId.inputValue())) await employeeId.fill(`E2E-${String(stamp).slice(-5)}`);
+  await modal.getByLabel('Designation').fill('Technician');
+  await modal.getByLabel('Blood group').selectOption('O+');
+  await modal.getByLabel('Emergency contact').fill('Daw Test · 09 000');
+  await expect(modal.frameLocator('iframe[title="ID card preview"]').getByText('Daw Test · 09 000')).toBeVisible();
+  const [popup] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: 'Save & download ID card' }).click()]);
   await expect(popup.getByText('STAFF ID CARD').first()).toBeVisible();
+  await expect(page.getByText(/ID card for .* saved/)).toBeVisible();
   await close();
 });
 
@@ -272,6 +282,11 @@ test('staff see their own leave read-only and their salary', async ({ browser })
   await page.goto('/leave-overtime');
   await expect(page.getByRole('button', { name: 'Record leave' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Bonus' })).toHaveCount(0);
+  await page.goto('/profile');
+  const card = page.locator('.idcard-panel');
+  await expect(card.getByRole('heading', { name: 'My staff ID card' })).toBeVisible();
+  // download only: no fields to change on the card
+  await expect(card.locator('input, select, textarea')).toHaveCount(0);
   await page.goto('/my-salary');
   await expect(page.getByRole('heading', { name: 'My salary' })).toBeVisible();
   await expect(page.getByText(/Read only/)).toBeVisible();

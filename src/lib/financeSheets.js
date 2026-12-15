@@ -42,26 +42,49 @@ export function masterDataSheets(book, label) {
       rows: [[book?.from || '', '', 'Opening balance', '', '', '', '', '', '', '', '', '', '', num(book?.opening)], ...rows.map(line)],
       totals: { label: 'Total', columns: [11, 12] } },
     { name: 'By type', title: `By transaction type · ${label}`, columns: pivotColumns('Transaction type'), rows: pivot(r => r.type), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
-    { name: 'By method & bank', title: `By payment method and bank · ${label}`, columns: pivotColumns('Method · bank'), rows: pivot(r => [r.method || 'Not recorded', r.bank].filter(Boolean).join(' · ')), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
+  ];
+}
+
+/**
+ * Income, Expense and Cash book sheets from the master cash book, with the
+ * payment method and bank as columns on every line (no separate method sheet).
+ */
+export function cashBookSheets(book, label, subtitle = '') {
+  const rows = book?.rows || [];
+  const opening = num(book?.opening);
+  const base = [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Type', width: 22 }, { header: 'Job order', width: 15 },
+    { header: 'Party', width: 24 }, { header: 'Description', width: 32 }, { header: 'Payment method', width: 15 }, { header: 'Bank', width: 15 }, { header: 'Bank / slip ref.', width: 15 }];
+  const line = row => [row.date, row.reference || '', row.type || '', row.job_order || '', row.party || '', row.description || '', row.method || 'Not recorded', row.bank || '', row.bank_reference || ''];
+  const income = rows.filter(row => num(row.debit));
+  const expense = rows.filter(row => num(row.credit));
+  let balance = opening;
+  const book_ = rows.map(row => { balance += num(row.debit) - num(row.credit); return [...line(row), num(row.debit) || '', num(row.credit) || '', balance]; });
+  const plain = value => Math.round(value).toLocaleString('en-US');
+  return [
+    { name: 'Income', title: `Income · ${label}`, subtitle, columns: [...base, { header: 'Amount', type: 'number' }], rows: income.map(row => [...line(row), num(row.debit)]), totals: { label: 'Total income', columns: [9] } },
+    { name: 'Expense', title: `Expense · ${label}`, subtitle, columns: [...base, { header: 'Amount', type: 'number' }], rows: expense.map(row => [...line(row), num(row.credit)]), totals: { label: 'Total expense', columns: [9] } },
+    { name: 'Cash book', title: `Cash book · ${label}`, subtitle: `Opening balance ${plain(opening)} · Closing balance ${plain(balance)}`,
+      columns: [...base, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Balance', type: 'number' }],
+      rows: [['', '', 'Opening balance', '', '', '', '', '', '', '', '', opening], ...book_], totals: { label: 'Total', columns: [9, 10] } },
   ];
 }
 
 export const ADVANCE_NOTE = 'Remaining balance = advance - approved expenses - returned + extra paid. Above 0: staff still return money; below 0: the company still owes the staff member.';
 const advanceColumns = [
   { header: 'Staff name', width: 22 }, { header: 'Advance ref.', width: 17 }, { header: 'Advance date', type: 'date' },
-  { header: 'Job order', width: 16 }, { header: 'Purpose', width: 28 }, { header: 'Advance amount', type: 'number' },
+  { header: 'Payment method', width: 15 }, { header: 'Job order', width: 16 }, { header: 'Purpose', width: 28 }, { header: 'Advance amount', type: 'number' },
   { header: 'Expenses submitted', type: 'number' }, { header: 'Expenses approved', type: 'number' },
   { header: 'Returned by staff', type: 'number' }, { header: 'Extra payable by company', type: 'number', width: 17 },
   { header: 'Extra paid by company', type: 'number', width: 16 }, { header: 'Remaining balance', type: 'number', width: 16 },
   { header: 'Settlement status', width: 18 },
 ];
-export const advanceLine = row => [row.staff || '', row.number, row.date, row.job_order || '', row.purpose || '', num(row.amount),
+export const advanceLine = row => [row.staff || '', row.number, row.date, row.payment_method || 'Not recorded', row.job_order || '', row.purpose || '', num(row.amount),
   num(row.submitted), num(row.approved), num(row.returned), num(row.company_pays), num(row.reimbursed), num(row.balance),
   isSettled(row) ? 'Settled' : row.status];
 
 /** Month workbook: one advance sheet. */
 export function advanceMonthSheets(rows, label) {
-  return [{ name: 'Advance sheet', title: `Advance sheet · ${label}`, subtitle: ADVANCE_NOTE, columns: advanceColumns, rows: rows.map(advanceLine), totals: { label: 'Total', columns: [5, 6, 7, 8, 9, 10, 11] } }];
+  return [{ name: 'Advance sheet', title: `Advance sheet · ${label}`, subtitle: ADVANCE_NOTE, columns: advanceColumns, rows: rows.map(advanceLine), totals: { label: 'Total', columns: [6, 7, 8, 9, 10, 11, 12] } }];
 }
 
 /** Year totals (also used by the tests). */
@@ -100,6 +123,6 @@ export function advanceYearSheets(rows, year) {
         ['Total approved expenses', t.approved.count, t.approved.amount],
       ] },
     { name: 'Advances by staff', title: `Monthly advance summary per staff member · ${year}`, columns: [{ header: 'Staff name', width: 22 }, { header: 'Month', width: 15 }, { header: 'Advances', type: 'number', width: 10 }, ...money], rows: byStaffMonth, totals: { label: 'Total', columns: [2, 3, 4, 5, 6, 7] } },
-    { name: 'Advance sheet', title: `All staff advances · ${year}`, subtitle: ADVANCE_NOTE, columns: advanceColumns, rows: rows.map(advanceLine), totals: { label: 'Total', columns: [5, 6, 7, 8, 9, 10, 11] } },
+    { name: 'Advance sheet', title: `All staff advances · ${year}`, subtitle: ADVANCE_NOTE, columns: advanceColumns, rows: rows.map(advanceLine), totals: { label: 'Total', columns: [6, 7, 8, 9, 10, 11, 12] } },
   ];
 }

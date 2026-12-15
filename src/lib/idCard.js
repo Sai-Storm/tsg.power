@@ -87,7 +87,7 @@ export function idCardHtml(card, { logoUrl = '', issued, validUntil } = {}) {
     <h3>${esc(COMPANY.legalName)}</h3>
     <dl>
       ${row('ID No.', id)}${row('Short name', card.short_name)}${row('Phone', card.phone)}${row('Blood group', card.blood_group)}
-      ${row('Joined', formatDate(card.join_date))}${row('Issued', formatDate(issued))}${row('Valid until', formatDate(validUntil))}
+      ${row('Joined', formatDate(card.join_date))}${row('Issued', formatDate(card.issued_on || issued))}${row('Valid until', formatDate(card.valid_until || validUntil))}
       ${row('Emergency', card.emergency_contact)}
     </dl>
     <div class="note">This card is the property of ${esc(COMPANY.legalName)} and must be shown on request. If found, please return to:<br>${esc(COMPANY.address)}<br>${esc(COMPANY.phones.split(',')[0])}</div>
@@ -101,6 +101,7 @@ export function idCardHtml(card, { logoUrl = '', issued, validUntil } = {}) {
 /** Full printable document for the cards. */
 export function idCardsDocument(cards, { logoUrl = '', issued = new Date().toISOString().slice(0, 10), validUntil } = {}) {
   const until = validUntil || addYear(issued);
+  // A card issued by the administrator keeps its own dates (card.issued_on / valid_until).
   const title = cards.length === 1 ? `ID card - ${cards[0].name}` : `Staff ID cards (${cards.length})`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${ID_CARD_CSS}</style></head><body>`
     + '<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>'

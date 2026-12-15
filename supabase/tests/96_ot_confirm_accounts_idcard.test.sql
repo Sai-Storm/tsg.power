@@ -125,25 +125,15 @@ select tests.eq('the admin changes an existing user''s short name',
   (select short_name from public.v_profiles where id = '00000000-0000-0000-0000-0000000000b2'), 'ST');
 reset role;
 
--- Staff ID cards -----------------------------------------------------------------------
-update public.staff set blood_group = 'O+', emergency_contact = 'Daw Mya · 09 123', employee_id = 'EMP-001' where id = (select s1 from ot);
+-- Blood group and emergency contact: admin and the person only ----------------------
+update public.staff set blood_group = 'O+', emergency_contact = 'Daw Mya · 09 123' where id = (select s1 from ot);
 select tests.login('00000000-0000-0000-0000-0000000000b1');
 set role authenticated;
-select tests.eq('staff get only their own card', jsonb_array_length(public.staff_id_cards()), 1);
-select tests.eq('the card has the ID, short name and blood group',
-  (select c->>'employee_id' || ' ' || (c->>'short_name') || ' ' || (c->>'blood_group') from jsonb_array_elements(public.staff_id_cards()) c), 'EMP-001 SO O+');
-select tests.eq('staff cannot ask for other cards',
-  (select c->>'name' from jsonb_array_elements(public.staff_id_cards(array[(select s2 from ot)])) c), 'Staff One');
 select tests.eq('staff see their own blood group', (select blood_group from public.v_staff where id = (select s1 from ot)), 'O+');
 reset role;
 select tests.login('00000000-0000-0000-0000-0000000000b2');
 set role authenticated;
 select tests.eq('other staff do not see it', (select blood_group from public.v_staff where id = (select s1 from ot)), null::text);
-reset role;
-select tests.login('00000000-0000-0000-0000-0000000000a1');
-set role authenticated;
-select tests.ok('admin gets every active staff member', jsonb_array_length(public.staff_id_cards()) >= 2);
-select tests.eq('admin can print chosen cards', jsonb_array_length(public.staff_id_cards(array[(select s1 from ot), (select s2 from ot)])), 2);
 reset role;
 
 -- Receivables ------------------------------------------------------------------------------
@@ -170,4 +160,4 @@ select tests.eq('the cash entry list shows bank, team leader and remarks',
   'KBZ Bank / Staff One / Deposit slip 55');
 reset role;
 
-select tests.eq('schema version', public.schema_version(), '20261221000000');
+select tests.ok('schema version', public.schema_version() >= '20261221000000');

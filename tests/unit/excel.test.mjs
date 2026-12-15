@@ -4,14 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzip, sheetNames, cells } from './helpers.mjs';
 import { buildXlsx, guessColumnType } from '../../src/excel.js';
-import { masterDataSheets, advanceMonthSheets, advanceYearSheets, advanceYearTotals, groupSum, isSettled } from '../../src/lib/financeSheets.js';
+import { masterDataSheets, cashBookSheets, advanceMonthSheets, advanceYearSheets, advanceYearTotals, groupSum, isSettled } from '../../src/lib/financeSheets.js';
 
 const serial = iso => (Date.UTC(...iso.split('-').map((v, i) => (i === 1 ? v - 1 : +v))) - Date.UTC(1899, 11, 30)) / 86400000;
 
 // Business example from the requirements: advance 1,000,000; fuel 500,000 +
 // tip 500,000 + lunch 300,000 approved = 1,300,000; company pays 300,000 extra -> balance 0.
 const advances = [
-  { staff: 'Nyein Phyo', number: 'ADV-NP-Nov-001', date: '2026-11-03', job_order: 'TSG-NP-Nov-001', purpose: 'Site visit', amount: 1000000,
+  { staff: 'Nyein Phyo', number: 'ADV-NP-Nov-001', date: '2026-11-03', payment_method: 'Cash', job_order: 'TSG-NP-Nov-001', purpose: 'Site visit', amount: 1000000,
     submitted: 1300000, approved: 1300000, returned: 0, company_pays: 300000, reimbursed: 300000, balance: 0, status: 'Settled' },
   { staff: 'Nyein Phyo', number: 'ADV-NP-Nov-002', date: '2026-11-20', job_order: '', purpose: 'Parts', amount: 500000,
     submitted: 200000, approved: 200000, returned: 0, company_pays: 0, reimbursed: 0, balance: 300000, status: 'Open' },
@@ -80,7 +80,9 @@ test('guessColumnType keeps identifiers as text', () => {
 });
 
 test('master data: running balance, opening row and totals', () => {
-  const [master, byType, byMethod] = masterDataSheets(book, 'November 2026');
+  const sheets = masterDataSheets(book, 'November 2026');
+  assert.deepEqual(sheets.map(sheet => sheet.name), ['Master data', 'By type'], 'no separate payment method sheet');
+  const [master, byType] = sheets;
   assert.deepEqual(master.columns.map(c => c.header).slice(0, 3), ['Date', 'Reference no.', 'Transaction type']);
   assert.equal(master.rows.length, 4, 'opening row + 3 transactions');
   assert.equal(master.rows[0][2], 'Opening balance');
@@ -93,8 +95,19 @@ test('master data: running balance, opening row and totals', () => {
   assert.deepEqual(master.totals.columns, [11, 12]);
   const advanceRow = byType.rows.find(r => r[0] === 'Staff advance');
   assert.deepEqual(advanceRow, ['Staff advance', 1, 0, 1000000, -1000000]);
-  assert.ok(byMethod.rows.some(r => r[0] === 'Bank Transfer · KBZ'));
-  assert.ok(byMethod.rows.some(r => r[0] === 'Cash' && r[1] === 2));
+  assert.equal(master.rows[2][6], 'Bank Transfer', 'payment method is a column');
+});
+
+test('income, expense and cash book carry the payment method and bank on every line', () => {
+  const [income, expense, cash] = cashBookSheets(book, 'November 2026', 'sub');
+  assert.deepEqual(income.columns.map(c => c.header).slice(6, 10), ['Payment method', 'Bank', 'Bank / slip ref.', 'Amount']);
+  assert.deepEqual(income.rows, [['2026-11-10', 'OR-TA-Nov-001', 'Invoice payment', '', 'ACME', 'TI-TA-Nov-001', 'Bank Transfer', 'KBZ', 'SLIP-77', 3000000]]);
+  assert.deepEqual(expense.rows.map(r => [r[1], r[6], r[9]]), [['ADV-NP-Nov-001', 'Cash', 1000000], ['ADV-NP-Nov-001', 'Cash', 300000]]);
+  assert.equal(cash.rows[0][11], 2000000, 'opening balance');
+  assert.deepEqual(cash.rows.slice(1).map(r => r[11]), [1000000, 4000000, 3700000]);
+  assert.match(cash.subtitle, /Opening balance 2,000,000 · Closing balance 3,700,000/);
+  const [noMethod] = cashBookSheets({ opening: 0, rows: [{ date: '2026-11-01', debit: 5 }] }, 'x');
+  assert.equal(noMethod.rows[0][6], 'Not recorded');
 });
 
 test('master data with no transactions keeps the opening balance', () => {
@@ -121,8 +134,11 @@ test('advance totals follow the business rules', () => {
 test('advance month and year sheets', () => {
   const [month] = advanceMonthSheets(advances.slice(0, 2), 'November 2026');
   assert.equal(month.name, 'Advance sheet');
-  assert.equal(month.rows[0][12], 'Settled');
-  assert.equal(month.rows[1][11], 300000);
+  assert.equal(month.columns[3].header, 'Payment method');
+  assert.equal(month.rows[0][3], 'Cash');
+  assert.equal(month.rows[1][3], 'Not recorded');
+  assert.equal(month.rows[0][13], 'Settled');
+  assert.equal(month.rows[1][12], 300000);
   const [summary, byStaff, all] = advanceYearSheets(advances, 2026);
   assert.deepEqual(summary.rows.map(r => r[0]).slice(0, 3), ['Total advances given', 'Total advances settled', 'Total outstanding advances (staff still return)']);
   assert.deepEqual(byStaff.rows.map(r => [r[0], r[1], r[2]]), [['Nyein Phyo', 'November 2026', 2], ['Staff One', 'December 2026', 1]]);
@@ -136,17 +152,22 @@ test('groupSum adds by key', () => {
 });
 
 test('full month workbook (master data + advance sheet) writes and reads back', async () => {
-  const sheets = [...masterDataSheets(book, 'November 2026'), ...advanceMonthSheets(advances.slice(0, 2), 'November 2026')];
+  const sheets = [...cashBookSheets(book, 'November 2026'), ...masterDataSheets(book, 'November 2026'), ...advanceMonthSheets(advances.slice(0, 2), 'November 2026')];
   const files = await unzip(buildXlsx(sheets));
-  assert.deepEqual(sheetNames(files), ['Master data', 'By type', 'By method & bank', 'Advance sheet']);
-  const master = cells(files['xl/worksheets/sheet1.xml']);
+  assert.deepEqual(sheetNames(files), ['Income', 'Expense', 'Cash book', 'Master data', 'By type', 'Advance sheet']);
+  const income = cells(files['xl/worksheets/sheet1.xml']);
+  assert.equal(income.G3, 'Payment method', 'header row (title, blank row, header)');
+  assert.equal(income.G4, 'Bank Transfer');
+  assert.equal(income['J5:value'], 3000000);
+  const master = cells(files['xl/worksheets/sheet4.xml']);
   assert.equal(master.A4, 'Date');
   assert.equal(master.N5, 2000000, 'opening balance');
   assert.equal(master.N8, 3700000, 'closing balance');
   assert.equal(master.L9, '=SUM(L5:L8)');
   assert.equal(master['L9:value'], 3000000);
   assert.equal(master['M9:value'], 1300000);
-  const advance = cells(files['xl/worksheets/sheet4.xml']);
-  assert.equal(advance['F7:value'], 1500000, 'advance amount total');
-  assert.equal(advance['L7:value'], 300000, 'remaining balance total');
+  const advance = cells(files['xl/worksheets/sheet6.xml']);
+  assert.equal(advance.D5, 'Cash', 'payment method column');
+  assert.equal(advance['G7:value'], 1500000, 'advance amount total');
+  assert.equal(advance['M7:value'], 300000, 'remaining balance total');
 });
