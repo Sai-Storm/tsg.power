@@ -247,6 +247,7 @@ export function normalizeValue(field, raw) {
       return { value: number };
     }
     case 'date': {
+      if (/^0+$/.test(String(raw).trim())) return { value: null }; // Excel shows an empty date formula as 0
       const date = toIsoDate(raw);
       return date ? { value: date } : { error: `${field.label}: "${raw}" is not a date` };
     }

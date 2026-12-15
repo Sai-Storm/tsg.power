@@ -71,7 +71,11 @@ function ExcelImport({ notify }) {
     const width = Math.max(row.length, ...rows.slice(headerRow + 1, headerRow + 50).map(r => r?.length || 0));
     return Array.from({ length: width }, (_, i) => display(row[i]) || `Column ${i + 1}`);
   }, [rows, headerRow]);
-  const dataRows = useMemo(() => rows.slice(headerRow + 1).map((row, i) => ({ row: row || [], line: headerRow + i + 2 })).filter(({ row }) => row.some(cell => cell != null && cell !== '')), [rows, headerRow]);
+  const { dataRows, skippedRows } = useMemo(() => {
+    const all = rows.slice(headerRow + 1).map((row, i) => ({ row: row || [], line: headerRow + i + 2 })).filter(({ row }) => row.some(cell => cell != null && cell !== ''));
+    const kept = all.filter(({ row }) => !isFillerRow(row));
+    return { dataRows: kept, skippedRows: all.length - kept.length };
+  }, [rows, headerRow]);
 
   const lookupNames = [...new Set(schema.fields.filter(field => field.type === 'lookup' && Object.values(mapping).includes(field.key)).map(field => field.lookup))];
   const lookups = useQuery({
@@ -266,7 +270,7 @@ function ExcelImport({ notify }) {
   const preview = prepared.slice(0, PREVIEW_LIMIT);
   return <>
     <section className="ins-panel">
-      <h2 className="ins-title"><FileSpreadsheet size={18} />{file.name} <small>{fileSize(file.size)} · {counts.total.toLocaleString('en-US')} data rows</small></h2>
+      <h2 className="ins-title"><FileSpreadsheet size={18} />{file.name} <small>{fileSize(file.size)} · {counts.total.toLocaleString('en-US')} data rows{skippedRows ? ` · ${skippedRows} empty or total row${skippedRows === 1 ? '' : 's'} ignored` : ''}</small></h2>
       <div className="ins-filters">
         {sheets.length > 1 && <label>Sheet
           <select value={sheetIndex} onChange={event => { const i = Number(event.target.value); const header = guessHeaderRow(sheets[i].rows); setSheetIndex(i); setHeaderRow(header); remap(headersFor(sheets[i].rows, header), target); }}>
@@ -343,6 +347,16 @@ function ExcelImport({ notify }) {
       {progress && <div className="di-progress" role="progressbar" aria-valuenow={progress.done} aria-valuemax={progress.total}><span style={{ width: `${(progress.done / Math.max(progress.total, 1)) * 100}%` }} /></div>}
     </section>
   </>;
+}
+
+// Rows that are not records: formula rows showing only 0 / - (blank rows at the
+// bottom of old sheets), and Total / Subtotal / Grand total lines.
+const BLANKISH = /^(0+(\.0+)?|-+|—|n\/?a|nil)$/i;
+const TOTAL_LABEL = /^(grand\s*|sub\s*-?\s*)?totals?\b|^balance\s*(b\/?f|c\/?f|brought|carried)/i;
+function isFillerRow(row) {
+  const filled = row.filter(cell => cell != null && cell !== '');
+  if (filled.every(cell => BLANKISH.test(String(cell).trim()))) return true;
+  return filled.slice(0, 3).some(cell => typeof cell === 'string' && TOTAL_LABEL.test(cell.trim()));
 }
 
 // Pick the most likely target from the file name, sheet name and headers.
