@@ -227,7 +227,7 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
         case 'advance-issue': await post(`/advances/${recordId}/issue`, dialog.issue); break;
         case 'send-notification': {
           const result = await post('/notifications/send', dialog.notification);
-          dialog.done = `Notification sent to ${result.sent} ${result.sent === 1 ? 'person' : 'people'}.`;
+          dialog.done = notificationSummary(result);
           break;
         }
         case 'job-cancel': await put(`/jobs/${recordId}`, { status: 'Cancelled', cancellation_reason: dialog.reason }); break;
@@ -489,4 +489,25 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     <div className="module-note"><ShieldCheck size={15} /><span>{accessNote}</span></div>
     {renderDialog()}
   </>;
+}
+
+// "Sent to 12 people in the app. Telegram: 8 delivered, 1 failed, 3 not connected."
+function notificationSummary(result) {
+  const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
+  const parts = [];
+  if (result.in_app) parts.push(`Sent to ${people(result.in_app)} in the app.`);
+  if (result.telegram || result.not_linked) {
+    const d = result.delivery || {};
+    if (d.note === 'not-configured') parts.push(`Telegram is not set up yet (add the TELEGRAM_BOT_TOKEN secret): ${result.telegram} message${result.telegram === 1 ? '' : 's'} will wait in the queue.`);
+    else {
+      const bits = [];
+      if (d.sent) bits.push(`${d.sent} delivered`);
+      if (d.queued) bits.push(`${d.queued} still sending`);
+      if (d.failed) bits.push(`${d.failed} failed${d.error ? ` (${String(d.error).slice(0, 80)})` : ''}`);
+      if (!d.sent && !d.queued && !d.failed && result.telegram) bits.push(`${result.telegram} queued`);
+      if (result.not_linked) bits.push(`${people(result.not_linked)} not connected`);
+      parts.push(`Telegram: ${bits.join(', ') || 'nobody is connected'}.`);
+    }
+  }
+  return parts.join(' ') || `Notification sent to ${people(result.sent || 0)}.`;
 }

@@ -50,3 +50,6 @@ verify_jwt = false
 
 [functions.deliver-messages]
 verify_jwt = false
+
+[functions.telegram-webhook]
+verify_jwt = false

@@ -20,7 +20,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-type Message = { id: string; channel: 'email' | 'telegram'; recipient: string; subject: string | null; body: string; attempts: number };
+type Message = { id: string; channel: 'email' | 'telegram'; recipient: string; subject: string | null; body: string; attempts: number; parse_mode: string | null };
 
 async function sendEmail(m: Message, key: string, from: string) {
   const res = await fetch('https://api.resend.com/emails', {
@@ -32,12 +32,23 @@ async function sendEmail(m: Message, key: string, from: string) {
 }
 
 async function sendTelegram(m: Message, token: string) {
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+  const post = (payload: Record<string, unknown>) => fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: m.recipient, text: m.body, parse_mode: 'Markdown' }),
+    body: JSON.stringify({ chat_id: m.recipient, text: m.body, ...payload }),
   });
-  if (!res.ok) throw new Error(`Telegram failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  let res = await post({ parse_mode: m.parse_mode || 'Markdown' });
+  // Formatting Telegram cannot read (e.g. a stray _ or *): send it as plain text instead.
+  if (res.status === 400) {
+    const detail = await res.text();
+    if (!/can't parse entities/i.test(detail)) throw new Error(`Telegram failed (400): ${detail.slice(0, 200)}`);
+    res = await post({ text: m.parse_mode === 'HTML' ? m.body.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : m.body });
+  }
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200);
+    if (res.status === 403) throw new Error(`The person blocked the bot or never pressed Start: ${detail}`);
+    throw new Error(`Telegram failed (${res.status}): ${detail}`);
+  }
 }
 
 Deno.serve(async req => {
@@ -64,7 +75,7 @@ Deno.serve(async req => {
   if (!channels.length) return json({ sent: 0, failed: 0, note: 'No channel configured (set RESEND_API_KEY and/or TELEGRAM_BOT_TOKEN).' });
 
   const { data: queue, error } = await admin.from('outbound_messages')
-    .select('id, channel, recipient, subject, body, attempts')
+    .select('id, channel, recipient, subject, body, attempts, parse_mode')
     .eq('status', 'Queued').in('channel', channels).lt('attempts', 5)
     .order('created_at').limit(50);
   if (error) return json({ error: error.message }, 500);

@@ -187,7 +187,7 @@ go by email. Messages are queued in `outbound_messages` and sent by the `deliver
 2. Add secrets in Supabase (**Edge Functions → Secrets**): `TSG_SECRET_KEY` = your `sb_secret_…` key
    (Project Settings → API Keys; needed by both functions), and any of:
    - `RESEND_API_KEY` and `ALERT_EMAIL_FROM` (e.g. `TSG Power <alerts@yourdomain.com>`) for email via resend.com
-   - `TELEGRAM_BOT_TOKEN` from @BotFather for Telegram (each person presses **Start** on the bot once)
+   - `TELEGRAM_BOT_TOKEN` from @BotFather for Telegram
 3. Send the queue every 5 minutes (SQL Editor; needs the `pg_cron` and `pg_net` extensions):
 
 ```sql
@@ -201,6 +201,19 @@ $$);
 
 The app also triggers a send right after it queues a message, so step 3 only matters for alerts
 created by the daily schedule.
+
+### Telegram for everyone
+
+1. Create a bot with **@BotFather** in Telegram and add its token as the `TELEGRAM_BOT_TOKEN` secret.
+2. Deploy the bot function: `supabase functions deploy telegram-webhook`
+3. In the app, as Admin: **Notifications → Send notification → Telegram → Connect the bot**. This registers
+   the webhook and remembers the bot's name. Run it again if you change the bot token.
+4. Each person connects once: **My profile → Alerts outside the app → Connect Telegram**, then presses
+   **Start** in the chat that opens. Sending `/stop` to the bot disconnects them.
+
+**Send notification** then shows how many of the chosen people are connected, can send in the app, by
+Telegram or both, and reports what was delivered. Telegram only allows a bot to message people who
+pressed Start, so anyone not connected gets the message in the app only.
 
 ## Daily alerts
 

@@ -352,8 +352,10 @@ async function saveAlertPreferences(payload = {}) {
   if (!me) throw new Error('Sign in again to save alert settings.');
   const chat = String(payload.telegram_chat_id ?? '').trim();
   if (chat && !/^-?\d{4,20}$/.test(chat)) throw new Error('A Telegram chat ID is a number, e.g. 123456789.');
+  const { data: current } = await supabase.from('profiles').select('telegram_chat_id').eq('id', me).single();
+  const chatChanged = (current?.telegram_chat_id || '') !== chat;
   const { data, error } = await supabase.from('profiles')
-    .update({ email_alerts: Boolean(payload.email_alerts), telegram_chat_id: chat || null })
+    .update({ email_alerts: Boolean(payload.email_alerts), telegram_chat_id: chat || null, ...(chatChanged ? { telegram_username: null, telegram_linked_at: chat ? new Date().toISOString() : null } : {}) })
     .eq('id', me).select('email_alerts, telegram_chat_id').single();
   if (error) throw new Error(errorMessage(error));
   return data;
@@ -362,9 +364,45 @@ async function saveAlertPreferences(payload = {}) {
 async function alertPreferences() {
   const me = await currentUserId();
   if (!me) return { email_alerts: false, telegram_chat_id: '' };
-  const { data, error } = await supabase.from('profiles').select('email, email_alerts, telegram_chat_id').eq('id', me).single();
+  const { data, error } = await supabase.from('profiles').select('email, email_alerts, telegram_chat_id, telegram_username, telegram_linked_at').eq('id', me).single();
   if (error) throw new Error(errorMessage(error));
   return data;
+}
+
+/** One-time code for "Connect Telegram": { code, bot, expires_at }. */
+export async function telegramLinkCode() {
+  return rpc('telegram_link_code');
+}
+
+/** Admin: the bot's @username and which active people are connected. */
+export async function telegramReach() {
+  return rpc('telegram_reach');
+}
+
+/** Admin: register the bot's webhook (needs TELEGRAM_BOT_TOKEN). Returns { bot }. */
+export async function setupTelegramBot() {
+  requireSupabase();
+  const { data, error } = await supabase.functions.invoke('telegram-webhook', { body: { action: 'setup' } });
+  if (error) {
+    let message = error.message;
+    try { message = (await error.context?.json())?.error || message; } catch { /* keep the generic message */ }
+    throw new Error(/Failed to send|not found|404/i.test(message) ? 'The telegram-webhook function is not deployed yet: run "supabase functions deploy telegram-webhook".' : message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+// Send the queue now and report how this batch's Telegram messages went.
+async function deliverBatch(batch) {
+  let note = null;
+  for (let round = 0; round < 10; round += 1) {
+    const result = await deliverMessages();
+    if (!result) { note = 'unreachable'; break; }
+    if (result.note) { note = 'not-configured'; break; }
+    if ((result.sent || 0) + (result.failed || 0) < 50) break;
+  }
+  const status = await rpc('delivery_status', { p_batch: batch }).catch(() => null);
+  return { ...(status || {}), note };
 }
 
 async function sendNotification(payload = {}) {
@@ -381,12 +419,14 @@ async function sendNotification(payload = {}) {
   }
   ids = [...new Set(ids)].filter(id => id !== me);
   if (!ids.length) throw new Error('There is no one to send this to. Choose at least one person.');
-  const details = String(payload.details || '').trim() || null;
-  const related = String(payload.related_to || '').trim() || 'Message from admin';
-  const { error } = await supabase.from('notifications').insert(ids.map(user_id => ({ user_id, title, details, related_to: related })));
-  if (error) throw new Error(errorMessage(error));
-  deliverMessages();
-  return { sent: ids.length };
+  const inApp = payload.in_app !== false;
+  const byTelegram = Boolean(payload.telegram);
+  const result = await rpc('send_admin_notification', {
+    p_users: ids, p_title: title, p_details: String(payload.details || '').trim() || null,
+    p_related: String(payload.related_to || '').trim() || null, p_in_app: inApp, p_telegram: byTelegram,
+  });
+  const delivery = result.telegram > 0 ? await deliverBatch(result.batch) : (deliverMessages(), null);
+  return { sent: result.people, ...result, delivery };
 }
 
 async function listResource(resource, params) {
