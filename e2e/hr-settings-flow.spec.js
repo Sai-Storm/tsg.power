@@ -240,8 +240,8 @@ test('admin edits an existing account and its short name', async ({ browser }) =
 
 test('admin generates a staff ID card from Staff management', async ({ browser }) => {
   const { page, close } = await signIn(browser, 'admin');
-  // no ID card button in the sidebar any more
-  await expect(page.getByRole('button', { name: 'Staff ID card' })).toHaveCount(0);
+  // admins generate cards here; the sidebar download button is for staff only
+  await expect(page.getByRole('button', { name: 'Download ID card' })).toHaveCount(0);
   await page.goto('/staff');
   const row = page.locator('tbody tr').first();
   await row.getByRole('button', { name: /More actions/ }).click();
@@ -282,11 +282,15 @@ test('staff see their own leave read-only and their salary', async ({ browser })
   await page.goto('/leave-overtime');
   await expect(page.getByRole('button', { name: 'Record leave' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Bonus' })).toHaveCount(0);
+  // sidebar button above the module search: own card, download only
+  await page.getByRole('button', { name: 'Download ID card' }).click();
+  const dialog = page.getByRole('dialog', { name: 'My staff ID card' });
+  await expect(dialog.getByRole('heading', { name: 'My staff ID card' })).toBeVisible();
+  await expect(dialog.locator('input, select, textarea')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  // the card is only in the sidebar, not on My profile
   await page.goto('/profile');
-  const card = page.locator('.idcard-panel');
-  await expect(card.getByRole('heading', { name: 'My staff ID card' })).toBeVisible();
-  // download only: no fields to change on the card
-  await expect(card.locator('input, select, textarea')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'My staff ID card' })).toHaveCount(0);
   await page.goto('/my-salary');
   await expect(page.getByRole('heading', { name: 'My salary' })).toBeVisible();
   await expect(page.getByText(/Read only/)).toBeVisible();

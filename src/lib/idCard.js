@@ -92,7 +92,7 @@ export function idCardHtml(card, { logoUrl = '', issued, validUntil } = {}) {
     </dl>
     <div class="note">This card is the property of ${esc(COMPANY.legalName)} and must be shown on request. If found, please return to:<br>${esc(COMPANY.address)}<br>${esc(COMPANY.phones.split(',')[0])}</div>
     ${code39Svg(id)}${code39Svg(id) ? `<div class="code">${esc(String(id).toUpperCase())}</div>` : ''}
-    <div class="sign"><span></span>${esc(COMPANY.signatory.name)} · ${esc(COMPANY.signatory.title)}</div>
+    <div class="sign"><span></span>Authorized signature</div>
     <div class="strip"></div>
   </section>
 </div>`;

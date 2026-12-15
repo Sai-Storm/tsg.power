@@ -40,7 +40,7 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
       await client.invalidateQueries({ queryKey: ['module', 'staff'] });
       await client.invalidateQueries({ queryKey: ['staff-id-card', staffId] });
       try { printIdCards([issued]); } catch (error) { notify?.(error.message, 'error'); }
-      notify?.(`ID card for ${issued.name} saved. ${staffName || 'The staff member'} can now download it from My profile.`);
+      notify?.(`ID card for ${issued.name} saved. ${staffName || 'The staff member'} can now download it with the Download ID card button in the sidebar.`);
       onClose();
     } catch (error) { notify?.(/staff_employee_id_key|already used/i.test(error.message) ? 'That employee ID is already used by another staff member.' : error.message, 'error'); }
     finally { setBusy(false); }
@@ -79,8 +79,8 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
   </div>;
 }
 
-// Everyone (My profile): their own card exactly as the administrator issued it. Download only.
-export function MyIdCard({ notify }) {
+// Staff (sidebar button): their own card exactly as the administrator issued it. Download only.
+function MyIdCard({ notify }) {
   const query = useQuery({ queryKey: ['my-id-card'], queryFn: myIdCard });
   const card = query.data;
   const expired = card?.valid_until && card.valid_until < todayIso();
@@ -95,4 +95,17 @@ export function MyIdCard({ notify }) {
     {query.isError && <p className="ins-error">{query.error?.message}</p>}
     {card && <Preview card={card} />}
   </section>;
+}
+
+// Staff sidebar button → their own card in a window. Download only.
+export function MyIdCardDialog({ notify, onClose }) {
+  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    <section className="modal idcard-modal idcard-mine" role="dialog" aria-modal="true" aria-label="My staff ID card">
+      <div className="modal-header">
+        <div><div className="eyebrow">STAFF ID CARD</div></div>
+        <button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button>
+      </div>
+      <MyIdCard notify={notify} />
+    </section>
+  </div>;
 }

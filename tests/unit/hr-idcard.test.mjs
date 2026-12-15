@@ -69,10 +69,11 @@ test('Code 39 barcode', () => {
 test('ID card shows the official details and escapes text', () => {
   const html = idCardHtml({ name: 'Ko <Aung>', short_name: 'KA', employee_id: 'EMP-007', designation: 'Technician', phone: '09 111', blood_group: 'O+', emergency_contact: 'Daw Mya · 09 222', join_date: '2025-03-01' },
     { logoUrl: 'https://erp.example.test/tsg-mark.png', issued: '2026-12-16', validUntil: '2027-12-15' });
-  for (const text of ['TSG POWER', 'STAFF ID CARD', 'Ko &lt;Aung&gt;', 'Technician', 'EMP-007', 'O+', 'Daw Mya · 09 222', '16-Dec-26', '15-Dec-27', '01-Mar-25', 'TSG Power Engineering Co.,Ltd.', 'Tin San']) {
+  for (const text of ['TSG POWER', 'STAFF ID CARD', 'Ko &lt;Aung&gt;', 'Technician', 'EMP-007', 'O+', 'Daw Mya · 09 222', '16-Dec-26', '15-Dec-27', '01-Mar-25', 'TSG Power Engineering Co.,Ltd.', 'Authorized signature']) {
     assert.ok(html.includes(text), `missing ${text}`);
   }
   assert.match(html, /<svg class="barcode"/);
+  assert.doesNotMatch(html, /Tin San|Service Manager/, 'no personal name on the card');
   assert.match(html, /class="photo">KA</, 'initials when there is no photo');
   assert.doesNotMatch(html, /Blood group<\/dt><dd><\/dd>/);
 });

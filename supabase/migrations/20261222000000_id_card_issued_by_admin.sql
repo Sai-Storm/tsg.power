@@ -104,7 +104,7 @@ begin
   if v_profile is not null and v_profile is distinct from auth.uid() then
     insert into public.notifications (user_id, title, details, related_to)
     values (v_profile, 'Your staff ID card is ready',
-            'Valid until ' || to_char(v_valid, 'DD Mon YYYY') || '. Download it from My profile.', 'Staff ID card');
+            'Valid until ' || to_char(v_valid, 'DD Mon YYYY') || '. Download it with the Download ID card button on the left.', 'Staff ID card');
   end if;
   return public.id_card_json(p_staff);
 end;

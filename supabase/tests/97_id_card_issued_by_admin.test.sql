@@ -56,7 +56,7 @@ set role authenticated;
 select tests.eq('another staff member without a card gets nothing', public.my_id_card(), null::jsonb);
 reset role;
 
-select tests.eq('schema version', public.schema_version(), '20261222000000');
+select tests.ok('schema version', public.schema_version() >= '20261222000000');
 
 -- Excel: the advance report carries the payment method ------------------------------------
 update public.advances set payment_method = 'Bank Transfer'

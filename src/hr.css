@@ -44,3 +44,6 @@
 .idcard-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}
 .idcard-panel-head h2{margin:0 0 4px}
 .idcard-panel .idcard-preview{max-width:620px}
+.idcard-mine{width:min(720px,96vw)}
+.idcard-mine .modal-header{margin-bottom:0}
+.idcard-mine .idcard-panel{margin-top:0;border:0;box-shadow:none;padding:4px 0 0}

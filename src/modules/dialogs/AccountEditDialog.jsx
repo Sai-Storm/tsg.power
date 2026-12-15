@@ -4,9 +4,9 @@ import { shortNameAvailable } from '../../api/client.js';
 
 // Admin edits an existing account: name, username, phone, short name and role.
 // The short name goes into every document number this person makes.
+// Two roles: Admin and Staff.
 const ROLE_NOTES = {
   Admin: 'Approves, releases, settles and manages everything.',
-  Finance: 'Releases money, pays claims, settles advances; sees cash, invoices and reports. Cannot approve.',
   Staff: 'Sees only their own work.',
 };
 const initialsOf = name => String(name || '').split(/\s+/).filter(Boolean).map(word => word[0]).join('').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -19,7 +19,7 @@ export default function AccountEditDialog({ dialog, currentUserId, onClose, onCo
     username: record.username || '',
     phone: record.phone || '',
     short_name: record.short_name || '',
-    role: record.role || 'Staff',
+    role: record.role === 'Admin' ? 'Admin' : 'Staff',
   });
   const [taken, setTaken] = useState(false);
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
@@ -59,7 +59,7 @@ export default function AccountEditDialog({ dialog, currentUserId, onClose, onCo
         </label>
         <label>Role
           <select value={form.role} disabled={self} onChange={e => set('role', e.target.value)}>
-            {['Staff', 'Finance', 'Admin'].map(role => <option key={role}>{role}</option>)}
+            {['Staff', 'Admin'].map(role => <option key={role}>{role}</option>)}
           </select>
           <small>{self ? 'You cannot change your own role.' : ROLE_NOTES[form.role]}</small>
         </label>

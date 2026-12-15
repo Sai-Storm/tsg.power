@@ -243,7 +243,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
         <label className="wide-field">Profile picture<input type="file" accept="image/*" onChange={e => readPhoto(e.target.files?.[0], value => setAccount(old => ({ ...old, photo: value })), setPhotoError)} /><small>Optional. JPG, PNG or WebP up to 1.5 MB.</small></label>
         {account.photo && photoPreview(account.photo, 'Profile preview', () => setAccount({ ...account, photo: '' }))}
         {photoError && <p className="form-error wide-field">{photoError}</p>}
-        <p className="wide-field">Only Admin can create accounts and reset passwords. There is no self-service password recovery.</p>
+        <p className="wide-field">The new person is added to Staff management automatically (name, email, phone and short name). Only Admin can create accounts and reset passwords; there is no self-service password recovery.</p>
       </div>}
 
       {isAccountPhoto && <div className="account-photo-editor">
