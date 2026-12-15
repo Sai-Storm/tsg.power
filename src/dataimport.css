@@ -1,0 +1,48 @@
+/* Import old data ------------------------------------------------------------- */
+.di-tabs{display:flex;gap:8px;margin-top:16px;padding:4px;border-radius:12px;background:var(--in-soft);border:1px solid var(--in-line);width:max-content;max-width:100%}
+.di-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--in-muted);font:700 15px 'DM Sans',sans-serif;cursor:pointer}
+.di-tabs button.active{background:var(--in-surface);color:var(--in-blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+.di-drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:34px 18px;text-align:center;border:2px dashed var(--in-line);border-radius:14px;background:var(--in-soft);color:var(--in-muted);cursor:pointer;transition:border-color .15s,background .15s}
+.di-drop.small{padding:22px 16px}
+.di-drop:hover,.di-drop.dragging{border-color:var(--in-blue);background:var(--in-blue-bg);color:var(--in-blue)}
+.di-drop b{font-size:16px;color:var(--in-text)}
+.di-drop small{max-width:560px;font-size:14px;overflow-wrap:anywhere}
+.di-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+.di-help{margin-top:14px;font-size:14.5px;color:var(--in-muted)}
+.di-help p{margin:0 0 8px}
+.di-help b{color:var(--in-text)}
+
+.di-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.di-map label{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--in-line);background:var(--in-surface)}
+.di-map label.mapped{border-color:var(--in-profit);box-shadow:inset 4px 0 0 var(--in-profit)}
+.di-map-head{display:flex;flex-direction:column;min-width:0}
+.di-map-head b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.di-map-head small{font-size:13px;color:var(--in-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.di-map select,.di-form input,.di-form select{min-height:42px;padding:8px 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 15px 'DM Sans',sans-serif;width:100%}
+
+.di-preview{max-height:520px;overflow:auto}
+.di-preview th{position:sticky;top:0;z-index:1}
+.di-preview td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;font-size:14px;padding:8px 10px}
+.di-check span{display:inline-flex;align-items:center;gap:5px;font-weight:700;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.di-ok{color:var(--in-profit)}
+.di-row-error td{background:var(--in-loss-bg)}
+.di-row-error .di-check span{color:var(--in-loss)}
+.di-row-dup .di-check span,.di-row-warn .di-check span{color:var(--in-warn)}
+.di-row-dup td{opacity:.75}
+
+.di-progress{height:8px;margin-top:12px;border-radius:99px;background:var(--in-soft);overflow:hidden}
+.di-progress span{display:block;height:100%;background:var(--in-blue);transition:width .2s}
+
+.di-problems ul{margin:14px 0 0;padding:12px 14px 12px 32px;border-radius:12px;background:var(--in-warn-bg);color:var(--in-text);font-size:14.5px}
+.di-problems li{margin:3px 0}
+
+.di-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px}
+.di-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
+.di-form label.wide{grid-column:1/-1}
+
+@media (max-width:640px){
+  .di-tabs{width:100%}
+  .di-tabs button{flex:1;justify-content:center;padding:0 8px}
+}

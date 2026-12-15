@@ -1,4 +1,4 @@
-import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart } from 'lucide-react';
+import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp } from 'lucide-react';
 
 export const navigation = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard, roles: ['Admin', 'Finance', 'Staff'] },
@@ -30,6 +30,7 @@ export const navigation = [
   { label: 'Reports', path: '/reports', icon: ChartNoAxesCombined, roles: ['Admin', 'Finance'] },
   { label: 'Job profitability', path: '/job-profitability', icon: TrendingUp, roles: ['Admin', 'Finance'] },
   { label: 'Management report', path: '/management-report', icon: FileBarChart, roles: ['Admin', 'Finance'] },
+  { label: 'Import old data', path: '/data-import', icon: FileUp, roles: ['Admin', 'Finance'] },
   { label: 'My profile', path: '/profile', icon: UserRound, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Staff management', path: '/staff', icon: UsersRound, roles: ['Admin'] },
   { label: 'Salary management', path: '/salary', icon: Wallet, roles: ['Admin'] },

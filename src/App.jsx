@@ -28,9 +28,10 @@ const CashBoard = lazy(() => import('./CashBoard.jsx'));
 const Receivables = lazy(() => import('./pages/Receivables.jsx'));
 const Purchasing = lazy(() => import('./pages/Purchasing.jsx'));
 const ManagementReport = lazy(() => import('./pages/ManagementReport.jsx'));
+const DataImport = lazy(() => import('./pages/DataImport.jsx'));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
 
-const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/advance-overview': 'Advance overview', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report' };
+const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/advance-overview': 'Advance overview', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
 
 function PageLoading() {
   return <div className="page-loading" role="status" aria-live="polite"><span className="loading-bar"><span /></span>Loading…</div>;
@@ -245,6 +246,7 @@ export default function App() {
             <Route path="/purchasing" element={financeOnly(<Purchasing notify={notify} />)} />
             <Route path="/my-expense-claims" element={<Navigate to="/my-claims" replace />} />
             <Route path="/management-report" element={financeOnly(<ManagementReport />)} />
+            <Route path="/data-import" element={financeOnly(<DataImport user={user} notify={notify} />)} />
             <Route path="*" element={<ModuleRoute user={user} notify={notify} />} />
           </Routes>
         </Suspense>

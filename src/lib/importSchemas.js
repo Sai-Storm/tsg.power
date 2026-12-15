@@ -1,0 +1,269 @@
+import { serialToIsoDate } from './sheetReader.js';
+
+// What an Excel sheet can be imported into, and how each column is cleaned.
+//
+// field types: text | phone | email | number | date | select | lookup
+//   select  options + default; strict = unknown values fall back to the default
+//   lookup  matched by name/number against an existing record (lookup: resource)
+// unique: a field whose value marks a record that already exists in the ERP.
+
+const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
+
+export const IMPORT_TARGETS = {
+  customers: {
+    label: 'Customers', resource: 'customers', unique: 'name',
+    fields: [
+      f('name', 'Company name', 'text', { required: true, synonyms: ['customer', 'customer name', 'company', 'company name', 'client', 'client name', 'legal name'] }),
+      f('trading_name', 'Trading name', 'text', { synonyms: ['brand', 'dba', 'short name'] }),
+      f('customer_type', 'Customer type', 'select', { options: ['Corporate', 'Individual', 'Government', 'Dealer'], default: 'Corporate', strict: true, synonyms: ['type', 'category'] }),
+      f('tax_number', 'Tax number', 'text', { synonyms: ['tax id', 'tin', 'registration', 'registration no', 'reg no', 'company registration'] }),
+      f('contact_person', 'Contact person', 'text', { synonyms: ['contact', 'contact name', 'attention', 'person in charge', 'pic'] }),
+      f('designation', 'Contact designation', 'text', { synonyms: ['position', 'job title'] }),
+      f('phone', 'Phone', 'phone', { synonyms: ['mobile', 'tel', 'telephone', 'phone no', 'phone number', 'contact number', 'contact no'] }),
+      f('email', 'Email', 'email', { synonyms: ['e mail', 'mail', 'email address'] }),
+      f('billing_address', 'Billing address', 'text', { synonyms: ['address', 'office address', 'company address'] }),
+      f('service_sites', 'Service sites', 'text', { synonyms: ['site', 'site address', 'sites', 'location'] }),
+      f('payment_terms', 'Payment terms', 'select', { options: ['Cash', 'Advance', '15 days', '30 days', 'Custom'], synonyms: ['terms', 'credit terms'] }),
+      f('credit_limit', 'Credit limit', 'number'),
+      f('status', 'Status', 'select', { options: ['Active', 'Inactive', 'On hold'], default: 'Active', strict: true }),
+      f('notes', 'Notes', 'text', { synonyms: ['remark', 'remarks', 'comment', 'comments', 'note'] }),
+    ],
+  },
+  suppliers: {
+    label: 'Suppliers', resource: 'suppliers', unique: 'name',
+    fields: [
+      f('name', 'Supplier name', 'text', { required: true, synonyms: ['supplier', 'vendor', 'vendor name', 'company', 'company name'] }),
+      f('supplier_type', 'Supplier type', 'select', { options: ['Parts', 'Service', 'Contractor', 'General'], default: 'General', strict: true, synonyms: ['type', 'category'] }),
+      f('tax_number', 'Tax number', 'text', { synonyms: ['tax id', 'tin', 'registration', 'reg no'] }),
+      f('contact', 'Contact person', 'text', { synonyms: ['contact', 'contact name', 'person in charge', 'pic'] }),
+      f('phone', 'Phone', 'phone', { synonyms: ['mobile', 'tel', 'telephone', 'phone no', 'contact number', 'contact no'] }),
+      f('email', 'Email', 'email', { synonyms: ['e mail', 'mail', 'email address'] }),
+      f('address', 'Address', 'text', { synonyms: ['office address', 'location'] }),
+      f('payment_terms', 'Payment terms', 'text', { synonyms: ['terms', 'credit terms'] }),
+      f('currency', 'Currency', 'text', { default: 'MMK' }),
+      f('bank_beneficiary', 'Bank beneficiary', 'text', { synonyms: ['beneficiary', 'account name'] }),
+      f('bank_name', 'Bank name', 'text', { synonyms: ['bank'] }),
+      f('bank_account', 'Bank account', 'text', { synonyms: ['account no', 'account number', 'bank account no'] }),
+      f('status', 'Status', 'select', { options: ['Active', 'Inactive', 'On hold'], default: 'Active', strict: true }),
+    ],
+  },
+  machines: {
+    label: 'Machines', resource: 'machines', unique: 'serial_no',
+    fields: [
+      f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', synonyms: ['customer', 'customer name', 'owner', 'client'] }),
+      f('name', 'Machine name', 'text', { synonyms: ['machine', 'equipment', 'equipment name', 'description'] }),
+      f('site_location', 'Service site', 'text', { synonyms: ['site', 'location', 'site location', 'address'] }),
+      f('machine_type', 'Equipment type', 'select', { options: ['Generator', 'Engine', 'Alternator', 'Pump', 'Compressor', 'Chiller', 'Other'], default: 'Generator', strict: true, synonyms: ['type', 'equipment type', 'machine type'] }),
+      f('brand', 'Manufacturer', 'text', { synonyms: ['make', 'brand', 'manufacturer'] }),
+      f('model', 'Model', 'text', { synonyms: ['model no', 'model number'] }),
+      f('serial_no', 'Serial number', 'text', { synonyms: ['serial', 'serial no', 's n', 'sn', 'engine no', 'engine number'] }),
+      f('capacity', 'Capacity', 'number', { synonyms: ['rating', 'size', 'kva', 'kw'] }),
+      f('capacity_unit', 'Capacity unit', 'select', { options: ['kVA', 'kW', 'HP', 'L/min', 'Other'], synonyms: ['unit'] }),
+      f('fuel_type', 'Fuel type', 'select', { options: ['Diesel', 'Gas', 'Petrol', 'Electric', 'Other'], synonyms: ['fuel'] }),
+      f('meter_hours', 'Meter hours', 'number', { synonyms: ['running hours', 'hours', 'hour meter', 'hrs'] }),
+      f('install_date', 'Installation date', 'date', { synonyms: ['installed', 'installed on', 'commissioning date'] }),
+      f('warranty_start', 'Warranty start', 'date'),
+      f('warranty_until', 'Warranty end', 'date', { synonyms: ['warranty', 'warranty expiry', 'warranty until', 'warranty end date'] }),
+      f('next_service_date', 'Next service date', 'date', { synonyms: ['next service', 'service due'] }),
+      f('status', 'Status', 'select', { options: ['Operational', 'Under Repair', 'Retired'], default: 'Operational', strict: true }),
+    ],
+  },
+  inventory: {
+    label: 'Inventory items', resource: 'inventory', unique: 'sku',
+    note: 'Quantities on hand are not imported: stock changes only through stock movements, so record opening stock with a stock movement after the import.',
+    fields: [
+      f('sku', 'Item code', 'text', { required: true, synonyms: ['sku', 'code', 'item code', 'part code', 'item no', 'stock code'] }),
+      f('name', 'Item name', 'text', { required: true, synonyms: ['item', 'description', 'item description', 'product', 'product name'] }),
+      f('category', 'Category', 'text', { default: 'General', synonyms: ['group', 'type', 'item group'] }),
+      f('specification', 'Specification / part number', 'text', { synonyms: ['spec', 'part number', 'part no', 'pn'] }),
+      f('unit', 'Unit', 'text', { default: 'pcs', synonyms: ['uom', 'unit of measure', 'units'] }),
+      f('warehouse', 'Warehouse / bin', 'text', { default: 'Main', synonyms: ['store', 'location', 'bin'] }),
+      f('supplier_id', 'Preferred supplier', 'lookup', { lookup: 'suppliers', synonyms: ['supplier', 'vendor'] }),
+      f('reorder_level', 'Reorder level', 'number', { synonyms: ['reorder', 'min qty', 'minimum', 'reorder qty'] }),
+      f('cost_price', 'Cost price', 'number', { synonyms: ['cost', 'unit cost', 'purchase price', 'buying price'] }),
+      f('sell_price', 'Selling price', 'number', { synonyms: ['price', 'sell price', 'sale price', 'unit price', 'selling price', 'rate'] }),
+      f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
+    ],
+  },
+  'fixed-assets': {
+    label: 'Fixed assets', resource: 'fixed-assets', unique: 'asset_tag',
+    fields: [
+      f('name', 'Asset name', 'text', { required: true, synonyms: ['asset', 'description', 'item'] }),
+      f('asset_tag', 'Asset tag / serial', 'text', { synonyms: ['tag', 'asset code', 'asset no', 'serial', 'serial no', 'code'] }),
+      f('category', 'Category', 'select', { options: ['Vehicle', 'Plant / machinery', 'IT', 'Furniture', 'Tools', 'Other'], default: 'Other', strict: true, synonyms: ['type', 'asset type', 'group'] }),
+      f('purchase_date', 'Purchase date', 'date', { synonyms: ['purchased', 'date', 'bought on', 'acquisition date'] }),
+      f('supplier_id', 'Supplier', 'lookup', { lookup: 'suppliers', synonyms: ['supplier', 'vendor'] }),
+      f('purchase_cost', 'Purchase cost', 'number', { synonyms: ['cost', 'price', 'amount', 'value'] }),
+      f('residual_value', 'Residual value', 'number', { synonyms: ['salvage value', 'scrap value'] }),
+      f('useful_life', 'Useful life (years)', 'number', { synonyms: ['life', 'useful life', 'years'] }),
+      f('depreciation_method', 'Depreciation method', 'select', { options: ['Straight line', 'Declining balance', 'Not depreciated'], default: 'Straight line', strict: true, synonyms: ['depreciation'] }),
+      f('location', 'Location', 'text', { synonyms: ['site', 'office'] }),
+      f('assigned_to', 'Custodian (staff name)', 'lookup', { lookup: 'staff', synonyms: ['custodian', 'assigned to', 'user', 'holder'] }),
+      f('condition', 'Condition', 'select', { options: ['New', 'Good', 'Needs repair', 'Retired'], default: 'Good', strict: true }),
+      f('status', 'Status', 'select', { options: ['Active', 'Maintenance', 'Disposed'], default: 'Active', strict: true }),
+      f('warranty_until', 'Warranty expiry', 'date', { synonyms: ['warranty', 'warranty end'] }),
+    ],
+  },
+  staff: {
+    label: 'Staff', resource: 'staff', unique: 'name',
+    fields: [
+      f('name', 'Full name', 'text', { required: true, synonyms: ['name', 'staff', 'staff name', 'employee', 'employee name'] }),
+      f('phone', 'Phone', 'phone', { synonyms: ['mobile', 'tel', 'phone no', 'contact number', 'contact no'] }),
+      f('email', 'Email', 'email', { synonyms: ['e mail', 'mail', 'email address'] }),
+      f('designation', 'Designation', 'text', { synonyms: ['position', 'job title', 'title', 'role', 'post'] }),
+      f('join_date', 'Join date', 'date', { synonyms: ['joined', 'joining date', 'date joined', 'start date', 'hire date', 'date of joining'] }),
+      f('salary', 'Salary', 'number', { synonyms: ['basic salary', 'monthly salary', 'basic', 'wage'] }),
+      f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
+    ],
+  },
+  expenses: {
+    label: 'Company expenses (history)', resource: 'expenses',
+    note: 'Historical expenses are imported as Approved so they show in reports without going through approval again.',
+    fields: [
+      f('date', 'Expense date', 'date', { required: true, synonyms: ['date', 'expense date', 'voucher date', 'paid on'] }),
+      f('category', 'Category', 'select', { options: ['Travel', 'Fuel', 'Meals', 'Accommodation', 'Materials', 'Job', 'Office', 'Other'], default: 'Other', strict: true, synonyms: ['expense type', 'type', 'account', 'head'] }),
+      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'total', 'value', 'debit', 'cost', 'amount mmk', 'paid'] }),
+      f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'purpose', 'narration', 'remarks', 'memo'] }),
+      f('supplier_name', 'Paid to / supplier', 'text', { synonyms: ['supplier', 'vendor', 'paid to', 'payee'] }),
+      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order', 'job number'] }),
+      f('employee_id', 'Staff member', 'lookup', { lookup: 'staff', synonyms: ['staff', 'employee', 'paid by staff'] }),
+      f('office_type', 'Office expense type', 'text'),
+      f('payment_source', 'Paid by', 'select', { options: ['Company cash', 'Company card', 'Employee'], default: 'Company cash', strict: true, synonyms: ['paid by', 'payment', 'payment method', 'source'] }),
+      f('currency', 'Currency', 'text', { default: 'MMK' }),
+      f('status', 'Status', 'select', { options: ['Approved', 'Paid', 'Submitted', 'Rejected'], default: 'Approved', strict: true }),
+    ],
+  },
+  'cash-entries': {
+    label: 'Cash / bank transactions (history)', resource: 'cash-entries',
+    note: 'Historical transactions are imported as Approved. Post them from Expenses & cash if they should count in the cash balance.',
+    fields: [
+      f('date', 'Transaction date', 'date', { required: true, synonyms: ['date', 'txn date', 'value date'] }),
+      f('type', 'Type', 'select', { options: ['Receipt', 'Payment', 'Transfer'], default: 'Payment', strict: true, synonyms: ['type', 'in out', 'transaction type', 'dr cr'] }),
+      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk'] }),
+      f('counterparty', 'Received from / paid to', 'text', { synonyms: ['party', 'payee', 'payer', 'customer', 'supplier', 'received from', 'paid to', 'name'] }),
+      f('account', 'Cash / bank account', 'text', { default: 'Cash', synonyms: ['account', 'bank', 'cash account'] }),
+      f('method', 'Payment method', 'select', { options: ['Cash', 'Bank transfer', 'Cheque', 'UPI'], default: 'Cash', strict: true, synonyms: ['method', 'mode', 'payment mode'] }),
+      f('reference_type', 'Reference type', 'text', { default: 'Opening data' }),
+      f('source_id', 'Reference number', 'text', { synonyms: ['reference', 'ref', 'ref no', 'voucher', 'voucher no', 'receipt no', 'cheque no'] }),
+      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order'] }),
+      f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'narration', 'remarks', 'purpose', 'memo'] }),
+      f('status', 'Status', 'select', { options: ['Draft', 'Pending Approval', 'Approved', 'Rejected', 'Posted'], default: 'Approved', strict: true }),
+    ],
+  },
+};
+
+// Where lookups search, and which columns identify a record.
+export const LOOKUP_SOURCES = {
+  customers: { table: 'customers', columns: ['name', 'trading_name', 'number'] },
+  suppliers: { table: 'suppliers', columns: ['name', 'number'] },
+  staff: { table: 'staff', columns: ['name', 'employee_id', 'email'] },
+  jobs: { table: 'jobs', columns: ['number'] },
+};
+
+export const normalizeKey = value => String(value ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Pair each sheet column with the field it most likely holds.
+export function autoMap(headers, fields) {
+  const scores = [];
+  headers.forEach((header, column) => {
+    const h = normalizeKey(header);
+    if (!h) return;
+    for (const field of fields) {
+      const candidates = [field.key.replace(/_id$/, '').replace(/_/g, ' '), field.label, ...(field.synonyms || [])].map(normalizeKey);
+      let score = 0;
+      for (const c of candidates) {
+        if (!c) continue;
+        if (c === h) score = Math.max(score, 3);
+        else if (c.length >= 3 && (` ${h} `.includes(` ${c} `) || ` ${c} `.includes(` ${h} `))) score = Math.max(score, 1 + Math.min(c.length, h.length) / 100);
+      }
+      if (score) scores.push({ column, key: field.key, score });
+    }
+  });
+  scores.sort((a, b) => b.score - a.score);
+  const mapping = {};
+  const used = new Set();
+  for (const { column, key } of scores) {
+    if (mapping[column] || used.has(key)) continue;
+    mapping[column] = key;
+    used.add(key);
+  }
+  return mapping;
+}
+
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+const monthOf = name => MONTHS[name.slice(0, 4).toLowerCase()] ?? MONTHS[name.slice(0, 3).toLowerCase()];
+const iso = (y, m, d) => {
+  const year = y < 100 ? 2000 + y : y;
+  const date = new Date(Date.UTC(year, m - 1, d));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  return date.toISOString().slice(0, 10);
+};
+
+// Dates in old sheets: Excel dates, 2024-01-31, 31/01/2024 (day first), 31-Jan-2024, Jan 31 2024.
+export function toIsoDate(value) {
+  if (value == null || value === '') return null;
+  if (typeof value === 'number') return value > 59 && value < 2958465 ? serialToIsoDate(value) : null;
+  const text = String(value).trim();
+  let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return iso(+m[1], +m[2], +m[3]);
+  m = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  if (m) {
+    let [day, month] = [+m[1], +m[2]];
+    if (month > 12 && day <= 12) [day, month] = [month, day];
+    return iso(+m[3], month, day);
+  }
+  m = text.match(/^(\d{1,2})[-\s/.]?([a-z]{3,9})[-\s/.,]*(\d{2,4})$/i);
+  if (m && monthOf(m[2])) return iso(+m[3], monthOf(m[2]), +m[1]);
+  m = text.match(/^([a-z]{3,9})[-\s/.]+(\d{1,2}),?[-\s/.]+(\d{2,4})$/i);
+  if (m && monthOf(m[1])) return iso(+m[3], monthOf(m[1]), +m[2]);
+  if (/^\d+(\.\d+)?$/.test(text)) return toIsoDate(Number(text));
+  return null;
+}
+
+// "MMK 1,250,000", "1,250,000 Ks", "(5,000)" -> numbers.
+export function toNumber(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (value == null) return null;
+  let text = String(value).trim();
+  if (!text || text === '-' || text === '—') return null;
+  const negative = /^\(.*\)$/.test(text) || /^-/.test(text);
+  text = text.replace(/mmk|kyats?|ks\.?|usd|rs\.?|inr|\$|₹/gi, '').replace(/[,\s()]/g, '').replace(/^-/, '');
+  if (!/^\d*\.?\d+$/.test(text)) return null;
+  const number = Number(text);
+  return negative ? -number : number;
+}
+
+const numberAsText = value => (typeof value === 'number' ? value.toLocaleString('fullwide', { useGrouping: false, maximumFractionDigits: 10 }) : String(value).trim());
+
+// Clean one value for a field: { value } or { value, warning } or { error }.
+export function normalizeValue(field, raw) {
+  const empty = raw == null || String(raw).trim() === '' || String(raw).trim() === '—';
+  if (empty) return { value: null };
+  switch (field.type) {
+    case 'number': {
+      const number = toNumber(raw);
+      if (number == null) return { error: `${field.label}: "${raw}" is not a number` };
+      if (field.positive && !(number > 0)) return number < 0 ? { value: Math.abs(number), warning: `${field.label}: negative amount stored as ${Math.abs(number)}` } : { error: `${field.label} must be more than 0` };
+      return { value: number };
+    }
+    case 'date': {
+      const date = toIsoDate(raw);
+      return date ? { value: date } : { error: `${field.label}: "${raw}" is not a date` };
+    }
+    case 'email': {
+      const email = String(raw).trim().toLowerCase();
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { value: email } : { value: email, warning: `${field.label}: "${raw}" does not look like an email` };
+    }
+    case 'phone': return { value: numberAsText(raw).replace(/\s+/g, ' ') };
+    case 'select': {
+      const text = String(raw).trim();
+      const key = normalizeKey(text);
+      const match = field.options.find(option => normalizeKey(option) === key)
+        || field.options.find(option => key && (normalizeKey(option).startsWith(key) || key.startsWith(normalizeKey(option))));
+      if (match) return { value: match };
+      if (field.strict) return { value: field.default ?? null, warning: `${field.label}: "${text}" is not a known value, saved as ${field.default}` };
+      return { value: text };
+    }
+    default: return { value: numberAsText(raw).replace(/\r\n?/g, '\n') };
+  }
+}

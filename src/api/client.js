@@ -847,3 +847,90 @@ export async function exportModule(module, format, filters = {}) {
   }
   downloadCsv(rows, `${reportId || resource}.csv`);
 }
+
+// ---------------------------------------------------------------------------
+// Old-data import (Excel) and document archive (PDF)
+
+const IMPORT_TABLE_UNIQUE = { customers: 'customers', suppliers: 'suppliers', machines: 'machines', inventory: 'inventory_items', 'fixed-assets': 'fixed_assets', staff: 'staff' };
+
+async function fetchAllRows(table, columns) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from(table).select(columns).is('deleted_at', null).range(from, from + 999);
+    if (error) throw new Error(errorMessage(error));
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) return rows;
+  }
+}
+
+const importKey = value => String(value ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** name/number -> id for a lookup source such as { table: 'customers', columns: ['name', 'number'] }. */
+export async function importLookupIndex(source) {
+  requireSupabase();
+  const rows = await fetchAllRows(source.table, ['id', ...source.columns].join(','));
+  const index = new Map();
+  for (const row of rows) for (const column of source.columns) {
+    const key = importKey(row[column]);
+    if (key && !index.has(key)) index.set(key, row.id);
+  }
+  return index;
+}
+
+/** Values already stored in a unique column (to skip records that exist). */
+export async function importExistingValues(resource, column) {
+  requireSupabase();
+  const table = IMPORT_TABLE_UNIQUE[resource];
+  if (!table || !column) return new Set();
+  const rows = await fetchAllRows(table, column);
+  return new Set(rows.map(row => importKey(row[column])).filter(Boolean));
+}
+
+/**
+ * Insert many records. Rows go in batches of 50; when a batch is refused each
+ * row is retried alone so one bad row does not block the others.
+ * Returns [{ index, error }] for the rows that failed.
+ */
+export async function importRecords(resource, records, onProgress) {
+  requireSupabase();
+  const table = WRITE_TABLE[resource] || resource;
+  const failed = [];
+  const insert = rows => supabase.from(table).insert(rows.map(row => preparePayload(resource, row)));
+  for (let start = 0; start < records.length; start += 50) {
+    const batch = records.slice(start, start + 50);
+    const { error } = await insert(batch);
+    if (error) {
+      for (const [offset, record] of batch.entries()) {
+        const { error: rowError } = await insert([record]);
+        if (rowError) failed.push({ index: start + offset, error: errorMessage(rowError) });
+      }
+    }
+    onProgress?.(Math.min(start + 50, records.length), records.length);
+  }
+  return failed;
+}
+
+export async function uploadArchiveFile(file) {
+  requireSupabase();
+  return uploadFile(file);
+}
+
+export async function listArchivedDocuments() {
+  requireSupabase();
+  const { data, error } = await supabase.from('archived_documents').select('*, uploaded_by:profiles!archived_documents_created_by_fkey(name)').order('created_at', { ascending: false }).limit(1000);
+  if (error) throw new Error(errorMessage(error));
+  return data || [];
+}
+
+export async function createArchivedDocument(payload) {
+  requireSupabase();
+  const { data, error } = await supabase.from('archived_documents').insert(clean(payload)).select('id').single();
+  if (error) throw new Error(errorMessage(error));
+  return data;
+}
+
+export async function deleteArchivedDocument(id) {
+  requireSupabase();
+  const { error } = await supabase.from('archived_documents').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
