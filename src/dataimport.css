@@ -25,11 +25,14 @@
 .di-preview{max-height:520px;overflow:auto}
 .di-preview th{position:sticky;top:0;z-index:1}
 .di-preview td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;font-size:14px;padding:8px 10px}
-.di-check span{display:inline-flex;align-items:center;gap:5px;font-weight:700;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.di-preview td.di-check{white-space:normal;max-width:none;min-width:280px}
+.di-check span{display:flex;align-items:flex-start;gap:5px;font-weight:700;line-height:1.35}
+.di-check span+span{margin-top:4px}
+.di-check svg{flex:none;margin-top:2px}
+.di-msg-error{color:var(--in-loss)}
+.di-msg-dup,.di-msg-warn{color:var(--in-warn)}
 .di-ok{color:var(--in-profit)}
 .di-row-error td{background:var(--in-loss-bg)}
-.di-row-error .di-check span{color:var(--in-loss)}
-.di-row-dup .di-check span,.di-row-warn .di-check span{color:var(--in-warn)}
 .di-row-dup td{opacity:.75}
 
 .di-progress{height:8px;margin-top:12px;border-radius:99px;background:var(--in-soft);overflow:hidden}

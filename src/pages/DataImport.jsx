@@ -58,6 +58,7 @@ function ExcelImport({ notify }) {
   const [mapping, setMapping] = useState({});
   const [skipExisting, setSkipExisting] = useState(true);
   const [keepOriginal, setKeepOriginal] = useState(true);
+  const [fallbackDate, setFallbackDate] = useState('');
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState('');
   const [progress, setProgress] = useState(null);
@@ -91,7 +92,7 @@ function ExcelImport({ notify }) {
     staleTime: 60_000,
   });
 
-  const remap = (nextHeaders, nextTarget) => setMapping(autoMap(nextHeaders, IMPORT_TARGETS[nextTarget].fields));
+  const remap = (sheetRows, header, nextTarget) => setMapping(autoMap(headersFor(sheetRows, header), IMPORT_TARGETS[nextTarget].fields, sheetRows.slice(header + 1, header + 101)));
   const headersFor = (sheetRows, header) => {
     const row = sheetRows[header] || [];
     const width = Math.max(row.length, ...sheetRows.slice(header + 1, header + 50).map(r => r?.length || 0));
@@ -109,7 +110,7 @@ function ExcelImport({ notify }) {
       const header = guessHeaderRow(book[first].rows);
       const guessed = guessTarget(picked.name, book[first].name, headersFor(book[first].rows, header));
       setFile(picked); setSheets(book); setSheetIndex(first); setHeaderRow(header); setTarget(guessed);
-      remap(headersFor(book[first].rows, header), guessed);
+      remap(book[first].rows, header, guessed);
     } catch (error) {
       setReadError(error.message || 'This file could not be read.');
     } finally { setReading(false); }
@@ -136,9 +137,14 @@ function ExcelImport({ notify }) {
         const column = columnOf(field.key);
         let raw = column != null ? row[Number(column)] : null;
         // Ledgers often write the date once for a group of lines: use the date above.
-        if (field.type === 'date' && field.required && isBlankish(raw) && lastDate[field.key]) {
-          raw = lastDate[field.key];
-          warnings.push(`${field.label} empty, used ${raw} from the row above`);
+        if (field.type === 'date' && field.required && isBlankish(raw)) {
+          if (column != null && lastDate[field.key]) {
+            raw = lastDate[field.key];
+            warnings.push(`${field.label} empty, used ${raw} from the row above`);
+          } else if (fallbackDate) {
+            raw = fallbackDate;
+            if (column != null) warnings.push(`${field.label} empty, used ${fallbackDate}`);
+          }
         }
         if (field.type === 'lookup') {
           if (raw == null || raw === '') continue;
@@ -165,7 +171,7 @@ function ExcelImport({ notify }) {
       }
       return { line, record, errors, warnings, duplicate };
     }).filter(row => !row.skip);
-  }, [file, dataRows, mapping, schema, target, lookups.data, existing.data]);
+  }, [file, dataRows, mapping, schema, target, lookups.data, existing.data, fallbackDate]);
   const ignoredRows = skippedRows + Math.max(0, dataRows.length - prepared.length);
 
   const toImport = prepared.filter(row => !row.errors.length && !(skipExisting && row.duplicate));
@@ -177,7 +183,8 @@ function ExcelImport({ notify }) {
     warnings: prepared.filter(row => !row.errors.length && row.warnings.length).length,
   };
   const mappedFields = schema.fields.filter(field => Object.values(mapping).includes(field.key));
-  const missingRequired = schema.fields.filter(field => field.required && !field.default && !Object.values(mapping).includes(field.key));
+  const dateField = schema.fields.find(field => field.type === 'date' && field.required);
+  const missingRequired = schema.fields.filter(field => field.required && !field.default && !Object.values(mapping).includes(field.key) && !(field === dateField && fallbackDate));
   const checking = lookups.isFetching || existing.isFetching;
 
   const runImport = async () => {
@@ -286,16 +293,16 @@ function ExcelImport({ notify }) {
       <h2 className="ins-title"><FileSpreadsheet size={18} />{file.name} <small>{fileSize(file.size)} · {counts.total.toLocaleString('en-US')} rows to check{ignoredRows ? ` · ${ignoredRows} empty, heading or total row${ignoredRows === 1 ? '' : 's'} ignored` : ''}</small></h2>
       <div className="ins-filters">
         {sheets.length > 1 && <label>Sheet
-          <select value={sheetIndex} onChange={event => { const i = Number(event.target.value); const header = guessHeaderRow(sheets[i].rows); setSheetIndex(i); setHeaderRow(header); remap(headersFor(sheets[i].rows, header), target); }}>
+          <select value={sheetIndex} onChange={event => { const i = Number(event.target.value); const header = guessHeaderRow(sheets[i].rows); setSheetIndex(i); setHeaderRow(header); remap(sheets[i].rows, header, target); }}>
             {sheets.map((sheet, i) => <option key={sheet.name} value={i}>{sheet.name} ({sheet.rows.length} rows)</option>)}
           </select>
         </label>}
         <label>Header row
           <input type="number" min="1" max={Math.max(1, rows.length)} value={headerRow + 1} style={{ width: 100 }}
-            onChange={event => { const header = Math.min(Math.max(0, Number(event.target.value) - 1), Math.max(0, rows.length - 1)); setHeaderRow(header); remap(headersFor(rows, header), target); }} />
+            onChange={event => { const header = Math.min(Math.max(0, Number(event.target.value) - 1), Math.max(0, rows.length - 1)); setHeaderRow(header); remap(rows, header, target); }} />
         </label>
         <label className="ins-grow">Import into
-          <select value={target} onChange={event => { setTarget(event.target.value); remap(headers, event.target.value); }}>
+          <select value={target} onChange={event => { setTarget(event.target.value); remap(rows, headerRow, event.target.value); }}>
             {Object.entries(IMPORT_TARGETS).map(([key, t]) => <option key={key} value={key}>{t.label}</option>)}
           </select>
         </label>
@@ -323,7 +330,12 @@ function ExcelImport({ notify }) {
           </label>;
         })}
       </div>
-      {missingRequired.length > 0 && <p className="ins-error">Match a column to {missingRequired.map(field => field.label).join(', ')}: {missingRequired.length === 1 ? 'it is' : 'they are'} required.</p>}
+      {dateField && <div className="ins-filters" style={{ marginTop: 12 }}>
+        <label>{Object.values(mapping).includes(dateField.key) ? `${dateField.label} for rows that have none` : `${dateField.label} for every row (the sheet has no date column)`}
+          <input type="date" value={fallbackDate} onChange={event => setFallbackDate(event.target.value)} />
+        </label>
+      </div>}
+      {missingRequired.length > 0 && <p className="ins-error">Match a column to {missingRequired.map(field => field.label).join(', ')}: {missingRequired.length === 1 ? 'it is' : 'they are'} required{missingRequired.includes(dateField) ? `, or enter a ${dateField.label.toLowerCase()} above to use for every row` : ''}.</p>}
       <p className="ins-hint">Fields marked * are required. Fields left unmatched use their default value{schema.fields.some(field => field.default) ? ` (for example ${schema.fields.filter(field => field.default).slice(0, 2).map(field => `${field.label}: ${field.default}`).join(', ')})` : ''}.</p>
     </section>
 
@@ -345,7 +357,8 @@ function ExcelImport({ notify }) {
           return <tr key={row.line} className={`di-row-${state}`}>
             <td data-label="Row">{row.line}</td>
             <td data-label="Check" className="di-check">{state === 'ok' ? <span className="di-ok"><CheckCircle2 size={15} />Ready</span>
-              : <span title={[...row.errors, row.duplicate, ...row.warnings].filter(Boolean).join('\n')}><AlertTriangle size={15} />{row.errors[0] || row.duplicate || row.warnings[0]}{row.errors.length + row.warnings.length > 1 ? ` (+${row.errors.length + row.warnings.length - 1})` : ''}</span>}</td>
+              : [...row.errors.map(text => ['error', text]), ...(row.duplicate ? [['dup', row.duplicate]] : []), ...row.warnings.map(text => ['warn', text])]
+                .map(([kind, text]) => <span key={text} className={`di-msg di-msg-${kind}`}><AlertTriangle size={14} />{text}</span>)}</td>
             {mappedFields.map(field => <td key={field.key} data-label={field.label}>{field.type === 'lookup' ? (row.record[field.key] ? '✓ matched' : '') : display(row.record[field.key])}</td>)}
           </tr>;
         })}</tbody>

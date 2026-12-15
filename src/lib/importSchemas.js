@@ -120,7 +120,7 @@ export const IMPORT_TARGETS = {
     label: 'Company expenses (history)', resource: 'expenses',
     note: 'Historical expenses are imported as Approved so they show in reports without going through approval again.',
     fields: [
-      f('date', 'Expense date', 'date', { required: true, synonyms: ['date', 'expense date', 'voucher date', 'paid on'] }),
+      f('date', 'Expense date', 'date', { required: true, synonyms: ['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on'] }),
       f('category', 'Category', 'select', { options: ['Travel', 'Fuel', 'Meals', 'Accommodation', 'Materials', 'Job', 'Office', 'Other'], default: 'Other', strict: true, synonyms: ['expense type', 'type', 'account', 'head'] }),
       f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'total', 'value', 'debit', 'cost', 'amount mmk', 'paid'] }),
       f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'purpose', 'narration', 'remarks', 'memo'] }),
@@ -137,7 +137,7 @@ export const IMPORT_TARGETS = {
     label: 'Cash / bank transactions (history)', resource: 'cash-entries',
     note: 'Historical transactions are imported as Approved. Post them from Expenses & cash if they should count in the cash balance.',
     fields: [
-      f('date', 'Transaction date', 'date', { required: true, synonyms: ['date', 'txn date', 'value date'] }),
+      f('date', 'Transaction date', 'date', { required: true, synonyms: [...new Set(['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on', 'txn date', 'value date'])] }),
       f('type', 'Type', 'select', { options: ['Receipt', 'Payment', 'Transfer'], default: 'Payment', strict: true, synonyms: ['type', 'in out', 'transaction type', 'dr cr'] }),
       f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk'] }),
       f('counterparty', 'Received from / paid to', 'text', { synonyms: ['party', 'payee', 'payer', 'customer', 'supplier', 'received from', 'paid to', 'name'] }),
@@ -163,7 +163,7 @@ export const LOOKUP_SOURCES = {
 export const normalizeKey = value => String(value ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 
 // Pair each sheet column with the field it most likely holds.
-export function autoMap(headers, fields) {
+export function autoMap(headers, fields, samples = []) {
   const scores = [];
   headers.forEach((header, column) => {
     const h = normalizeKey(header);
@@ -186,6 +186,19 @@ export function autoMap(headers, fields) {
     if (mapping[column] || used.has(key)) continue;
     mapping[column] = key;
     used.add(key);
+  }
+  // A date field whose header did not match: take the free column whose values are dates.
+  for (const field of fields.filter(item => item.type === 'date' && !used.has(item.key))) {
+    let best = null;
+    let bestShare = field.required ? 0.6 : 0.8;
+    headers.forEach((_, column) => {
+      if (mapping[column]) return;
+      const values = samples.map(row => row?.[column]).filter(value => value != null && value !== '');
+      if (values.length < 1) return;
+      const share = values.filter(looksLikeDate).length / values.length;
+      if (share >= bestShare) { best = column; bestShare = share + 0.0001; }
+    });
+    if (best != null) { mapping[best] = field.key; used.add(field.key); }
   }
   return mapping;
 }
@@ -231,6 +244,13 @@ export function toNumber(value) {
   if (!/^\d*\.?\d+$/.test(text)) return null;
   const number = Number(text);
   return negative ? -number : number;
+}
+
+// Stricter than toIsoDate: plain numbers count only in the Excel range for 1982-2091.
+function looksLikeDate(value) {
+  if (typeof value === 'number') return value > 30000 && value < 70000 && Number.isInteger(value);
+  const text = String(value).trim();
+  return !/^\d+(\.\d+)?$/.test(text) && toIsoDate(text) != null;
 }
 
 const numberAsText = value => (typeof value === 'number' ? value.toLocaleString('fullwide', { useGrouping: false, maximumFractionDigits: 10 }) : String(value).trim());
