@@ -16,8 +16,8 @@ select tests.throws('a claim needs a purpose',
 select public.open_expense_claim('{"purpose":"Office supplies"}')->>'id' as office_claim \gset
 select public.open_expense_claim('{"purpose":"Site visit","job_id":"00000000-0000-0000-0000-0000000000d1"}')->>'id' as job_claim \gset
 
-select tests.ok('claim is numbered CLM-',
-  (select number from public.advances where id = :'office_claim') ~ '^CLM-\d{4}-\d{4}$',
+select tests.ok('claim is numbered CLM-<short name>-<month>-NNN',
+  (select number from public.advances where id = :'office_claim') ~ '^CLM-SO-[A-Z][a-z]{2}-\d{3}$',
   (select number from public.advances where id = :'office_claim'));
 select tests.eq('claim opens in progress without approval or release',
   (select status from public.advances where id = :'office_claim'), 'Issued');

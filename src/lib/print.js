@@ -1,5 +1,6 @@
 // Printable documents (invoice, quotation, job order, …) and list reports.
 import * as pdf from '../pdfTemplate.js';
+import { salarySlipLines } from './salarySlip.js';
 import { alertDialog } from '../components/AskDialog.jsx';
 
 const documentLabels = {
@@ -350,15 +351,17 @@ ${pdf.COMPANY.signatory.title}`,
       longText('Notes', text('notes'));
   } else if (module === 'salary') {
     title = 'SALARY SLIP';
-    const basic = num(get('basic_salary', 'basic') || get('net_pay') || row?.[3]);
-    const allowances = num(get('allowances', 'allowance'));
-    const deductions = num(get('deductions', 'deduction'));
-    const net = num(get('net_pay', 'net_salary', 'net') || row?.[3]) || Math.max(0, basic + allowances - deductions);
-    const lines = [
-      { description: 'Basic Salary', amount: basic },
-      ...(allowances ? [{ description: 'Allowances', amount: allowances }] : []),
-      ...(deductions ? [{ description: 'Less: Deductions', amount: -deductions }] : []),
-    ].map(item => ({ ...item, qty: '', unit: '', unit_price: '' }));
+    const slip = salarySlipLines({
+      basic_salary: get('basic_salary', 'basic'),
+      ot_bonus: get('ot_bonus'),
+      ot_hours: get('ot_hours'),
+      allowances: get('allowances', 'allowance', 'other_bonus'),
+      loan_deduction: get('loan_deduction'),
+      deductions: get('deductions', 'deduction'),
+      net_pay_value: get('net_pay_value', 'net_pay', 'net_salary', 'net'),
+    });
+    const net = slip.net;
+    const lines = slip.lines.map(item => ({ ...item, qty: '', unit: '', unit_price: '' }));
     body =
       `<h1 class="doc-title">${title}</h1><div class="header">${pdf.kv([
         ['Employee Name', text('staff_name', 'staff_member', 'employee_name') || row?.[1], { strong: true, keep: true }],

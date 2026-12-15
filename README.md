@@ -147,6 +147,7 @@ The demo accounts use in-memory/localStorage records and do not authenticate aga
 ```sh
 npm run lint                 # ESLint
 npm run build                # production build
+npm run test:unit            # Excel and PDF tests (no database or browser needed)
 npm run test:db -- --temp    # database tests in a throw-away PostgreSQL (needs PostgreSQL installed)
 npm run test:e2e             # browser tests (see e2e/README.md); E2E_CHANNEL=msedge uses installed Edge
 DATABASE_URL=postgresql://user:pass@host:5432/postgres npm run test:db   # or against a server you choose
@@ -155,6 +156,14 @@ DATABASE_URL=postgresql://user:pass@host:5432/postgres npm run test:db   # or ag
 The database tests (`supabase/tests`) build a fresh database from every migration and check the
 money logic (advances, settlements, returns, reimbursements, cash board totals, job profitability)
 and the access rules (staff only see their own advances, claims and nothing of salaries or the cash book).
+They also cover document numbers (PREFIX-SHORT NAME-Month-NNN, never reused), banks, invoice due
+dates, official receipts, leave and overtime recorded by the admin, the team schedule, bonus,
+salary with OT bonus and staff loans, and the master cash book / advance report.
+
+The unit tests (`tests/unit`) write real `.xlsx` workbooks and read them back (sheet names, values,
+SUM totals, autofilter, frozen header; master data and advance sheets of the cash board Excel files),
+and render the printable PDFs (salary slip with OT bonus and loan deduction, invoice, table report)
+into a fake browser window to check the HTML.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, build, the database tests and the browser
 smoke tests on every push.

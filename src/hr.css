@@ -22,3 +22,4 @@
 .hr-muted td{opacity:.6}
 .ins-table td small{display:block;font-weight:500;color:#6b7e91}
 @media (max-width:640px){.hr-form{grid-template-columns:1fr}}
+.settings-tabs{margin-bottom:6px}

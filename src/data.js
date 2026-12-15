@@ -1,4 +1,4 @@
-import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp, CalendarClock, Banknote, Hash } from 'lucide-react';
+import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp, CalendarClock, Banknote } from 'lucide-react';
 
 export const navigation = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard, roles: ['Admin', 'Finance', 'Staff'] },
@@ -39,7 +39,6 @@ export const navigation = [
   { label: 'Account management', path: '/accounts', icon: UserCog, roles: ['Admin'] },
   { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Settings', path: '/settings', icon: Settings2, roles: ['Admin'] },
-  { label: 'Banks & numbering', path: '/company-setup', icon: Hash, roles: ['Admin'] },
 ];
 
 export const moduleInfo = {
@@ -65,7 +64,7 @@ export const moduleInfo = {
   salary: { title: 'Salary management', description: 'Prepare monthly salaries, mark payments and issue salary vouchers.', columns: ['Voucher', 'Staff member', 'Salary month', 'Net pay', 'Paid on', 'Status'] },
   accounts: { title: 'Account management', description: 'Create accounts, set roles and reset staff passwords.', columns: ['User', 'Username', 'Role', 'Last login', 'Created', 'Status'] },
   notifications: { title: 'Notifications', description: 'Stay up to date on approvals, assignments and requests.', columns: ['Notification', 'Details', 'Received', 'Related to', 'Status'] },
-  settings: { title: 'Settings', description: 'Manage company details, numbering, tax and operating lists.', columns: ['Setting', 'Current value', 'Last updated by', 'Updated'] },
+  settings: { title: 'Settings', description: 'Company details, tax and operating lists. Numbering, rules and banks have their own tabs above.', columns: ['Setting', 'Current value', 'Last updated by', 'Updated'] },
   'recycle-bin': { title: 'Recycle bin', description: 'Restore soft-deleted records or permanently purge them.', columns: ['Module', 'Record', 'Deleted by', 'Deleted date', 'Deletion mode'] },
 };
 

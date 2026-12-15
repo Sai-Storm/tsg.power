@@ -29,7 +29,7 @@ const Receivables = lazy(() => import('./pages/Receivables.jsx'));
 const Purchasing = lazy(() => import('./pages/Purchasing.jsx'));
 const ManagementReport = lazy(() => import('./pages/ManagementReport.jsx'));
 const DataImport = lazy(() => import('./pages/DataImport.jsx'));
-const CompanySetup = lazy(() => import('./pages/CompanySetup.jsx'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
 const MySalary = lazy(() => import('./pages/MySalary.jsx'));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
@@ -251,7 +251,8 @@ export default function App() {
             <Route path="/my-expense-claims" element={<Navigate to="/my-claims" replace />} />
             <Route path="/management-report" element={financeOnly(<ManagementReport />)} />
             <Route path="/data-import" element={financeOnly(<DataImport user={user} notify={notify} />)} />
-            <Route path="/company-setup" element={adminOnly(<CompanySetup notify={notify} />)} />
+            <Route path="/settings" element={adminOnly(<SettingsPage user={user} notify={notify} />)} />
+            <Route path="/company-setup" element={<Navigate to="/settings" replace />} />
             <Route path="/leave-overtime" element={<LeaveOvertime user={user} notify={notify} />} />
             <Route path="/my-salary" element={<MySalary />} />
             <Route path="*" element={<ModuleRoute user={user} notify={notify} />} />

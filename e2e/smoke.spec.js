@@ -15,7 +15,7 @@ test('sign-in page loads with email and password', async ({ page }) => {
 });
 
 test('protected pages show sign-in instead of data', async ({ page }) => {
-  for (const path of ['/advances', '/cash-board', '/receivables', '/management-report']) {
+  for (const path of ['/advances', '/cash-board', '/receivables', '/management-report', '/settings', '/leave-overtime', '/my-salary']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   }

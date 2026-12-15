@@ -419,6 +419,7 @@ async function listResource(resource, params) {
   }
   // "My" lists show only the signed-in person's rows (Finance can read everyone's).
   if (resource === 'my-advances' || resource === 'my-claims') query = query.eq('is_mine', true);
+  if (resource === 'settings') query = query.not('id', 'in', `(${MANAGED_SETTINGS.join(',')})`);
 
   const status = params.get('status');
   if (status) query = query.ilike('status', status);
@@ -472,6 +473,9 @@ async function invokeAdmin(action, payload) {
 async function createAccount(payload) {
   const email = String(payload?.email || '').trim();
   if (!email) throw new Error('An email address is required for the new account.');
+  const shortName = String(payload?.short_name || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,6}$/.test(shortName)) throw new Error('Enter a short name of 1 to 6 letters, e.g. NP for Ngwe Phyo.');
+  if (!await shortNameAvailable(shortName)) throw new Error(`The short name ${shortName} is already used. Choose another one.`);
   const result = await invokeAdmin('create', {
     email,
     password: payload.password,
@@ -480,6 +484,11 @@ async function createAccount(payload) {
     role: payload.role,
     avatar: payload.avatar,
   });
+  const profileId = result?.user?.id;
+  if (profileId) {
+    try { await setAccountShortName(profileId, shortName); }
+    catch (error) { throw new Error(`The account was created, but the short name was not saved: ${error.message} Set it in Staff management.`); }
+  }
   return result.user;
 }
 
@@ -538,6 +547,13 @@ async function updateSetting(id, payload) {
 
 // staff.salary is not selectable through the API (admin reads it via v_staff),
 // so writes to staff must not ask for it back.
+// Settings with their own screen (Settings → Numbering & rules) are not
+// repeated in the general settings list.
+export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_prefix', 'advance_prefix', 'receipt_prefix', 'cash_prefix',
+  'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix',
+  'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
+  'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of'];
+
 const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at';
 const returnColumns = resource => (resource === 'staff' ? STAFF_RETURN_COLUMNS : '*');
 
@@ -1102,17 +1118,20 @@ export async function saveShortName(id, shortName) {
 }
 
 const HR_TABLE = { leave: 'leave_requests', overtime: 'overtime_entries' };
-export async function listHr(kind, { staffId, from, to } = {}) {
+export async function listHr(kind, { staffId, from, to, removed = false } = {}) {
   const dateColumn = kind === 'leave' ? 'start_date' : 'ot_date';
   let query = requireSupabase().from(HR_TABLE[kind]).select('*, staff:staff_id(name, short_name)').order(dateColumn, { ascending: false }).limit(1000);
+  if (!removed) query = query.eq('status', 'Recorded');
   if (staffId) query = query.eq('staff_id', staffId);
   if (from) query = query.gte(dateColumn, from);
   if (to) query = query.lte(dateColumn, to);
   return must(query);
 }
-export const submitLeave = payload => rpc('submit_leave_request', { p_payload: payload });
-export const submitOvertime = payload => rpc('submit_overtime', { p_payload: payload });
-export const decideHr = (kind, id, decision, note) => rpc('decide_hr_request', { p_kind: kind, p_id: id, p_decision: decision, p_note: note || null });
+export const recordLeave = payload => rpc('record_leave', { p_payload: payload });
+export const recordOvertime = payload => rpc('record_overtime', { p_payload: payload });
+export const removeHr = (kind, id, reason) => rpc('remove_hr_record', { p_kind: kind, p_id: id, p_reason: reason || null });
+export const shortNameAvailable = (shortName, staffId = null) => rpc('short_name_available', { p_short: shortName, p_staff: staffId });
+export const setAccountShortName = (profileId, shortName) => rpc('set_account_short_name', { p_profile: profileId, p_short: shortName });
 export const bonusPreview = month => rpc('bonus_preview', { p_month: month });
 export const applyBonus = (month, staffIds) => rpc('apply_bonus_to_salary', { p_month: month, p_staff: staffIds });
 

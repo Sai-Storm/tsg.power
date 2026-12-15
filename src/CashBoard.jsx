@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Database, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
-import { apiRequest } from './api/client.js';
+import { ArrowDownRight, ArrowUpRight, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
+import { advanceReport, apiRequest, masterCashBook } from './api/client.js';
 import { downloadXlsx } from './excel.js';
-import { exportAdvanceMonth, exportAdvanceYear, exportMasterCashBook } from './financeExports.js';
+import { advanceMonthSheets, advanceYearSheets, masterDataSheets } from './lib/financeSheets.js';
 import './cashboard.css';
 
 const pad = n => String(n).padStart(2, '0');
@@ -46,14 +46,7 @@ export default function CashBoard({ notify }) {
   const [flow, setFlow] = useState('all');
   const [search, setSearch] = useState('');
   const year = month.slice(0, 4);
-  const [range, setRange] = useState(() => ({ from: `${thisMonth().slice(0, 4)}-01-01`, to: new Date().toISOString().slice(0, 10) }));
   const [exporting, setExporting] = useState('');
-  const runExport = async (key, task, done) => {
-    setExporting(key);
-    try { const result = await task(); notify?.(done(result)); }
-    catch (error) { notify?.(error.message, 'error'); }
-    finally { setExporting(''); }
-  };
   const query = useQuery({
     queryKey: ['cash-board', year],
     queryFn: () => apiRequest(`/cash-board?from=${year}-01-01&to=${year}-12-31`),
@@ -87,7 +80,7 @@ export default function CashBoard({ notify }) {
     { label: 'Receivable (AR)', value: summary.receivable, icon: Scale, tone: 'amber', note: 'Unpaid invoices at month end' },
   ];
 
-  const exportExcel = scope => {
+  const exportExcel = async scope => {
     if (!data) return;
     const isMonth = scope === 'month';
     const entries = isMonth ? monthEntries : withBalance(data.ledger || [], data.opening);
@@ -98,15 +91,24 @@ export default function CashBoard({ notify }) {
     const expense = entries.filter(entry => num(entry.cash_out));
     const summaryRows = (isMonth ? months.filter(item => item.month === month) : months).map(item => [monthLabel(item.month), num(item.opening), num(item.income), num(item.expense), num(item.income) - num(item.expense), num(item.opening) + num(item.income) - num(item.expense), num(item.invoiced), num(item.collected), num(item.receivable)]);
     const subtitle = `TSG Power Engineering · ${label} · exported ${new Date().toLocaleString()}`;
+    const from = isMonth ? `${month}-01` : `${year}-01-01`;
+    const to = isMonth ? `${month}-${pad(new Date(Number(year), Number(month.slice(5, 7)), 0).getDate())}` : `${year}-12-31`;
+    setExporting(scope);
+    let master; let advances;
+    try { [master, advances] = await Promise.all([masterCashBook(from, to), advanceReport(from, to)]); }
+    catch (error) { setExporting(''); notify?.(`Could not prepare the Excel file: ${error.message}`, 'error'); return; }
+    setExporting('');
     downloadXlsx(`TSG-income-expense-${isMonth ? month : year}`, [
       { name: 'Summary', title: `Cash summary – ${label}`, subtitle, columns: [{ header: 'Month', width: 12 }, { header: 'Opening', type: 'number' }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }, { header: 'Closing', type: 'number' }, { header: 'Invoiced', type: 'number' }, { header: 'Collected', type: 'number' }, { header: 'Receivable (AR)', type: 'number', width: 17 }], rows: summaryRows, totals: { label: 'Total', columns: [2, 3, 4, 6, 7] } },
       { name: 'Income', title: `Income – ${label}`, subtitle, columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Category', width: 18 }, { header: 'Job order', width: 12 }, { header: 'Received from', width: 26 }, { header: 'Description', width: 34 }, { header: 'Amount', type: 'number' }], rows: income.map(entry => [...ledgerRow(entry), num(entry.cash_in)]), totals: { label: 'Total income', columns: [6] } },
       { name: 'Expense', title: `Expense – ${label}`, subtitle, columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Category', width: 22 }, { header: 'Job order', width: 12 }, { header: 'Paid to', width: 26 }, { header: 'Description', width: 34 }, { header: 'Amount', type: 'number' }], rows: expense.map(entry => [...ledgerRow(entry), num(entry.cash_out)]), totals: { label: 'Total expense', columns: [6] } },
       { name: 'Cash book', title: `Cash book – ${label}`, subtitle: `Opening balance ${plain(opening)} · Closing balance ${plain(opening + income.reduce((s, e) => s + num(e.cash_in), 0) - expense.reduce((s, e) => s + num(e.cash_out), 0))}`, columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Category', width: 22 }, { header: 'Job order', width: 12 }, { header: 'Party', width: 26 }, { header: 'Description', width: 34 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Balance', type: 'number' }], rows: [['', '', 'Opening balance', '', '', '', '', '', opening], ...entries.map(entry => [...ledgerRow(entry), num(entry.cash_in) || '', num(entry.cash_out) || '', entry.balance])], totals: { label: 'Total', columns: [6, 7] } },
       { name: 'By job order', title: `Income & expense by job order – ${label}`, subtitle, columns: [{ header: 'Job order', width: 14 }, { header: 'Income', type: 'number' }, { header: 'Expense', type: 'number' }, { header: 'Net', type: 'number' }], rows: byJob(entries).map(row => [row.job, row.cash_in, row.cash_out, row.net]), totals: { label: 'Total', columns: [1, 2, 3] } },
+      ...masterDataSheets(master, label),
+      ...(isMonth ? advanceMonthSheets(advances, label) : advanceYearSheets(advances, year)),
       { name: 'Receivables', title: 'Accounts receivable (open invoices)', subtitle: `As of ${shortDate(data.to < new Date().toISOString().slice(0, 10) ? data.to : new Date().toISOString().slice(0, 10))}`, columns: [{ header: 'Invoice', width: 16 }, { header: 'Job order', width: 12 }, { header: 'Customer', width: 28 }, { header: 'Invoice date', type: 'date' }, { header: 'Due date', type: 'date' }, { header: 'Invoice amount', type: 'number' }, { header: 'Received', type: 'number' }, { header: 'Outstanding', type: 'number' }, { header: 'Days overdue', type: 'number', width: 13 }], rows: receivables.map(item => [item.number, item.job_number || '', item.customer || '', item.date, item.due_date, num(item.total), num(item.received), num(item.outstanding), num(item.days_overdue)]), totals: { label: 'Total', columns: [5, 6, 7] } },
     ]);
-    notify?.(`Excel exported for ${label}.`);
+    notify?.(`Excel exported for ${label}: summary, income, expense, cash book, master data, advances and receivables.`);
   };
 
   return <>
@@ -114,28 +116,10 @@ export default function CashBoard({ notify }) {
       <div><div className="eyebrow">FINANCE</div><h1>Cash board</h1><p>Monthly opening and closing cash, income, expense and receivables.</p></div>
       <div className="heading-actions cb-actions">
         <label className="cb-month"><span>Month</span><input type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)} /></label>
-        <button className="secondary-button" onClick={() => exportExcel('month')} disabled={!data}><FileDown size={15} />Excel · month</button>
-        <button className="primary-button" onClick={() => exportExcel('year')} disabled={!data}><FileDown size={15} />Excel · {year}</button>
+        <button className="secondary-button" onClick={() => exportExcel('month')} disabled={!data || Boolean(exporting)}><FileDown size={15} />{exporting === 'month' ? 'Preparing…' : 'Excel · month'}</button>
+        <button className="primary-button" onClick={() => exportExcel('year')} disabled={!data || Boolean(exporting)}><FileDown size={15} />{exporting === 'year' ? 'Preparing…' : `Excel · ${year}`}</button>
       </div>
     </div>
-
-    <section className="panel cb-panel cb-exports">
-      <div className="cb-export">
-        <div><h2><Database size={16} /> Master data Excel</h2><p>Every cash and bank transaction with reference, type, customer / staff, job order, payment method, bank, debit, credit and balance. Filter, sort and build your own reports.</p></div>
-        <div className="cb-export-controls">
-          <label className="cb-month"><span>From</span><input type="date" value={range.from} max={range.to} onChange={event => setRange(old => ({ ...old, from: event.target.value }))} /></label>
-          <label className="cb-month"><span>To</span><input type="date" value={range.to} min={range.from} onChange={event => setRange(old => ({ ...old, to: event.target.value }))} /></label>
-          <button className="primary-button" disabled={exporting === 'master' || !range.from || !range.to} onClick={() => runExport('master', () => exportMasterCashBook(range.from, range.to), r => `Master data exported: ${r.rows} transactions.`)}><FileDown size={15} />{exporting === 'master' ? 'Preparing…' : 'Download'}</button>
-        </div>
-      </div>
-      <div className="cb-export">
-        <div><h2><CircleDollarSign size={16} /> Advance sheet Excel</h2><p>Advance amount, expenses submitted and approved, money returned, extra paid by the company, remaining balance and settlement status per staff member.</p></div>
-        <div className="cb-export-controls">
-          <button className="secondary-button" disabled={exporting === 'adv-month'} onClick={() => runExport('adv-month', () => exportAdvanceMonth(month), r => `Advance sheet for ${longMonth(month)}: ${r.rows} advance(s).`)}><FileDown size={15} />{longMonth(month)}</button>
-          <button className="secondary-button" disabled={exporting === 'adv-year'} onClick={() => runExport('adv-year', () => exportAdvanceYear(year), r => `Advance report for ${year}: ${r.rows} advance(s).`)}><FileDown size={15} />Year {year}</button>
-        </div>
-      </div>
-    </section>
 
     {query.isLoading && <section className="panel cb-empty">Loading cash board…</section>}
     {query.isError && <section className="panel cb-empty">Could not load the cash board. {query.error?.message}</section>}

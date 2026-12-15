@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ShieldCheck, X } from 'lucide-react';
-import { apiRequest, settingLists, listBanks } from '../../api/client.js';
+import { apiRequest, settingLists, settingValues, listBanks } from '../../api/client.js';
 import { formSchemas } from '../../formSchemas.js';
 import FormField, { readFormValues } from '../../components/FormField.jsx';
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
@@ -51,7 +51,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
   const tax = (subtotal * Number(fieldValues.tax_rate || 0)) / 100;
 
   // Account forms
-  const [account, setAccount] = useState({ name: '', username: '', role: 'Staff', password: '', email: '', photo: '' });
+  const [account, setAccount] = useState({ name: '', username: '', role: 'Staff', password: '', email: '', photo: '', short_name: '', shortTouched: false });
   const [photo, setPhoto] = useState(() => rowAvatar(dialog.row) || dialog.user?.avatar || '');
   const [photoError, setPhotoError] = useState('');
   const [mine, setMine] = useState({ name: dialog.user?.name || '', username: dialog.user?.username || String(dialog.user?.name || '').toLowerCase().replace(/\s+/g, '.'), password: '', confirm: '' });
@@ -93,6 +93,24 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     ? ['basic_salary', 'ot_bonus', 'allowances'].reduce((sum, key) => sum + (Number(fieldValues[key]) || 0), 0)
       - ['loan_deduction', 'deductions'].reduce((sum, key) => sum + (Number(fieldValues[key]) || 0), 0)
     : null;
+
+  // Invoice due date: default period (Settings, 14 days) or a manual date.
+  const isInvoiceForm = isSchemaForm && (dialog.module === 'invoices' || dialog.module === 'income');
+  const dueDaysQuery = useQuery({ queryKey: ['setting-values', 'default_due_days'], queryFn: () => settingValues(['default_due_days']), enabled: isInvoiceForm, staleTime: 60_000 });
+  const defaultDueDays = Number.parseInt(dueDaysQuery.data?.default_due_days, 10);
+  const dueDays = Number.isFinite(defaultDueDays) ? defaultDueDays : 14;
+  const defaultDueLabel = `Default period (invoice date + ${dueDays} days)`;
+  useEffect(() => {
+    if (!isInvoiceForm) return;
+    // An invoice that already has a due date keeps it (manual), new ones start on the default.
+    if (type === 'edit' && fieldValues.due_date) setField('due_option', 'Manual date');
+  }, [isInvoiceForm]);
+  useEffect(() => {
+    if (!isInvoiceForm || fieldValues.due_option === 'Manual date' || !fieldValues.date) return;
+    const [y, m, d] = String(fieldValues.date).slice(0, 10).split('-').map(Number);
+    const due = new Date(Date.UTC(y, m - 1, d + dueDays)).toISOString().slice(0, 10);
+    if (due !== fieldValues.due_date) setField('due_date', due);
+  }, [isInvoiceForm, fieldValues.due_option, fieldValues.date, dueDays]);
 
   // Jobs, quotations and invoices: fill customer / quotation details automatically.
   useEffect(() => {
@@ -149,7 +167,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
   });
 
   const myAccountInvalid = isMyAccount && (mine.name.trim().length < 2 || mine.username.trim().length < 3 || Boolean(photoError) || (mine.password !== '' && (mine.password.length < 10 || mine.password !== mine.confirm)));
-  const accountInvalid = isAccountCreate && (account.name.trim().length < 2 || !/^\S+@\S+\.\S+$/.test(account.email) || account.username.trim().length < 3 || account.password.length < 10);
+  const accountInvalid = isAccountCreate && (!/^[A-Z0-9]{1,6}$/.test(account.short_name) || account.name.trim().length < 2 || !/^\S+@\S+\.\S+$/.test(account.email) || account.username.trim().length < 3 || account.password.length < 10);
   const reportInvalid = isServiceReport && (!report.workDone.trim() || !report.findings.trim() || !report.complaint.trim() || !report.testResults.trim() || !report.technicianName.trim() || !report.customerName.trim() || !report.customerSignature || !report.technicianSignature || !report.approved || report.finishedAt < report.startedAt);
   const confirmDisabled = (type === 'force' && typedConfirm !== 'DELETE') || myAccountInvalid || (isReset && password.length < 10) || accountInvalid || (isJobNote && !jobNote.trim()) || reportInvalid || (isSchemaForm && formInvalid);
 
@@ -173,7 +191,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       dialog.values = toDisplayRow(columns, { ...dialog.displayPayload, ...payload });
     }
     if (isForm && !isAccountCreate && !isSchemaForm) dialog.values = values;
-    if (isAccountCreate) dialog.account = { name: account.name, email: account.email, username: account.username, role: account.role, password: account.password, avatar: account.photo };
+    if (isAccountCreate) dialog.account = { name: account.name, email: account.email, username: account.username, role: account.role, password: account.password, avatar: account.photo, short_name: account.short_name };
     if (isAccountPhoto) { dialog.photo = photo; dialog.accountUsername = dialog.row?.[1]; }
     if (isMyAccount) dialog.myAccount = { name: mine.name.trim(), username: mine.username.trim(), avatar: photo, password: mine.password };
     if (isReset) dialog.password = password;
@@ -201,7 +219,8 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       </div>
 
       {isAccountCreate && <div className="record-fields special-fields">
-        <label>Full name<input value={account.name} onChange={e => setAccount({ ...account, name: e.target.value })} placeholder="Staff member name" /></label>
+        <label>Full name<input value={account.name} onChange={e => { const name = e.target.value; setAccount(old => ({ ...old, name, short_name: old.shortTouched ? old.short_name : name.split(/\s+/).filter(Boolean).map(word => word[0]).join('').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) })); }} placeholder="Staff member name" /></label>
+        <label>Short name<input value={account.short_name} maxLength={6} onChange={e => setAccount({ ...account, short_name: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), shortTouched: true })} placeholder="e.g. NP for Ngwe Phyo" /><small>Used in every document number this person makes, e.g. TSG-{account.short_name || 'NP'}-{new Date().toLocaleString('en-US', { month: 'short' })}-001. Must be unique.</small></label>
         <label>Email<input type="email" autoComplete="off" value={account.email} onChange={e => setAccount({ ...account, email: e.target.value })} placeholder="name@company.com" /></label>
         <label>Username<input autoComplete="off" value={account.username} onChange={e => setAccount({ ...account, username: e.target.value })} placeholder="Unique username" /></label>
         <label>Role<select value={account.role} onChange={e => setAccount({ ...account, role: e.target.value })}><option>Staff</option><option>Admin</option></select></label>
@@ -295,10 +314,16 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
 
       {isSchemaForm && <div className="record-fields schema-fields">
         {formFields.filter(field => !hiddenField(field)).map(field => <FormField key={field.key}
-          field={field.settingOptions ? { ...field, options: settingOptionsFor(field, fieldValues[field.key]) } : field}
-          value={field.key === 'net_preview' && netPreview !== null ? `MMK ${Math.max(0, netPreview).toLocaleString('en-US')}` : fieldValues[field.key]}
+          field={field.settingOptions ? { ...field, options: settingOptionsFor(field, fieldValues[field.key]) }
+            : field.key === 'due_option' ? { ...field, options: [defaultDueLabel, 'Manual date'] } : field}
+          value={field.key === 'net_preview' && netPreview !== null ? `MMK ${Math.max(0, netPreview).toLocaleString('en-US')}`
+            : field.key === 'due_option' ? (fieldValues.due_option === 'Manual date' ? 'Manual date' : defaultDueLabel) : fieldValues[field.key]}
           options={['lookup', 'lookup-multiple', 'materials', 'request-items'].includes(field.type) ? lookupOptions(field.resource, lookupsQuery.data?.[field.resource], field) : []}
-          onChange={value => setField(field.key, value)} />)}
+          onChange={value => {
+            setField(field.key, value);
+            // Typing a due date by hand switches to "Manual date".
+            if (isInvoiceForm && field.key === 'due_date' && fieldValues.due_option !== 'Manual date') setField('due_option', 'Manual date');
+          }} />)}
         {(dialog.module === 'quotations' || dialog.module === 'invoices') && <div className="total-preview">
           <span>Subtotal <b>MMK {subtotal.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b></span>
           <span>Tax <b>MMK {tax.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b></span>

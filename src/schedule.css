@@ -173,3 +173,14 @@ html[data-theme="dark"] .ts-bar{color:#0b1a29}
   .ts-month-day{min-height:64px;padding:5px}
   .ts-month-jobs,.ts-month-free{font-size:11.5px}
 }
+
+/* Leave and overtime */
+.ts-legend i.leave,.ts-detail h4 i.leave{background:repeating-linear-gradient(45deg,#f3d9b1 0 4px,#fbeedd 4px 8px)}
+.ts-legend i.ot,.ts-detail h4 i.ot{background:#7c4dff}
+.ts-cell{position:relative}
+.ts-cell.away{background:repeating-linear-gradient(45deg,#fbeedd 0 6px,#fff7ec 6px 12px)}
+.ts-cell.conflict{box-shadow:inset 0 0 0 2px #d93025}
+.ts-cell-tag{position:absolute;inset:auto 6px 50% 6px;transform:translateY(50%);font-size:11.5px;font-weight:700;color:#9a5b00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.ts-ot{position:absolute;right:4px;bottom:3px;z-index:2;padding:0 5px;border-radius:999px;background:#7c4dff;color:#fff;font-size:10.5px;font-weight:800;line-height:16px}
+.ts-month-away{display:block;font-style:normal;font-size:11px;color:#9a5b00}
+.ts-conflict{margin:4px 0;color:#d93025;font-size:12.5px;font-weight:700}

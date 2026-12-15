@@ -1,24 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hash, Landmark, Save, SlidersHorizontal, UserRound } from 'lucide-react';
-import { listBanks, listStaffShortNames, saveBank, saveSettingValues, saveShortName, settingValues } from '../api/client.js';
+import { Building2, Hash, Landmark, Save, SlidersHorizontal } from 'lucide-react';
+import { listBanks, saveBank, saveSettingValues, settingValues } from '../api/client.js';
+import ModulePage from '../modules/ModulePage.jsx';
 import '../insights.css';
 import '../hr.css';
 
-// Settings that drive numbering, banks, short names, due dates, OT and bonus.
-// Admin only (the database refuses anyone else).
+// Settings: company details and lists (the general settings list), numbering
+// and business rules, and banks. Admin only (the database refuses anyone else).
 
+const month = () => new Date().toLocaleString('en-US', { month: 'short' });
+const example = prefix => `${String(prefix || '').replace(/-+$/, '')}-NP-${month()}-001`;
+// Every document number is PREFIX-SHORT NAME-Month-NNN.
 const PREFIXES = [
-  ['job_order_prefix', 'Job order', 'TSG', p => `${p}-NP-${new Date().toLocaleString('en-US', { month: 'short' })}-001`],
-  ['invoice_prefix', 'Invoice', 'INV-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['expense_prefix', 'Expense reference', 'EV-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['advance_prefix', 'Advance reference', 'ADV-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['receipt_prefix', 'Official receipt', 'OR-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['cash_prefix', 'Cash / bank voucher (payment reference)', 'CASH-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['quotation_prefix', 'Quotation', 'QT-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['loan_prefix', 'Staff loan', 'LN-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['leave_prefix', 'Leave request', 'LV-', p => `${p}${new Date().getFullYear()}-0001`],
-  ['overtime_prefix', 'Overtime', 'OT-', p => `${p}${new Date().getFullYear()}-0001`],
+  ['job_order_prefix', 'Job order', 'TSG'], ['quotation_prefix', 'Quotation', 'QT'], ['invoice_prefix', 'Invoice', 'INV'],
+  ['receipt_prefix', 'Official receipt', 'OR'], ['expense_prefix', 'Expense reference', 'EV'], ['advance_prefix', 'Advance reference', 'ADV'],
+  ['claim_prefix', 'Expense claim', 'CLM'], ['cash_prefix', 'Cash / bank voucher (payment reference)', 'CASH'],
+  ['service_report_prefix', 'Service report', 'SR'], ['material_request_prefix', 'Material request', 'MR'],
+  ['loan_prefix', 'Staff loan', 'LN'], ['leave_prefix', 'Leave', 'LV'], ['overtime_prefix', 'Overtime', 'OT'],
 ];
 const RULES = [
   ['default_due_days', 'Default payment period (days after invoice date)', 'number'],
@@ -34,20 +33,23 @@ const LISTS = [
 ];
 const KEYS = [...PREFIXES.map(p => p[0]), ...RULES.map(r => r[0]), ...LISTS.map(l => l[0])];
 
-export default function CompanySetup({ notify }) {
-  const [tab, setTab] = useState('numbering');
-  return <div className="ins-root">
-    <div className="page-heading ins-heading">
-      <div><div className="eyebrow">SETTINGS</div><h1>Banks &amp; numbering</h1><p>Document prefixes, staff short names, bank names, payment periods, OT and bonus rules.</p></div>
-    </div>
-    <div className="cb-toggle hr-tabs" role="tablist">
-      {[['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['short', 'Staff short names', UserRound]].map(([key, label, Icon]) =>
+export default function SettingsPage({ user, notify }) {
+  const [tab, setTab] = useState('company');
+  return <>
+    <div className="cb-toggle hr-tabs settings-tabs" role="tablist" aria-label="Settings sections">
+      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark]].map(([key, label, Icon]) =>
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
-    {tab === 'numbering' && <NumberingRules notify={notify} />}
-    {tab === 'banks' && <Banks notify={notify} />}
-    {tab === 'short' && <ShortNames notify={notify} />}
-  </div>;
+    {tab === 'company' && <ModulePage user={user} notify={notify} />}
+    {tab !== 'company' && <div className="ins-root">
+      <div className="page-heading ins-heading">
+        <div><div className="eyebrow">SETTINGS</div><h1>{tab === 'banks' ? 'Banks' : 'Numbering & rules'}</h1>
+          <p>{tab === 'banks' ? 'Bank names staff choose from when they record cash, bank and customer receipts.' : 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'}</p></div>
+      </div>
+      {tab === 'numbering' && <NumberingRules notify={notify} />}
+      {tab === 'banks' && <Banks notify={notify} />}
+    </div>}
+  </>;
 }
 
 function NumberingRules({ notify }) {
@@ -71,11 +73,12 @@ function NumberingRules({ notify }) {
   return <>
     <section className="ins-panel">
       <h2 className="ins-title"><Hash size={16} /> Document numbering</h2>
-      <p className="ins-hint">Numbers are created automatically, never repeat and are never reused after a delete. Changing a prefix only affects new documents.
-        Job orders use <b>PREFIX-STAFF-Month-001</b>: the short name of the staff member who creates it, and one sequence per staff member and month.</p>
+      <p className="ins-hint">Every number is <b>PREFIX-SHORT NAME-Month-001</b>. The short name is the one entered when the account was created (change it in Staff management):
+        the staff member the document belongs to (advance, claim, loan, leave, overtime, an employee's expense), otherwise the person who creates it. Each staff member has their own sequence per month.
+        Numbers are created automatically, never repeat and are never reused after a delete. A new prefix only affects new documents.</p>
       <div className="hr-grid">
-        {PREFIXES.map(([key, label, fallback, example]) => <label key={key} className="hr-field">{label}
-          <input value={values[key] ?? ''} placeholder={fallback} onChange={e => set(key, e.target.value)} maxLength={12} />
+        {PREFIXES.map(([key, label, fallback]) => <label key={key} className="hr-field">{label}
+          <input value={values[key] ?? ''} placeholder={fallback} onChange={e => set(key, e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} maxLength={10} />
           <small>Next looks like <b>{example(values[key] || fallback)}</b></small>
         </label>)}
       </div>
@@ -142,41 +145,6 @@ function Banks({ notify }) {
             <button className="ins-btn" disabled={busy} onClick={() => run({ ...bank, is_active: !bank.is_active }, `${bank.name} ${bank.is_active ? 'deactivated' : 'reactivated'}.`)}>{bank.is_active ? 'Deactivate' : 'Reactivate'}</button>
           </div></td>
         </tr>)}</tbody>
-    </table></div>}
-  </section>;
-}
-
-function ShortNames({ notify }) {
-  const query = useQuery({ queryKey: ['staff-short-names'], queryFn: listStaffShortNames });
-  const [edits, setEdits] = useState({});
-  const [busy, setBusy] = useState('');
-  const save = async person => {
-    setBusy(person.id);
-    try {
-      await saveShortName(person.id, edits[person.id]);
-      await query.refetch();
-      setEdits(old => { const next = { ...old }; delete next[person.id]; return next; });
-      notify?.(`Short name saved for ${person.name}.`);
-    } catch (error) { notify?.(/already used|duplicate/i.test(error.message) ? 'Another staff member already has that short name.' : error.message, 'error'); }
-    finally { setBusy(''); }
-  };
-  const staff = query.data || [];
-  return <section className="ins-panel">
-    <h2 className="ins-title"><UserRound size={16} /> Staff short names</h2>
-    <p className="ins-hint">Made from the initials of the full name (Ngwe Phyo = NP, Aung Min Thu = AMT). Each one is unique; a clash gets a number (NP2). Clear a box and save to make it again from the initials.</p>
-    {query.isError && <p className="ins-error">{query.error?.message}</p>}
-    {staff.length > 0 && <div className="ins-table-wrap"><table className="ins-table">
-      <thead><tr><th>Staff member</th><th>Employee ID</th><th>Designation</th><th>Short name</th><th /></tr></thead>
-      <tbody>{staff.map(person => {
-        const value = edits[person.id] ?? person.short_name ?? '';
-        return <tr key={person.id}>
-          <td data-label="Staff"><b>{person.name}</b></td>
-          <td data-label="Employee ID">{person.employee_id || '—'}</td>
-          <td data-label="Designation">{person.designation || '—'}</td>
-          <td data-label="Short name"><input className="hr-short" value={value} maxLength={6} onChange={e => setEdits(old => ({ ...old, [person.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))} /></td>
-          <td><button className="ins-btn" disabled={busy === person.id || edits[person.id] === undefined} onClick={() => save(person)}>Save</button></td>
-        </tr>;
-      })}</tbody>
     </table></div>}
   </section>;
 }

@@ -74,7 +74,7 @@ export default function TeamSchedule() {
 
   const days = useMemo(() => { const list = []; for (let d = from; d <= to; d = addDays(d, 1)) list.push(d); return list; }, [fromK, toK]);
 
-  const { staff, byStaffDay, unassignedByDay, jobsByDay } = useMemo(() => {
+  const { staff, byStaffDay, unassignedByDay, jobsByDay, leaveByStaffDay, otByStaffDay } = useMemo(() => {
     const meIds = new Set((data?.me || []).map(String));
     const people = [...(data?.staff || [])].map(person => ({ ...person, id: String(person.id), isMe: meIds.has(String(person.id)) }))
       .sort((a, b) => Number(b.isMe) - Number(a.isMe) || String(a.name).localeCompare(String(b.name)));
@@ -92,17 +92,36 @@ export default function TeamSchedule() {
         ids.forEach(id => push(id, dayKey, job));
       }
     }
-    return { staff: people, byStaffDay: map, unassignedByDay: unassigned, jobsByDay: perDay };
+    // Leave (away) and overtime, per staff member and day.
+    const leave = new Map(); const overtime = new Map();
+    for (const item of data?.leave || []) {
+      const start = fromKey(item.start_date); const end = fromKey(item.end_date || item.start_date);
+      for (let d = start < from ? from : start; d <= (end > to ? to : end); d = addDays(d, 1)) {
+        const key = `${item.staff_id}|${toKey(d)}`;
+        if (!leave.has(key)) leave.set(key, item);
+      }
+    }
+    for (const item of data?.overtime || []) {
+      const key = `${item.staff_id}|${String(item.date).slice(0, 10)}`;
+      overtime.set(key, [...(overtime.get(key) || []), item]);
+    }
+    return { staff: people, byStaffDay: map, unassignedByDay: unassigned, jobsByDay: perDay, leaveByStaffDay: leave, otByStaffDay: overtime };
   }, [data, fromK, toK]);
 
   const jobsOn = (id, day) => (byStaffDay.get(id)?.get(day) || []).filter(job => !isDone(job.status));
   const isBusy = (id, day) => jobsOn(id, day).length > 0;
+  const leaveOn = (id, day) => leaveByStaffDay.get(`${id}|${day}`);
+  const otOn = (id, day) => otByStaffDay.get(`${id}|${day}`) || [];
+  const otHours = (id, day) => otOn(id, day).reduce((sum, item) => sum + Number(item.hours || 0), 0);
+  const isAway = (id, day) => Boolean(leaveOn(id, day));
+  const isFree = (id, day) => !isBusy(id, day) && !isAway(id, day);
   const matches = person => `${person.name} ${person.designation || ''}`.toLowerCase().includes(search.trim().toLowerCase());
   const searchedStaff = staff.filter(matches);
   const weekKeys = days.map(toKey);
   const busyDaysOf = person => weekKeys.filter(key => isBusy(person.id, key)).length;
   const visibleStaff = busyOnly ? searchedStaff.filter(person => busyDaysOf(person) > 0) : searchedStaff;
-  const freeCount = day => searchedStaff.filter(person => !isBusy(person.id, day)).length;
+  const freeCount = day => searchedStaff.filter(person => isFree(person.id, day)).length;
+  const awayCount = day => searchedStaff.filter(person => isAway(person.id, day)).length;
 
   // Consecutive days on the same job become one bar; extra jobs on a day show as "+n".
   const segmentsOf = person => {
@@ -133,13 +152,15 @@ export default function TeamSchedule() {
     : fmt(anchor, { month: 'long', year: 'numeric' });
 
   const selectedDate = fromKey(selected);
-  const freeOnSelected = searchedStaff.filter(person => !isBusy(person.id, selected));
+  const freeOnSelected = searchedStaff.filter(person => isFree(person.id, selected));
+  const awayOnSelected = searchedStaff.filter(person => isAway(person.id, selected));
+  const otOnSelected = searchedStaff.filter(person => otOn(person.id, selected).length > 0);
   const busyOnSelected = searchedStaff.filter(person => isBusy(person.id, selected));
   const unassignedOnSelected = (unassignedByDay.get(selected) || []).filter(job => !isDone(job.status));
   const total = searchedStaff.length;
 
   return <div className="ts-root">
-    <PageHeader icon={CalendarDays} title="Team schedule" subtitle="Who is free, and which job each person is on, day by day.">
+    <PageHeader icon={CalendarDays} title="Team schedule" subtitle="Who is free, on leave or on a job, and who worked overtime, day by day.">
       <div className="ts-toggle" role="tablist" aria-label="Calendar view">
         {['week', 'month'].map(option => <button key={option} role="tab" aria-selected={view === option} className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option === 'week' ? 'Week' : 'Month'}</button>)}
       </div>
@@ -160,6 +181,8 @@ export default function TeamSchedule() {
       <div className="ts-legend">
         <span title="No active job that day. Completed, closed and cancelled jobs do not block a day."><i className="free" />Free</span>
         {['progress', 'planned', 'hold', 'draft'].map(t => <span key={t}><i className={`tone-${t}`} />{TONE_LABEL[t]}</span>)}
+        <span title="Recorded leave: the person is away and not counted as free."><i className="leave" />On leave</span>
+        <span title="Recorded overtime hours that day."><i className="ot" />Overtime</span>
       </div>
 
       {query.isLoading && <div className="ts-empty">Loading schedule…</div>}
@@ -186,14 +209,18 @@ export default function TeamSchedule() {
             return <Fragment key={person.id}>
               <div className={`ts-row-head ${person.isMe ? 'me' : ''}`} style={{ gridRow: row + 2, gridColumn: 1 }}>
                 <span className="ts-avatar small">{initials(person.name)}</span>
-                <span className="ts-row-name"><b>{person.name}{person.isMe && <em>You</em>}</b><small>{busyDays ? `${busyDays}/7 days busy` : 'Free all week'}</small></span>
+                <span className="ts-row-name"><b>{person.name}{person.isMe && <em>You</em>}</b><small>{[busyDays ? `${busyDays}/7 days busy` : 'Free all week', weekKeys.filter(key => isAway(person.id, key)).length ? `${weekKeys.filter(key => isAway(person.id, key)).length} on leave` : ''].filter(Boolean).join(' · ')}</small></span>
               </div>
               {days.map((day, index) => {
-                const key = toKey(day); const busy = isBusy(person.id, key);
+                const key = toKey(day); const busy = isBusy(person.id, key); const away = leaveOn(person.id, key); const ot = otHours(person.id, key);
+                const state = [busy ? jobsOn(person.id, key).map(job => job.number).join(', ') : away ? '' : 'free', away ? `on ${away.leave_type}` : '', ot ? `${ot} h overtime` : '', busy && away ? 'assigned while on leave' : ''].filter(Boolean).join(', ');
                 return <button key={key} style={{ gridRow: row + 2, gridColumn: index + 2 }}
-                  className={`ts-cell ${busy ? 'busy' : 'free'} ${key === selected ? 'selected' : ''} ${key === todayKey ? 'today' : ''} ${isWeekend(day) ? 'weekend' : ''}`}
-                  onClick={() => setSelected(key)}
-                  aria-label={`${person.name}, ${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${busy ? jobsOn(person.id, key).map(job => job.number).join(', ') : 'free'}`} />;
+                  className={`ts-cell ${busy ? 'busy' : away ? 'away' : 'free'} ${busy && away ? 'conflict' : ''} ${key === selected ? 'selected' : ''} ${key === todayKey ? 'today' : ''} ${isWeekend(day) ? 'weekend' : ''}`}
+                  onClick={() => setSelected(key)} title={state}
+                  aria-label={`${person.name}, ${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${state}`}>
+                  {away && !busy && <span className="ts-cell-tag">{away.leave_type}</span>}
+                  {ot > 0 && <span className="ts-ot">OT {ot}h</span>}
+                </button>;
               })}
               {segmentsOf(person).map(segment => {
                 const t = tone(segment.job.status);
@@ -219,7 +246,7 @@ export default function TeamSchedule() {
           const jobs = (jobsByDay.get(key) || []).filter(job => !isDone(job.status));
           return <button key={key} className={`ts-month-day ${day.getMonth() !== anchor.getMonth() ? 'outside' : ''} ${key === todayKey ? 'today' : ''} ${key === selected ? 'selected' : ''} ${isWeekend(day) ? 'weekend' : ''}`} onClick={() => setSelected(key)} aria-label={`${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${free} free, ${busy} busy, ${jobs.length} active jobs`}>
             <span className="ts-month-top"><b>{day.getDate()}</b>{jobs.length > 0 && <span className="ts-month-jobs">{jobs.length} job{jobs.length === 1 ? '' : 's'}</span>}</span>
-            <span className="ts-month-free"><strong>{free}</strong>/{total} free</span>
+            <span className="ts-month-free"><strong>{free}</strong>/{total} free{awayCount(key) ? <em className="ts-month-away">{awayCount(key)} on leave</em> : null}</span>
             <span className="ts-day-bar" aria-hidden="true"><i style={{ width: total ? `${(busy / total) * 100}%` : 0 }} /></span>
           </button>;
         })}
@@ -233,7 +260,7 @@ export default function TeamSchedule() {
           <i className="free" style={{ flexGrow: freeOnSelected.length }} />
           <i className="busy" style={{ flexGrow: busyOnSelected.length }} />
         </div>
-        <p><strong>{freeOnSelected.length}</strong> free · <strong>{busyOnSelected.length}</strong> busy{unassignedOnSelected.length ? <> · <strong>{unassignedOnSelected.length}</strong> not assigned</> : null}</p>
+        <p><strong>{freeOnSelected.length}</strong> free · <strong>{busyOnSelected.length}</strong> busy{awayOnSelected.length ? <> · <strong>{awayOnSelected.length}</strong> on leave</> : null}{unassignedOnSelected.length ? <> · <strong>{unassignedOnSelected.length}</strong> not assigned</> : null}</p>
       </div>
       <div className="ts-detail-cols">
         <div>
@@ -245,9 +272,17 @@ export default function TeamSchedule() {
         <div>
           <h4><i className="busy" />Busy ({busyOnSelected.length})</h4>
           {busyOnSelected.length
-            ? busyOnSelected.map(person => <div className="ts-busy" key={person.id}><b>{person.name}{person.isMe && ' (you)'}</b>{jobsOn(person.id, selected).map(job => <JobCard key={job.id} job={job} />)}</div>)
+            ? busyOnSelected.map(person => <div className="ts-busy" key={person.id}><b>{person.name}{person.isMe && ' (you)'}</b>{isAway(person.id, selected) && <p className="ts-conflict">On {leaveOn(person.id, selected).leave_type} but assigned to a job</p>}{jobsOn(person.id, selected).map(job => <JobCard key={job.id} job={job} />)}</div>)
             : <p className="ts-muted">No one is booked on this day.</p>}
         </div>
+        {awayOnSelected.length > 0 && <div>
+          <h4><i className="leave" />On leave ({awayOnSelected.length})</h4>
+          <ul className="ts-free-chips">{awayOnSelected.map(person => { const item = leaveOn(person.id, selected); return <li key={person.id} title={`${item.number} · ${item.start_date} to ${item.end_date}`}><span className="ts-avatar small">{initials(person.name)}</span>{person.name} · {item.leave_type}</li>; })}</ul>
+        </div>}
+        {otOnSelected.length > 0 && <div>
+          <h4><i className="ot" />Overtime ({otOnSelected.length})</h4>
+          <ul className="ts-free-chips">{otOnSelected.map(person => <li key={person.id}><span className="ts-avatar small">{initials(person.name)}</span>{person.name} · {otOn(person.id, selected).map(item => `${item.start_time}–${item.end_time}`).join(', ')} ({otHours(person.id, selected)} h)</li>)}</ul>
+        </div>}
         {unassignedOnSelected.length > 0 && <div>
           <h4><i className="tone-draft" />Not yet assigned ({unassignedOnSelected.length})</h4>
           {unassignedOnSelected.map(job => <JobCard key={job.id} job={job} />)}
