@@ -7,7 +7,7 @@ import { serialToIsoDate } from './sheetReader.js';
 //   lookup  matched by name/number against an existing record (lookup: resource)
 // unique: the fields that together identify a record already in the ERP.
 //   With one field the existing record can also be updated from the sheet.
-// adminOnly: master data only an administrator may write.
+// adminOnly: master data only an admin may write.
 // extra: a value used by the import but not stored as a column of its own.
 
 const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });

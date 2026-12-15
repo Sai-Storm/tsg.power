@@ -237,7 +237,7 @@ export default function App() {
             <b>Database update needed</b>
             {isAdmin
               ? <span>The app was updated but the database was not (database version {schemaProblem.current}, needs {schemaProblem.required}). Run the newest files in <code>supabase/migrations</code> in the Supabase SQL Editor, then reload. Some pages will show errors until then.</span>
-              : <span>The system is being updated. Some pages may not work until an administrator finishes the update.</span>}
+              : <span>The system is being updated. Some pages may not work until an admin finishes the update.</span>}
           </div>
         </div>}
         <Suspense fallback={<PageLoading />}>

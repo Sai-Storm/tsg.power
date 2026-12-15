@@ -60,7 +60,7 @@ export default function OpeningBalances({ isAdmin, notify, onImport }) {
           <button type="button" className="ins-btn" onClick={() => setAccounts(old => [...old, { account: '', amount: '' }])}><Plus size={16} />Add account</button>
           <button type="button" className="ins-btn primary" disabled={saving || invalid || cash.isLoading} onClick={save}><Save size={16} />{saving ? 'Saving…' : 'Save opening balances'}</button>
         </div>
-        : <p className="ins-hint">Only an administrator can change opening balances.</p>}
+        : <p className="ins-hint">Only an admin can change opening balances.</p>}
     </section>
 
     <div className="ins-two di-cards">
@@ -80,7 +80,7 @@ export default function OpeningBalances({ isAdmin, notify, onImport }) {
             <button type="button" className="ins-btn primary" onClick={() => onImport('opening-stock')}><Upload size={16} />Import opening stock</button>
             <button type="button" className="ins-btn" onClick={() => downloadTemplate('opening-stock')}><Download size={16} />Template</button>
           </div>
-          : <p className="ins-hint">Only an administrator can add stock.</p>}
+          : <p className="ins-hint">Only an admin can add stock.</p>}
       </section>
     </div>
   </>;

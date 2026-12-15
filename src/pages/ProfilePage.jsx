@@ -115,12 +115,12 @@ export default function ProfilePage({ user, notify }) {
           <label>
             Email
             <input value={user.email || ''} readOnly aria-readonly="true" />
-            <small>Your login email is managed by an administrator.</small>
+            <small>Your login email is managed by an admin.</small>
           </label>
           <label>
             Role
             <input value={user.role} readOnly aria-readonly="true" />
-            <small>Contact an administrator to change your role or employment details.</small>
+            <small>Contact an admin to change your role or employment details.</small>
           </label>
           <label>
             New password

@@ -264,12 +264,12 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
         {photoError && <p className="form-error wide-field">{photoError}</p>}
         {mine.password && mine.confirm && mine.password !== mine.confirm && <p className="form-error wide-field">Passwords do not match.</p>}
         {mine.password && mine.password.length < 10 && <p className="form-error wide-field">Use at least 10 characters for the new password.</p>}
-        <p className="wide-field">You are editing your own administrator account. Leave the password fields blank to keep your current password.</p>
+        <p className="wide-field">You are editing your own admin account. Leave the password fields blank to keep your current password.</p>
       </div>}
 
       {isReset && <div className="record-fields reset-fields">
         <label>New temporary password<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter a temporary password" /></label>
-        <p>The user will need to contact an administrator if they forget this password.</p>
+        <p>The user will need to contact an admin if they forget this password.</p>
       </div>}
 
       {isPayment && dialog.row?._record && <div className="payment-summary">
@@ -315,7 +315,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
           <div className="confirm-preview"><b>Record to delete</b><span>{dialog.row?.[0]} · {dialog.row?.[1]}</span></div>
           <label className="confirm-label">Type <b>DELETE</b> to confirm<input value={typedConfirm} onChange={e => setTypedConfirm(e.target.value)} placeholder="Type DELETE" autoFocus /></label>
         </>
-        : <div className="warning-box"><div className="warning-symbol">!</div><p><b>This record will be moved to the Recycle Bin.</b><br />It can be restored later by an administrator.</p></div>)}
+        : <div className="warning-box"><div className="warning-symbol">!</div><p><b>This record will be moved to the Recycle Bin.</b><br />It can be restored later by an admin.</p></div>)}
 
       {(isView || (isForm && !isAccountCreate && !isSchemaForm)) && <div className="record-fields">
         {columns.map((col, i) => <label key={col}>{col}

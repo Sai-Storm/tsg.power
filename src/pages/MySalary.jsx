@@ -18,11 +18,11 @@ export default function MySalary() {
   const latest = salaries[0];
   return <div className="ins-root">
     <div className="page-heading ins-heading">
-      <div><div className="eyebrow">MY ACCOUNT</div><h1>My salary</h1><p>Your monthly salary, bonuses, deductions and payments. Read only: ask the administrator if something looks wrong.</p></div>
+      <div><div className="eyebrow">MY ACCOUNT</div><h1>My salary</h1><p>Your monthly salary, bonuses, deductions and payments. Read only: ask the admin if something looks wrong.</p></div>
     </div>
     {query.isLoading && <section className="ins-panel"><p className="ins-empty">Loading…</p></section>}
     {query.isError && <section className="ins-panel"><p className="ins-error">{query.error?.message}</p></section>}
-    {data && !data.staff && <section className="ins-panel"><p className="ins-empty">Your account is not linked to a staff record yet. Ask the administrator.</p></section>}
+    {data && !data.staff && <section className="ins-panel"><p className="ins-empty">Your account is not linked to a staff record yet. Ask the admin.</p></section>}
     {data?.staff && <>
       <section className="ins-tiles">
         <div className="ins-tile"><span><Wallet size={15} />Latest net salary</span><b>{latest ? money(latest.net) : '—'}</b><small>{latest ? `${monthName(latest.month)} · ${latest.status}` : 'Nothing prepared yet'}</small></div>

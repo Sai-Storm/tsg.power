@@ -101,7 +101,7 @@ export function idCardHtml(card, { logoUrl = '', issued, validUntil } = {}) {
 /** Full printable document for the cards. */
 export function idCardsDocument(cards, { logoUrl = '', issued = new Date().toISOString().slice(0, 10), validUntil } = {}) {
   const until = validUntil || addYear(issued);
-  // A card issued by the administrator keeps its own dates (card.issued_on / valid_until).
+  // A card issued by the admin keeps its own dates (card.issued_on / valid_until).
   const title = cards.length === 1 ? `ID card - ${cards[0].name}` : `Staff ID cards (${cards.length})`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${ID_CARD_CSS}</style></head><body>`
     + '<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>'

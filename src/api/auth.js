@@ -27,7 +27,7 @@ export async function loadProfile(authUser) {
   if (error) throw new Error(error.message);
   if (data && data.is_active === false) {
     await client.auth.signOut();
-    throw new Error('This account has been deactivated. Contact an administrator.');
+    throw new Error('This account has been deactivated. Contact an admin.');
   }
   const lastSignIn = authUser.last_sign_in_at;
   if (data && lastSignIn) {

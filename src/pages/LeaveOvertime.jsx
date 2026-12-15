@@ -8,8 +8,8 @@ import { bonusSheet, leaveSheet, loansSheet, otStatus, overtimeSheet } from '../
 import '../insights.css';
 import '../hr.css';
 
-// Leave: staff tell the administrator, who records it (no approval step).
-// Overtime: staff register it themselves; the administrator confirms it
+// Leave: staff tell the admin, who records it (no approval step).
+// Overtime: staff register it themselves; the admin confirms it
 // (correcting the times if needed) or refuses it. Only confirmed overtime
 // counts for the bonus and shows on the team schedule.
 // Bonus: confirmed OT x rate + attendance bonus, added to the month's salary.
@@ -40,7 +40,7 @@ export default function LeaveOvertime({ user, notify }) {
   return <div className="ins-root">
     <div className="page-heading ins-heading">
       <div><div className="eyebrow">HR</div><h1>Leave, overtime &amp; bonus</h1>
-        <p>{admin ? 'Record leave staff tell you about, confirm the overtime they register, calculate bonuses and record staff loans.' : 'Register your overtime for the administrator to confirm, and see your leave.'}</p></div>
+        <p>{admin ? 'Record leave staff tell you about, confirm the overtime they register, calculate bonuses and record staff loans.' : 'Register your overtime for the admin to confirm, and see your leave.'}</p></div>
     </div>
     <div className="cb-toggle hr-tabs" role="tablist">
       {tabs.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}
@@ -77,7 +77,7 @@ function Requests({ kind, admin, notify }) {
     const own = !admin;
     const refusing = admin && row.status === 'Pending';
     const reason = own
-      ? (await confirmDialog(`Cancel ${row.number}? The administrator will no longer see it for confirmation.`, { title: 'Cancel overtime', confirmLabel: 'Cancel overtime', tone: 'danger' })) && 'Cancelled by the staff member'
+      ? (await confirmDialog(`Cancel ${row.number}? The admin will no longer see it for confirmation.`, { title: 'Cancel overtime', confirmLabel: 'Cancel overtime', tone: 'danger' })) && 'Cancelled by the staff member'
       : await promptDialog(refusing
         ? `Do not confirm ${row.number}? The staff member is told the reason.`
         : `Remove ${row.number}? It stays in the history but no longer counts for the bonus or the team schedule. Why is it removed?`,
@@ -116,8 +116,8 @@ function Requests({ kind, admin, notify }) {
     </section>
     <section className="ins-panel">
       {!admin && <p className="ins-hint" style={{ marginTop: 0 }}>{isLeave
-        ? 'Tell the administrator about your leave; it appears here once recorded.'
-        : 'Register your overtime here. The administrator confirms it (or corrects the time) before it counts for your bonus.'}</p>}
+        ? 'Tell the admin about your leave; it appears here once recorded.'
+        : 'Register your overtime here. The admin confirms it (or corrects the time) before it counts for your bonus.'}</p>}
       <div className="ins-filters">
         <label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>
         {admin && <label>Staff<select value={staffFilter} onChange={e => setStaffFilter(e.target.value)}><option value="">Everyone</option>{(staffQuery.data || []).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
@@ -185,7 +185,7 @@ function RecordForm({ kind, self, staff, leaveTypes, notify, onDone, onClose }) 
     try {
       const row = isLeave ? await recordLeave(form) : self ? await submitOvertime(form) : await recordOvertime(form);
       notify?.(isLeave ? `${row.number} recorded and shown on the team schedule.`
-        : self ? `${row.number} registered: ${Number(row.hours)} h, waiting for the administrator to confirm.` : `${row.number} recorded.`);
+        : self ? `${row.number} registered: ${Number(row.hours)} h, waiting for the admin to confirm.` : `${row.number} recorded.`);
       setForm(old => ({ ...blank, staff_id: old.staff_id }));
       await onDone();
     } catch (error) { notify?.(error.message, 'error'); }

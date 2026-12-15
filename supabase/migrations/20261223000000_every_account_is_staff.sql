@@ -63,7 +63,7 @@ begin
 
   -- 4. Otherwise add the person to Staff management.
   insert into public.staff (name, phone, email, designation, status, profile_id)
-  values (v_name, new.phone, new.email, case when lower(coalesce(new.role, '')) = 'admin' then 'Administrator' end, v_status, new.id)
+  values (v_name, new.phone, new.email, case when lower(coalesce(new.role, '')) = 'admin' then 'Admin' end, v_status, new.id)
   on conflict (profile_id) do nothing;
   return new;
 end;

@@ -4,13 +4,13 @@
 const num = value => Number(value) || 0;
 const time = value => String(value || '').slice(0, 5);
 
-// Overtime statuses as people read them (Recorded = confirmed by the administrator).
+// Overtime statuses as people read them (Recorded = confirmed by the admin).
 export const OT_STATUS = { Pending: 'Waiting for confirmation', Recorded: 'Confirmed', Removed: 'Removed / not confirmed' };
 export const otStatus = row => OT_STATUS[row.status] || row.status;
 
 export function leaveSheet(rows, label) {
   return {
-    name: 'Leave', title: `Leave · ${label}`, subtitle: 'Recorded by the administrator. Removed records are listed with the reason and do not count.',
+    name: 'Leave', title: `Leave · ${label}`, subtitle: 'Recorded by the admin. Removed records are listed with the reason and do not count.',
     columns: [{ header: 'Ref.', width: 18 }, { header: 'Staff', width: 22 }, { header: 'Short name', width: 10 }, { header: 'Leave type', width: 16 },
       { header: 'From', type: 'date' }, { header: 'To', type: 'date' }, { header: 'Days', type: 'number', width: 8 }, { header: 'Reason', width: 28 },
       { header: 'Status', width: 12 }, { header: 'Removed because', width: 24 }],

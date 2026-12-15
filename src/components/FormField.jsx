@@ -55,7 +55,7 @@ export default function FormField({ field, value, onChange, options = [] }) {
       <label className="form-field autofilled-field">
         {field.label}
         <input value={value || ''} readOnly aria-readonly="true" placeholder={field.placeholder || 'Filled automatically'} />
-        <small>Auto-filled from the selected record or calculated for you.</small>
+        <small>{field.hint || 'Auto-filled from the selected record or calculated for you.'}</small>
       </label>
     );
   if (field.type === 'items')

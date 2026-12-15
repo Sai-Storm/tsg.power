@@ -79,7 +79,7 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
   </div>;
 }
 
-// Staff (sidebar button): their own card exactly as the administrator issued it. Download only.
+// Staff (sidebar button): their own card exactly as the admin issued it. Download only.
 function MyIdCard({ notify }) {
   const query = useQuery({ queryKey: ['my-id-card'], queryFn: myIdCard });
   const card = query.data;
@@ -88,8 +88,8 @@ function MyIdCard({ notify }) {
     <div className="idcard-panel-head">
       <div><h2>My staff ID card</h2>
         <p className="hr-muted">{card
-          ? `Issued by the administrator · valid until ${new Date(`${card.valid_until}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}${expired ? ' (expired: ask the administrator for a new card)' : ''}. To correct anything on it, ask the administrator.`
-          : query.isLoading ? 'Loading…' : 'Your ID card has not been issued yet. The administrator generates it.'}</p></div>
+          ? `Issued by the admin · valid until ${new Date(`${card.valid_until}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}${expired ? ' (expired: ask the admin for a new card)' : ''}. To correct anything on it, ask the admin.`
+          : query.isLoading ? 'Loading…' : 'Your ID card has not been issued yet. The admin generates it.'}</p></div>
       {card && <button className="primary-button" onClick={() => { try { printIdCards([card]); } catch (error) { notify?.(error.message, 'error'); } }}><Download size={15} />Download ID card</button>}
     </div>
     {query.isError && <p className="ins-error">{query.error?.message}</p>}

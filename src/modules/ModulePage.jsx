@@ -166,6 +166,14 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
       const cash = /^cash/i.test(String(row?.[1] || ''));
       return setDialog({ type: 'edit', row, fields: cash ? formSchemas['cash-entry'] : formSchemas['cash-claims'], apiResource: cash ? 'cash-entries' : 'expenses', module: slug, title: `Edit ${cash ? 'cash entry' : 'expense'}` });
     }
+    if (slug === 'staff' && row?._record?.profile_id) {
+      // Linked to an account: these come from Account management and stay in step with it.
+      const fromAccount = new Set(['name', 'phone', 'email', 'status']);
+      const fields = formSchemas.staff.map(field => fromAccount.has(field.key)
+        ? { key: field.key, label: field.label, type: 'readonly', hint: 'From the user account. Change it in Account management.' }
+        : field);
+      return setDialog({ type: 'edit', row, fields, apiResource: apiEndpoint(slug), module: 'staff', title: `Edit ${row[0]}` });
+    }
     return setDialog({ type: 'edit', row, fields: formSchemas[slug], apiResource: apiEndpoint(slug), module: slug, title: `Edit ${info.title.replace(/s$/, '').toLowerCase()}` });
   };
 

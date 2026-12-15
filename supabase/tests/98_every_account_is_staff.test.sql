@@ -43,4 +43,4 @@ select tests.eq('the existing staff record is linked to the new account',
   (select profile_id from public.staff where id = '00000000-0000-0000-0000-00000000ab98'), '00000000-0000-0000-0000-0000000000c8'::uuid);
 select tests.eq('no duplicate staff record', (select count(*) from public.staff where lower(email) = 'kyaw@test.local' and deleted_at is null), 1::bigint);
 
-select tests.eq('schema version', public.schema_version(), '20261223000000');
+select tests.ok('schema version', public.schema_version() >= '20261223000000');

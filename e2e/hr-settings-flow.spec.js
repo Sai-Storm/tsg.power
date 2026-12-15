@@ -191,7 +191,7 @@ test('staff register overtime; admin confirms it with a corrected time', async (
   await page.locator('label', { hasText: 'End time' }).locator('input').fill('08:30');
   await page.locator('label', { hasText: 'What was the overtime for?' }).locator('input').fill(staffOt);
   await page.locator('form').getByRole('button', { name: 'Register overtime' }).click();
-  await expect(page.getByText(/registered: 2\.5 h, waiting for the administrator to confirm/)).toBeVisible();
+  await expect(page.getByText(/registered: 2\.5 h, waiting for the admin to confirm/)).toBeVisible();
   await expect(page.locator('tr', { hasText: staffOt })).toContainText('Waiting for confirmation');
   await staffSession.close();
 

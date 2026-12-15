@@ -10,13 +10,13 @@ export function describeLoginError(message = '') {
   if (/invalid login credentials|invalid_credentials|invalid grant/i.test(text)) {
     return { kind: 'credentials', title: 'Wrong email or password', message: 'Check both and try again, or use "Forgot password?" to set a new one.' };
   }
-  // Only administrators create accounts; Supabase reports a refused new
+  // Only admins create accounts; Supabase reports a refused new
   // account in one of these ways.
   if (/TSG_NOT_REGISTERED|signups? not allowed|database error saving new user|user not found|not registered/i.test(text)) {
-    return { kind: 'account', title: 'Email not registered', message: 'This email does not have an account yet. Ask your administrator to create one for you, then sign in again.' };
+    return { kind: 'account', title: 'Email not registered', message: 'This email does not have an account yet. Ask your admin to create one for you, then sign in again.' };
   }
   if (/deactivated|inactive|banned/i.test(text)) {
-    return { kind: 'account', title: 'Account switched off', message: 'This account has been deactivated. Contact your administrator to turn it back on.' };
+    return { kind: 'account', title: 'Account switched off', message: 'This account has been deactivated. Contact your admin to turn it back on.' };
   }
   if (/email not confirmed/i.test(text)) {
     return { kind: 'account', title: 'Email not confirmed', message: 'Open the confirmation email we sent you, then sign in again.' };
@@ -199,7 +199,7 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
           {mode === 'signin' ? <>
             <header className="auth-head">
               <h2>Sign in</h2>
-              <p>Use the account your administrator created for you.</p>
+              <p>Use the account your admin created for you.</p>
             </header>
 
             <form onSubmit={submit} key={failed} className={`auth-form${failed ? ' login-form-shake' : ''}`}>
@@ -275,7 +275,7 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
           </>}
 
           <footer className="auth-card-foot">
-            <span><ShieldCheck size={15} />Accounts are created by your administrator.</span>
+            <span><ShieldCheck size={15} />Accounts are created by your admin.</span>
             {!installed && <button type="button" className="auth-link" onClick={handleInstall}><Download size={15} />Install app</button>}
           </footer>
           {installMessage && <p className="auth-install-note">{installMessage}</p>}

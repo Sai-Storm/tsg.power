@@ -114,7 +114,7 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
           {photoError && <p className="form-error wide-field">{photoError}</p>}
           <p className="wide-field">
             {linked
-              ? 'These details update the staff record and the linked login profile. Administrators can reset the password here.'
+              ? 'These details update the staff record and the linked login profile. Admins can reset the password here.'
               : 'This staff record is not linked to a login account yet. Name, phone and contact email will be saved on the staff record.'}
           </p>
         </div>
