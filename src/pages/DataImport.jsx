@@ -122,13 +122,24 @@ function ExcelImport({ notify }) {
     if (!file) return [];
     const seen = new Set();
     const uniqueField = schema.unique;
+    const columnOf = key => Object.keys(mapping).find(col => mapping[col] === key);
+    const required = schema.fields.filter(field => field.required && columnOf(field.key) != null);
+    const lastDate = {};
     return dataRows.map(({ row, line }) => {
+      // A line without any of the required values (no date and no amount, no
+      // name…) is a heading, note or spacer line, not a record.
+      if (required.length && required.every(field => isBlankish(row[Number(columnOf(field.key))]))) return { line, skip: true };
       const record = {};
       const errors = [];
       const warnings = [];
       for (const field of schema.fields) {
-        const column = Object.keys(mapping).find(col => mapping[col] === field.key);
-        const raw = column != null ? row[Number(column)] : null;
+        const column = columnOf(field.key);
+        let raw = column != null ? row[Number(column)] : null;
+        // Ledgers often write the date once for a group of lines: use the date above.
+        if (field.type === 'date' && field.required && isBlankish(raw) && lastDate[field.key]) {
+          raw = lastDate[field.key];
+          warnings.push(`${field.label} empty, used ${raw} from the row above`);
+        }
         if (field.type === 'lookup') {
           if (raw == null || raw === '') continue;
           const id = lookups.data?.[field.lookup]?.get(normalizeKey(raw));
@@ -139,6 +150,7 @@ function ExcelImport({ notify }) {
         const { value, warning, error } = normalizeValue(field, raw);
         if (error) errors.push(error);
         if (warning) warnings.push(warning);
+        if (field.type === 'date' && value) lastDate[field.key] = value;
         const finalValue = value ?? field.default ?? null;
         if (finalValue != null && finalValue !== '') record[field.key] = finalValue;
         else if (field.required && !error) errors.push(`${field.label} is empty`);
@@ -152,8 +164,9 @@ function ExcelImport({ notify }) {
         seen.add(key);
       }
       return { line, record, errors, warnings, duplicate };
-    });
+    }).filter(row => !row.skip);
   }, [file, dataRows, mapping, schema, target, lookups.data, existing.data]);
+  const ignoredRows = skippedRows + Math.max(0, dataRows.length - prepared.length);
 
   const toImport = prepared.filter(row => !row.errors.length && !(skipExisting && row.duplicate));
   const counts = {
@@ -270,7 +283,7 @@ function ExcelImport({ notify }) {
   const preview = prepared.slice(0, PREVIEW_LIMIT);
   return <>
     <section className="ins-panel">
-      <h2 className="ins-title"><FileSpreadsheet size={18} />{file.name} <small>{fileSize(file.size)} · {counts.total.toLocaleString('en-US')} data rows{skippedRows ? ` · ${skippedRows} empty or total row${skippedRows === 1 ? '' : 's'} ignored` : ''}</small></h2>
+      <h2 className="ins-title"><FileSpreadsheet size={18} />{file.name} <small>{fileSize(file.size)} · {counts.total.toLocaleString('en-US')} rows to check{ignoredRows ? ` · ${ignoredRows} empty, heading or total row${ignoredRows === 1 ? '' : 's'} ignored` : ''}</small></h2>
       <div className="ins-filters">
         {sheets.length > 1 && <label>Sheet
           <select value={sheetIndex} onChange={event => { const i = Number(event.target.value); const header = guessHeaderRow(sheets[i].rows); setSheetIndex(i); setHeaderRow(header); remap(headersFor(sheets[i].rows, header), target); }}>
@@ -353,6 +366,7 @@ function ExcelImport({ notify }) {
 // bottom of old sheets), and Total / Subtotal / Grand total lines.
 const BLANKISH = /^(0+(\.0+)?|-+|—|n\/?a|nil)$/i;
 const TOTAL_LABEL = /^(grand\s*|sub\s*-?\s*)?totals?\b|^balance\s*(b\/?f|c\/?f|brought|carried)/i;
+const isBlankish = cell => cell == null || BLANKISH.test(String(cell).trim()) || String(cell).trim() === '';
 function isFillerRow(row) {
   const filled = row.filter(cell => cell != null && cell !== '');
   if (filled.every(cell => BLANKISH.test(String(cell).trim()))) return true;

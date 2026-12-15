@@ -111,7 +111,8 @@ async function readXlsx(buffer) {
     const text = await read(path);
     if (!text) continue;
     const rows = [];
-    for (const rowNode of tags(parseXml(text), 'row')) {
+    const sheetXml = parseXml(text);
+    for (const rowNode of tags(sheetXml, 'row')) {
       const rowIndex = Number(rowNode.getAttribute('r') || rows.length + 1) - 1;
       const row = [];
       let next = 0;
@@ -135,7 +136,24 @@ async function readXlsx(buffer) {
       }
       if (row.length) rows[rowIndex] = Array.from(row, cell => cell ?? null);
     }
-    sheets.push({ name: sheetNode.getAttribute('name') || `Sheet ${position + 1}`, rows: Array.from(rows, row => row ?? []) });
+    const dense = Array.from(rows, row => row ?? []);
+    // Merged cells keep their value only in the top-left cell: copy it across the range.
+    for (const merge of tags(sheetXml, 'mergeCell')) {
+      const [from, to] = String(merge.getAttribute('ref') || '').split(':');
+      const r1 = Number(from?.match(/\d+/)?.[0]) - 1;
+      const r2 = Number(to?.match(/\d+/)?.[0]) - 1;
+      const c1 = columnIndex(from || '');
+      const c2 = columnIndex(to || '');
+      if (!(r1 >= 0 && r2 >= r1 && c1 >= 0 && c2 >= c1) || r2 - r1 > 5000) continue;
+      const value = dense[r1]?.[c1];
+      if (value == null || value === '') continue;
+      for (let r = r1; r <= r2; r += 1) {
+        dense[r] = dense[r] || [];
+        for (let c = c1; c <= c2; c += 1) if (dense[r][c] == null || dense[r][c] === '') dense[r][c] = value;
+        dense[r] = Array.from(dense[r], cell => cell ?? null);
+      }
+    }
+    sheets.push({ name: sheetNode.getAttribute('name') || `Sheet ${position + 1}`, rows: dense });
   }
   if (!sheets.length) throw new Error('No visible sheets with data were found in this workbook.');
   return sheets;
