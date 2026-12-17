@@ -58,6 +58,14 @@ select tests.login('00000000-0000-0000-0000-0000000000a1');
 set role authenticated;
 select tests.eq('admin can make a card for any staff member',
   (select (c ->> 'name') || ' / ' || (c ->> 'age') from (select public.staff_birthday_card((select s2 from bday)) c) x), 'Staff Two / 24');
+
+-- Saving from the staff form, as the app does (update ... returning the readable columns)
+update public.staff set date_of_birth = date '1995-03-10' where id = (select s2 from bday)
+  returning id, employee_id, name, short_name, phone, email, designation, join_date, status, profile_id, created_at, updated_at;
+select tests.eq('the saved date of birth shows in v_staff',
+  (select date_of_birth from public.v_staff where id = (select s2 from bday)), date '1995-03-10');
+select tests.throws('the date of birth cannot be read straight from the staff table',
+  $q$select date_of_birth from public.staff limit 1$q$, 'permission denied');
 reset role;
 
 select tests.eq('schema version', public.schema_version(), '20261227000000');

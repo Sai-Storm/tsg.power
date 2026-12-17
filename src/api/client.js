@@ -574,7 +574,10 @@ export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of'];
 
-const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at,blood_group,emergency_contact,date_of_birth';
+// Only columns the API roles may read from public.staff (salary, blood group,
+// emergency contact and date of birth are read through v_staff instead).
+// Asking for any other column after a save fails with "permission denied for table staff".
+const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at';
 const returnColumns = resource => (resource === 'staff' ? STAFF_RETURN_COLUMNS : '*');
 
 async function insertResource(resource, payload) {
