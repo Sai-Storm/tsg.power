@@ -515,6 +515,11 @@ async function updateUser(id, payload) {
     return (await invokeAdmin('set-role', { user_id: id, role: payload.role })).user;
   }
   const updates = filterColumns('users', payload);
+  // filterColumns drops empty values; for these an empty value means "remove"
+  // (Remove photo, a cleared phone number), so save them as empty.
+  for (const key of ['avatar', 'phone']) {
+    if (Object.prototype.hasOwnProperty.call(payload || {}, key) && (payload[key] === '' || payload[key] === null)) updates[key] = null;
+  }
   const { data: sessionData } = await supabase.auth.getSession();
   if (payload?.password) {
     if (sessionData?.session?.user?.id === id) {

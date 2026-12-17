@@ -42,8 +42,16 @@ const MyIdCardDialog = lazy(() => import('./components/IdCardDialog.jsx').then(m
 
 const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/advance-overview': 'Advance overview', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
 
+// Full-screen loading screen (same look as the one in index.html).
+export function AppSplash({ title = 'Loading TSG Power', detail = 'Getting things ready for you' }) {
+  return <div className="app-splash" role="status" aria-live="polite">
+    <div className="app-splash-mark"><span className="app-splash-ring" /><span className="app-splash-ring slow" /><img src="/tsg-mark.png" alt="TSG Power" /></div>
+    <div className="app-splash-text"><b className="app-splash-dots">{title}</b><span>{detail}</span></div>
+  </div>;
+}
+
 function PageLoading() {
-  return <div className="page-loading" role="status" aria-live="polite"><span className="loading-bar"><span /></span>Loading…</div>;
+  return <div className="page-loading" role="status" aria-live="polite"><span className="page-spinner" aria-hidden="true" /><span className="app-splash-dots">Loading page</span></div>;
 }
 
 export default function App() {
@@ -170,7 +178,7 @@ export default function App() {
     navigate('/', { replace: true });
     if (saved) notify('Password changed.');
   }} />;
-  if (!user && authChecking) return <div className="login-screen" style={{ display: 'grid', placeItems: 'center' }} aria-busy="true"><img src="/tsg-mark.png" alt="TSG" style={{ width: 72, opacity: 0.9 }} /></div>;
+  if (!user && authChecking) return <AppSplash title="Checking your sign-in" detail="One moment, please" />;
   if (!user) return <>
     <Login onLogin={login} onGoogleLogin={loginWithGoogle} onLoginError={showLoginNotice} onClearLoginNotice={() => setLoginNotice(null)} notice={loginNotice} />
     <LoginNotice notice={loginNotice} onClose={() => setLoginNotice(null)} />

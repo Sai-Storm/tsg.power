@@ -14,6 +14,27 @@
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>TSG Power Engineering | Operations</title>
+    <script>try{document.documentElement.dataset.theme=localStorage.getItem('tsg-theme')==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+    <style>
+      /* Loading screen: shown before the app starts and while it checks the sign-in. */
+      .app-splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+        background:radial-gradient(ellipse at 50% 42%,#14366b 0,#0a1d3d 48%,#071428 100%);color:#dce8f8;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+      html[data-theme="light"] .app-splash{background:radial-gradient(ellipse at 50% 42%,#ffffff 0,#eaf1fb 55%,#dbe6f6 100%);color:#22385a}
+      .app-splash-mark{position:relative;width:132px;height:132px;display:grid;place-items:center}
+      .app-splash-mark img{width:58px;height:58px;object-fit:contain;position:relative;z-index:1;filter:brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0,0,0,.25))}
+      .app-splash-mark::before{content:'';position:absolute;inset:22px;border-radius:50%;background:#0b2552;box-shadow:0 10px 30px rgba(3,12,30,.45),inset 0 0 0 1px rgba(255,255,255,.08)}
+      .app-splash-ring{position:absolute;inset:0;border-radius:50%;border:4px solid rgba(120,170,255,.16);border-top-color:#5b9bff;border-right-color:#5b9bff;animation:app-splash-spin .9s linear infinite}
+      .app-splash-ring.slow{inset:9px;border-width:3px;border-color:transparent;border-bottom-color:#38d6c4;animation-duration:1.6s;animation-direction:reverse}
+      html[data-theme="light"] .app-splash-ring{border-color:rgba(31,99,216,.14);border-top-color:#1f63d8;border-right-color:#1f63d8}
+      html[data-theme="light"] .app-splash-ring.slow{border-color:transparent;border-bottom-color:#0ea5a4}
+      .app-splash-text{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+      .app-splash-text b{font-size:17px;font-weight:700;letter-spacing:.01em}
+      .app-splash-text span{font-size:13.5px;opacity:.7}
+      .app-splash-dots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:app-splash-dots 1.2s steps(4,end) infinite}
+      @keyframes app-splash-spin{to{transform:rotate(360deg)}}
+      @keyframes app-splash-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}
+      @media (prefers-reduced-motion:reduce){.app-splash-ring{animation-duration:2.4s}.app-splash-ring.slow{animation-duration:3.6s}}
+    </style>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+  <body><div id="root"><div class="app-splash" role="status" aria-live="polite"><div class="app-splash-mark"><span class="app-splash-ring"></span><span class="app-splash-ring slow"></span><img src="/tsg-mark.png" alt="TSG Power" /></div><div class="app-splash-text"><b class="app-splash-dots">Loading TSG Power</b><span>Getting things ready for you</span></div></div></div><script type="module" src="/src/main.jsx"></script></body>
 </html>

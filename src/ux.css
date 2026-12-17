@@ -232,3 +232,11 @@ label[data-fl]>:is(input,select,textarea):focus{outline:none;border-color:var(--
 .note-has-picture{display:inline-flex;align-items:center;gap:6px}
 .note-has-picture svg{flex:none;color:var(--ui-accent)}
 .app-shell .file-pick:has(>input[type=file]){flex-direction:row;align-items:center;justify-content:center;gap:7px;height:38px;min-height:0;padding:0 14px;cursor:pointer}
+
+/* ---- Page loading: spinning ring --------------------------------------------- */
+.page-spinner{width:44px;height:44px;border-radius:50%;border:4px solid color-mix(in srgb,var(--ui-accent,#5b9bff) 18%,transparent);border-top-color:var(--ui-accent,#5b9bff);border-right-color:var(--ui-accent,#5b9bff);animation:app-splash-spin .8s linear infinite}
+.page-loading{color:var(--ui-muted,#8fa3bf)}
+@keyframes app-splash-spin{to{transform:rotate(360deg)}}
+@keyframes app-splash-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}
+.app-splash-dots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:app-splash-dots 1.2s steps(4,end) infinite}
+@media (prefers-reduced-motion:reduce){.page-spinner{animation-duration:2s}}
