@@ -150,3 +150,25 @@ html[data-theme="dark"] .app-shell .topbar{background:linear-gradient(100deg,#0a
 .field-error { color: #c0392b; font-weight: 600; margin: 0; }
 .record-fields .field-error { grid-column: 1 / -1; }
 small.field-error { font-weight: 600; }
+
+/* ---- Two-level side navigation ------------------------------------------------- */
+.app-shell .nav-group{display:flex;flex-direction:column}
+.app-shell .nav-list>a.nav-item{gap:10px;padding:0 8px 0 10px}
+.app-shell .nav-group>.nav-item.nav-group-toggle{width:100%;font:inherit;font-size:14px;gap:10px;padding:0 8px 0 10px;font-weight:600;text-align:left;cursor:pointer}
+.app-shell .nav-group-toggle .nav-chevron{flex:none;width:15px;height:15px;color:#8fa3c2;transition:transform .18s}
+.app-shell .nav-group.open>.nav-group-toggle .nav-chevron{transform:rotate(180deg)}
+.app-shell .nav-group.has-active>.nav-group-toggle{color:#fff}
+.app-shell .nav-group.has-active>.nav-group-toggle .nav-icon{background:rgba(91,155,255,.22);color:#cfe0ff}
+.app-shell .nav-group-toggle:focus-visible,.app-shell .nav-subitem:focus-visible{outline:2px solid #5b9bff;outline-offset:-2px}
+.app-shell .nav-sub{display:flex;flex-direction:column;gap:1px;margin:2px 0 6px 20px;padding-left:6px;border-left:1px solid rgba(255,255,255,.1);animation:nav-sub-in .16s ease-out}
+.app-shell .nav-subitem{position:relative;display:flex;align-items:center;gap:9px;min-height:36px;padding:0 8px;border-radius:9px;color:#aebdd4;font-size:13px;font-weight:550;transition:background .15s,color .15s}
+.app-shell .nav-subitem>svg{flex:none;color:#8193b0}
+.app-shell .nav-subitem:hover{background:rgba(255,255,255,.05);color:#fff}
+.app-shell .nav-subitem:hover>svg{color:#dbe7f8}
+.app-shell .nav-subitem.active{background:linear-gradient(90deg,rgba(91,155,255,.24),rgba(91,155,255,.08));color:#fff;font-weight:650}
+.app-shell .nav-subitem.active>svg{color:#8ec8ff}
+.app-shell .nav-subitem.active::before{content:'';position:absolute;left:-7px;top:8px;bottom:8px;width:3px;border-radius:3px;background:#5b9bff}
+.app-shell .nav-subitem .nav-count{margin-left:auto}
+.app-shell .nav-group-toggle .nav-count{margin-left:auto;margin-right:4px}
+@keyframes nav-sub-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.app-shell .nav-sub{animation:none}.app-shell .nav-group-toggle .nav-chevron{transition:none}}

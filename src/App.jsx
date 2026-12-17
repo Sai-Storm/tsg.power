@@ -1,13 +1,14 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './shell.css';
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
 import { apiRequest } from './api/client.js';
 import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword, signOut as endSession } from './api/auth.js';
 import { isSupabaseConfigured } from './api/supabase.js';
 import { navigation } from './data.js';
 import { AskHost } from './components/AskDialog.jsx';
+import NavMenu from './components/NavMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import { initials } from './lib/records.js';
@@ -200,12 +201,7 @@ export default function App() {
         </div>}
       </div>
       <nav className="nav-list" aria-label="Main menu">
-        <div className="nav-section nav-section-main">Main menu</div>
-        {navigation.filter(item => item.roles?.includes(user.role)).map((item, i) => (item.section
-          ? <div className="nav-section" key={`${item.section}-${i}`}>{item.section}</div>
-          : <NavLink key={item.path} to={item.path} end={item.path === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            <span className="nav-icon"><item.icon size={18} strokeWidth={1.9} /></span><span className="nav-text">{item.label}</span>{item.path === '/notifications' && unread > 0 && <i className="nav-count" aria-label={`${unread} unread`}>{unreadLabel}</i>}
-          </NavLink>))}
+        <NavMenu navigation={navigation} role={user.role} unread={unread} unreadLabel={unreadLabel} onNavigate={() => setMenuOpen(false)} />
       </nav>
       <div className="sidebar-bottom"><div className="sidebar-version">TSG Management System <span>v1.0.0</span></div></div>
     </aside>
