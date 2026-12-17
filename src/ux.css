@@ -172,3 +172,10 @@ small.field-error { font-weight: 600; }
 .app-shell .nav-group-toggle .nav-count{margin-left:auto;margin-right:4px}
 @keyframes nav-sub-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.app-shell .nav-sub{animation:none}.app-shell .nav-group-toggle .nav-chevron{transition:none}}
+
+/* ---- Column lines in tables (laptop and up; phones show cards) ------------------ */
+@media (min-width:721px){
+  html[data-theme] .app-shell .data-table :is(th,td)+:is(th,td){border-left:1px solid var(--ui-line)}
+  html[data-theme] .app-shell .data-table thead :is(th,td)+:is(th,td){border-left-color:color-mix(in srgb,var(--ui-line) 70%,var(--ui-muted))}
+  html[data-theme] .app-shell .data-table thead th{border-bottom:1px solid color-mix(in srgb,var(--ui-line) 70%,var(--ui-muted))}
+}
