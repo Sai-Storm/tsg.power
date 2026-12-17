@@ -1151,11 +1151,13 @@ export const staffIdCards = (staffIds = null) => rpc('staff_id_cards', { p_staff
 export const issueIdCard = (staffId, payload) => rpc('issue_id_card', { p_staff: staffId, p_payload: payload });
 export const myIdCard = () => rpc('my_id_card');
 
-// Pictures (notifications, News & moments): shrunk, then stored in the app's
-// attachments storage. Returns the stored link.
+// Pictures (notifications, News & moments) are stored exactly as chosen, at
+// full quality, in the app's attachments storage. Returns the stored link.
+export const PICTURE_MAX_MB = 50;   // storage limit per file
 export async function uploadPicture(file) {
-  const { shrinkPicture } = await import('../lib/imageResize.js');
-  return uploadFile(await shrinkPicture(file));
+  if (!file || !/^image\//.test(file.type)) throw new Error('Choose a picture (JPG, PNG, WebP or HEIC).');
+  if (file.size > PICTURE_MAX_MB * 1024 * 1024) throw new Error(`“${file.name}” is larger than ${PICTURE_MAX_MB} MB. Choose a smaller picture.`);
+  return uploadFile(file);
 }
 
 // News & moments: everyone reads, the admin posts.

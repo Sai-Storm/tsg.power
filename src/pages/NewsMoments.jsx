@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight, ImagePlus, Megaphone, Newspaper, Pencil, Pin, PinOff, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
-import { deleteNews, listNews, publishNews, resolveAttachmentUrl, uploadPicture } from '../api/client.js';
+import { deleteNews, listNews, PICTURE_MAX_MB, publishNews, resolveAttachmentUrl, uploadPicture } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { isAdminRole } from '../lib/roles.js';
@@ -92,11 +92,15 @@ function Composer({ post, onClose, onSaved, notify }) {
   useEffect(() => () => latest.current.forEach(item => item.preview && URL.revokeObjectURL(item.preview)), []);
 
   const add = event => {
-    const files = [...(event.target.files || [])].filter(file => /^image\//.test(file.type));
+    const chosen = [...(event.target.files || [])].filter(file => /^image\//.test(file.type));
     event.target.value = '';
+    const tooBig = chosen.filter(file => file.size > PICTURE_MAX_MB * 1024 * 1024);
+    const files = chosen.filter(file => !tooBig.includes(file));
     const room = MAX_PICTURES - pictures.length;
-    if (files.length > room) setError(`Up to ${MAX_PICTURES} pictures per post. ${room > 0 ? `Only the first ${room} were added.` : ''}`);
-    else setError('');
+    const problems = [];
+    if (tooBig.length) problems.push(`${tooBig.map(file => file.name).join(', ')} ${tooBig.length === 1 ? 'is' : 'are'} larger than ${PICTURE_MAX_MB} MB and ${tooBig.length === 1 ? 'was' : 'were'} not added.`);
+    if (files.length > room) problems.push(`Up to ${MAX_PICTURES} pictures per post.${room > 0 ? ` Only the first ${room} were added.` : ''}`);
+    setError(problems.join(' '));
     setPictures(old => [...old, ...files.slice(0, Math.max(room, 0)).map(file => ({ file, preview: URL.createObjectURL(file) }))]);
   };
   const remove = index => setPictures(old => {

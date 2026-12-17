@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, ImagePlus, Mail, Search, Send, Trash2, X } from 'lucide-react';
-import { apiRequest, uploadPicture } from '../../api/client.js';
+import { apiRequest, PICTURE_MAX_MB, uploadPicture } from '../../api/client.js';
 
 // Admin writes one message and sends it to all staff, everyone, or chosen
 // people: in the app, by email, or both.
@@ -29,7 +29,7 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
     event.target.value = '';
     if (!file) return;
     if (!/^image\//.test(file.type)) { setPictureError('Choose a picture (JPG, PNG or WebP).'); return; }
-    if (file.size > 15 * 1024 * 1024) { setPictureError('That picture is too large (over 15 MB).'); return; }
+    if (file.size > PICTURE_MAX_MB * 1024 * 1024) { setPictureError(`That picture is larger than ${PICTURE_MAX_MB} MB.`); return; }
     setPictureError('');
     setPicture(file);
   };
