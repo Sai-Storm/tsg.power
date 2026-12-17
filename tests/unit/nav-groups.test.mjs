@@ -7,8 +7,8 @@ const shape = role => navGroups(navigation, role).map(entry => (entry.group ? `$
 
 test('admin side menu: Dashboard, then groups with their pages', () => {
   const menu = shape('Admin');
-  assert.equal(menu[0], 'Dashboard');
-  assert.deepEqual(menu.slice(1).map(line => line.split(':')[0]), ['Work', 'Finance', 'People & HR', 'Assets & stock', 'Reports', 'System']);
+  assert.deepEqual(menu.slice(0, 2), ['Dashboard', 'News & moments']);
+  assert.deepEqual(menu.slice(2).map(line => line.split(':')[0]), ['Work', 'Finance', 'People & HR', 'Assets & stock', 'Reports', 'System']);
   assert.match(menu.find(line => line.startsWith('People & HR')), /Staff management, Account management, Salary management, Leave, OT & bonus/);
 });
 
@@ -17,7 +17,7 @@ test('staff side menu has no admin pages and no empty groups', () => {
   assert.deepEqual(entries.filter(entry => entry.group).map(entry => entry.group), ['Work', 'My money', 'People & HR', 'System']);
   const labels = entries.flatMap(entry => entry.items?.map(item => item.label) || [entry.label]);
   for (const page of ['Staff management', 'Account management', 'Settings', 'Cash board', 'Recycle bin']) assert.ok(!labels.includes(page), page);
-  for (const page of ['My advances', 'My salary', 'Leave, OT & bonus', 'My profile', 'Notifications']) assert.ok(labels.includes(page), page);
+  for (const page of ['News & moments', 'My advances', 'My salary', 'Leave, OT & bonus', 'My profile', 'Notifications']) assert.ok(labels.includes(page), page);
   assert.ok(entries.every(entry => !entry.group || entry.items.length));
 });
 

@@ -1,7 +1,8 @@
-import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp, CalendarClock, Banknote } from 'lucide-react';
+import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp, CalendarClock, Banknote, Megaphone } from 'lucide-react';
 
 export const navigation = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard, roles: ['Admin', 'Finance', 'Staff'] },
+  { label: 'News & moments', path: '/news', icon: Megaphone, roles: ['Admin', 'Finance', 'Staff'] },
   { section: 'Work', icon: BriefcaseBusiness, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Customers', path: '/customers', icon: UsersRound, roles: ['Finance', 'Staff'] },
   { label: 'Quotations', path: '/quotations', icon: FileText, roles: ['Finance', 'Staff'] },

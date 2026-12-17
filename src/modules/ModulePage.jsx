@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench } from 'lucide-react';
+import { Activity, BarChart3, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench, Image as PictureIcon } from 'lucide-react';
 import { apiRequest, exportModule, setAccountShortName } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
@@ -481,6 +481,7 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
                 return <td key={ci} data-label={info.columns[ci]} className={kind}>
                   {status ? <Status value={value} />
                     : ci === 0 && slug === 'accounts' ? <div className="record-user">{avatar ? <img className="record-avatar" src={avatar} alt="" /> : <span className="record-avatar record-avatar-fallback">{initials(value)}</span>}<b className="record-link">{value}</b></div>
+                    : ci === 0 && slug === 'notifications' && row._record?.image_url ? <b className="record-link note-has-picture"><PictureIcon size={15} aria-label="Has a picture" />{value}</b>
                     : ci === 0 ? <b className="record-link">{value}</b>
                     : LONG_TEXT.test(info.columns[ci]) && value !== '—' ? <MoreText lines={2}>{value}</MoreText> : value}
                 </td>;

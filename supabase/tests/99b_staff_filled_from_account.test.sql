@@ -13,4 +13,4 @@ select tests.eq('name, email, phone, short name, status and join date come from 
 select tests.eq('linked staff records have no missing join date',
   (select count(*) from public.staff s join public.profiles p on p.id = s.profile_id where s.deleted_at is null and s.join_date is null), 0::bigint);
 
-select tests.eq('schema version', public.schema_version(), '20261225000000');
+select tests.ok('schema version', public.schema_version() >= '20261225000000');

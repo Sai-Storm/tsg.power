@@ -162,3 +162,15 @@ html[data-theme="dark"] .auth-mobile-logo,html[data-theme="dark"] .auth-logo-alw
 /* Keep the floating T inside its ring. */
 .auth-mark-stage .auth-brand-mark{width:70%}
 .auth-mark-ring{inset:-6%}
+
+/* Floating labels on sign-in, forgot and reset password: the label sits in the
+   empty box and moves up when you click in or type. */
+.auth-field{position:relative;padding-top:26px;gap:6px}
+.auth-field>label,.auth-field>.auth-label-row{position:absolute;top:0;left:0;right:0;z-index:1}
+.auth-field>label,.auth-field>.auth-label-row>label{justify-self:start;width:max-content;transform-origin:left top;transition:transform .18s ease,color .18s ease;cursor:text}
+.auth-field:not(:focus-within):has(input:placeholder-shown)>label,
+.auth-field:not(:focus-within):has(input:placeholder-shown)>.auth-label-row>label{transform:translate(15px,40px) scale(1.08);font-weight:500;color:var(--auth-muted,#8a9bb0)}
+.auth-field:focus-within>label,.auth-field:focus-within>.auth-label-row>label{color:var(--auth-accent,#3b82f6)}
+.auth-field:not(:focus-within) input::placeholder{color:transparent}
+.auth-field input::placeholder{transition:color .18s ease}
+@media (prefers-reduced-motion:reduce){.auth-field>label,.auth-field>.auth-label-row>label{transition:none}}

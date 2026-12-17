@@ -411,6 +411,7 @@ async function sendNotification(payload = {}) {
   const result = await rpc('send_admin_notification', {
     p_users: ids, p_title: title, p_details: String(payload.details || '').trim() || null,
     p_related: String(payload.related_to || '').trim() || null, p_in_app: inApp, p_email: byEmail,
+    p_image: payload.image_url || null,
   });
   const delivery = result.email > 0 ? await deliverBatch(result.batch) : null;
   return { sent: result.people, ...result, delivery };
@@ -1149,6 +1150,22 @@ export const confirmOvertime = (id, payload = {}) => rpc('confirm_overtime', { p
 export const staffIdCards = (staffIds = null) => rpc('staff_id_cards', { p_staff: staffIds });
 export const issueIdCard = (staffId, payload) => rpc('issue_id_card', { p_staff: staffId, p_payload: payload });
 export const myIdCard = () => rpc('my_id_card');
+
+// Pictures (notifications, News & moments): shrunk, then stored in the app's
+// attachments storage. Returns the stored link.
+export async function uploadPicture(file) {
+  const { shrinkPicture } = await import('../lib/imageResize.js');
+  return uploadFile(await shrinkPicture(file));
+}
+
+// News & moments: everyone reads, the admin posts.
+export async function listNews() {
+  const { data, error } = await supabase.from('v_news_posts').select('*').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(200);
+  if (error) throw new Error(errorMessage(error));
+  return data || [];
+}
+export const publishNews = post => rpc('publish_news', { p_post: post });
+export const deleteNews = id => rpc('delete_news', { p_id: id });
 export const removeHr = (kind, id, reason) => rpc('remove_hr_record', { p_kind: kind, p_id: id, p_reason: reason || null });
 export const shortNameAvailable = (shortName, staffId = null) => rpc('short_name_available', { p_short: shortName, p_staff: staffId });
 export const setAccountShortName = (profileId, shortName) => rpc('set_account_short_name', { p_profile: profileId, p_short: shortName });

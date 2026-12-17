@@ -6,7 +6,7 @@ import './attachments.css';
 
 // Fields that hold uploaded files (receipts, photos, evidence, signatures…).
 const FILE_KEY = /receipt|attachment|photo|image|picture|evidence|document|signature|proof|file/i;
-const LABELS = { receipt_file: 'Receipt', attachment: 'Attachment', attachments: 'Attachments', acceptance_evidence: 'Acceptance evidence', customer_signature: 'Customer signature', technician_signature: 'Technician signature', photos: 'Photos', documents: 'Documents' };
+const LABELS = { image_url: 'Picture', receipt_file: 'Receipt', attachment: 'Attachment', attachments: 'Attachments', acceptance_evidence: 'Acceptance evidence', customer_signature: 'Customer signature', technician_signature: 'Technician signature', photos: 'Photos', documents: 'Documents' };
 const label = key => LABELS[key] || key.replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
 
 export const looksLikeFile = value => {

@@ -17,6 +17,8 @@ import { isAdminRole, isFinanceRole } from './lib/roles.js';
 import { useSchemaCheck, useUnreadCount } from './lib/useAppStatus.js';
 import { flushOfflineDrafts } from './lib/offlineDrafts.js';
 import { useScrollReveal } from './lib/useScrollReveal.js';
+import { useBellRing } from './lib/bell.js';
+import { startFloatLabels } from './lib/floatLabels.js';
 
 // App shell: sign-in, sidebar, top bar and routes. Each page is loaded only
 // when it is first opened, so the first visit downloads far less code.
@@ -33,6 +35,7 @@ const ManagementReport = lazy(() => import('./pages/ManagementReport.jsx'));
 const DataImport = lazy(() => import('./pages/DataImport.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
+const NewsMoments = lazy(() => import('./pages/NewsMoments.jsx'));
 const MySalary = lazy(() => import('./pages/MySalary.jsx'));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
 const MyIdCardDialog = lazy(() => import('./components/IdCardDialog.jsx').then(module => ({ default: module.MyIdCardDialog })));
@@ -136,6 +139,8 @@ export default function App() {
     return () => window.removeEventListener('online', sync);
   }, [user?.id]);
   const unread = useUnreadCount(user);
+  const bellRinging = useBellRing(unread);
+  useEffect(() => startFloatLabels(document.body), []);
   const schemaProblem = useSchemaCheck(user);
   useScrollReveal(pageRef, `${location.pathname}|${user?.id || ''}`);
   useEffect(() => {
@@ -218,7 +223,7 @@ export default function App() {
         </div>
         <div className="topbar-right">
           <div className="today-label"><span className="today-dot" />System operational</div>
-          <Link to="/notifications" className="top-icon" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Bell size={19} />{unread > 0 && <i className="top-count">{unreadLabel}</i>}</Link>
+          <Link to="/notifications" className={`top-icon bell-icon${bellRinging ? ' ringing' : ''}${unread > 0 ? ' has-unread' : ''}`} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Bell size={19} />{unread > 0 && <i className="top-count">{unreadLabel}</i>}</Link>
           <button className="top-icon theme-toggle" onClick={() => setTheme(current => (current === 'dark' ? 'light' : 'dark'))} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
           <div className="top-divider" />
           <button className="profile-button" onClick={logout} title="Sign out">
@@ -258,6 +263,7 @@ export default function App() {
             <Route path="/company-setup" element={<Navigate to="/settings" replace />} />
             <Route path="/leave-overtime" element={<LeaveOvertime user={user} notify={notify} />} />
             <Route path="/my-salary" element={<MySalary />} />
+            <Route path="/news" element={<NewsMoments user={user} notify={notify} />} />
             <Route path="*" element={<ModuleRoute user={user} notify={notify} />} />
           </Routes>
         </Suspense>

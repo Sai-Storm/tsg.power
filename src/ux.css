@@ -193,3 +193,42 @@ small.field-error { font-weight: 600; }
   .reveal,.reveal.revealed{opacity:1;transform:none;transition:none}
 }
 @media print{.page-transition{animation:none}.reveal{opacity:1!important;transform:none!important}}
+
+/* ---- Floating labels (see src/lib/floatLabels.js) ------------------------------- */
+/* The label text sits inside the empty box and floats above it on focus or
+   once there is a value. The original text is hidden (font-size 0) and drawn
+   again by ::before from data-fl-text. */
+label[data-fl]{position:relative;display:flex;flex-direction:column;gap:0;padding-top:19px;font-size:0;line-height:0;min-width:0}
+label[data-fl]>:has(~ :is(input,select,textarea)){display:none}
+label[data-fl]>:is(input,select,textarea){font-size:15px;line-height:1.35;min-height:46px;margin:0}
+label[data-fl]>:is(input,select,textarea)~*{font-size:12.5px;line-height:1.45;margin-top:5px}
+label[data-fl]::before{content:attr(data-fl-text);position:absolute;left:13px;top:32px;max-width:calc(100% - 30px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font-size:14.5px;line-height:20px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ui-muted,#6b7a8c);pointer-events:none;
+  transition:top .18s ease,left .18s ease,font-size .18s ease,color .18s ease,line-height .18s ease}
+label[data-fl]:is([data-fl-up],:focus-within,:has(>:is(input,textarea):not(:placeholder-shown)))::before{top:0;left:2px;font-size:12px;line-height:16px;font-weight:650;letter-spacing:.01em}
+label[data-fl]:focus-within::before{color:var(--ui-accent,#2f6fe4)}
+label[data-fl]:not(:focus-within)>:is(input,textarea)::placeholder{color:transparent}
+label[data-fl]>:is(input,textarea)::placeholder{transition:color .18s ease}
+label[data-fl]>:is(input,select,textarea):focus{outline:none;border-color:var(--ui-accent,#2f6fe4)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent,#2f6fe4) 18%,transparent)!important}
+@media (max-width:720px){label[data-fl]>:is(input,select,textarea){font-size:16px}}   /* 16px: phones do not zoom in */
+@media (prefers-reduced-motion:reduce){label[data-fl]::before{transition:none}}
+
+/* ---- Notification bell rings when something new arrives ---------------------- */
+.bell-icon>svg{transform-origin:50% 8%}
+.bell-icon.ringing>svg{animation:bell-ring 1.4s cubic-bezier(.36,.07,.19,.97)}
+.bell-icon.ringing .top-count{animation:bell-count-pop .5s ease-out}
+@keyframes bell-ring{0%{transform:rotate(0)}8%{transform:rotate(22deg)}18%{transform:rotate(-20deg)}28%{transform:rotate(16deg)}38%{transform:rotate(-13deg)}48%{transform:rotate(9deg)}58%{transform:rotate(-6deg)}68%{transform:rotate(3deg)}78%,100%{transform:rotate(0)}}
+@keyframes bell-count-pop{0%{transform:scale(.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.bell-icon.ringing>svg,.bell-icon.ringing .top-count{animation:none}}
+
+/* Picture in "Send notification" */
+.send-note-picture{display:flex;flex-direction:column;gap:8px}
+.send-note-picture-title{font-size:13px;font-weight:650;color:var(--ui-muted)}
+.send-note-picture .file-pick{align-self:flex-start}
+.send-note-picture figure{margin:0;border:1px solid var(--ui-line);border-radius:12px;overflow:hidden}
+.send-note-picture img{display:block;width:100%;max-height:240px;object-fit:cover}
+.send-note-picture figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;font-size:13px;color:var(--ui-muted)}
+.send-note-picture figcaption button{display:inline-flex;align-items:center;gap:4px}
+.note-has-picture{display:inline-flex;align-items:center;gap:6px}
+.note-has-picture svg{flex:none;color:var(--ui-accent)}
+.app-shell .file-pick:has(>input[type=file]){flex-direction:row;align-items:center;justify-content:center;gap:7px;height:38px;min-height:0;padding:0 14px;cursor:pointer}

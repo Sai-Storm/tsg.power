@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Mail, Search, Send, X } from 'lucide-react';
-import { apiRequest } from '../../api/client.js';
+import { Bell, ImagePlus, Mail, Search, Send, Trash2, X } from 'lucide-react';
+import { apiRequest, uploadPicture } from '../../api/client.js';
 
 // Admin writes one message and sends it to all staff, everyone, or chosen
 // people: in the app, by email, or both.
@@ -14,6 +14,35 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
   const [relatedTo, setRelatedTo] = useState('');
   const [inApp, setInApp] = useState(true);
   const [byEmail, setByEmail] = useState(true);
+  const [picture, setPicture] = useState(null);       // File chosen by the admin
+  const [preview, setPreview] = useState('');
+  const [sending, setSending] = useState(false);
+  const [pictureError, setPictureError] = useState('');
+  useEffect(() => {
+    if (!picture) { setPreview(''); return undefined; }
+    const url = URL.createObjectURL(picture);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [picture]);
+  const choosePicture = event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { setPictureError('Choose a picture (JPG, PNG or WebP).'); return; }
+    if (file.size > 15 * 1024 * 1024) { setPictureError('That picture is too large (over 15 MB).'); return; }
+    setPictureError('');
+    setPicture(file);
+  };
+  const send = async () => {
+    setSending(true);
+    setPictureError('');
+    try {
+      const imageUrl = picture ? await uploadPicture(picture) : null;
+      await onConfirm({ notification: { audience, recipients: audience === 'people' ? chosen : [], title: title.trim(), details: details.trim(), related_to: relatedTo.trim(), in_app: inApp, email: byEmail, image_url: imageUrl } });
+    } catch (error) {
+      setPictureError(error.message || 'Could not upload the picture.');
+    } finally { setSending(false); }
+  };
 
   const people = useQuery({
     queryKey: ['notification-recipients'],
@@ -69,6 +98,13 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
         <label className="wide-field">Message
           <textarea rows={4} value={details} maxLength={1000} onChange={event => setDetails(event.target.value)} placeholder="Details (optional)" />
         </label>
+        <div className="wide-field send-note-picture">
+          <span className="send-note-picture-title">Picture <small>(optional)</small></span>
+          {preview
+            ? <figure><img src={preview} alt="Picture to send" /><figcaption>{picture?.name}<button type="button" className="row-action-danger" onClick={() => setPicture(null)}><Trash2 size={14} />Remove</button></figcaption></figure>
+            : <label className="secondary-button file-pick"><ImagePlus size={16} />Add a picture<input type="file" accept="image/*" onChange={choosePicture} hidden /></label>}
+          {pictureError && <p className="send-note-error" role="alert">{pictureError}</p>}
+        </div>
         <label className="wide-field">Related to
           <input value={relatedTo} maxLength={80} onChange={event => setRelatedTo(event.target.value)} placeholder="e.g. TSG003 or Advance ADV-2026-0002 (optional)" />
         </label>
@@ -76,9 +112,8 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
 
       <div className="modal-footer">
         <button className="secondary-button" onClick={onClose}>Cancel</button>
-        <button className="primary-button" disabled={!canSend}
-          onClick={() => onConfirm({ notification: { audience, recipients: audience === 'people' ? chosen : [], title: title.trim(), details: details.trim(), related_to: relatedTo.trim(), in_app: inApp, email: byEmail } })}>
-          <Send size={15} />Send to {count} {count === 1 ? 'person' : 'people'}
+        <button className="primary-button" disabled={!canSend || sending} onClick={send}>
+          <Send size={15} />{sending ? (picture ? 'Uploading picture…' : 'Sending…') : `Send to ${count} ${count === 1 ? 'person' : 'people'}`}
         </button>
       </div>
     </section>
