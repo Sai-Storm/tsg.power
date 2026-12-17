@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './shell.css';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -16,6 +16,7 @@ import { initialUser, oauthErrorFromUrl } from './lib/session.js';
 import { isAdminRole, isFinanceRole } from './lib/roles.js';
 import { useSchemaCheck, useUnreadCount } from './lib/useAppStatus.js';
 import { flushOfflineDrafts } from './lib/offlineDrafts.js';
+import { useScrollReveal } from './lib/useScrollReveal.js';
 
 // App shell: sign-in, sidebar, top bar and routes. Each page is loaded only
 // when it is first opened, so the first visit downloads far less code.
@@ -52,6 +53,7 @@ export default function App() {
   const [welcome, setWelcome] = useState(null);
   const [globalSearch, setGlobalSearch] = useState('');
   const [idCardOpen, setIdCardOpen] = useState(false);
+  const pageRef = useRef(null);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('tsg-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } });
   const location = useLocation();
   const navigate = useNavigate();
@@ -135,6 +137,7 @@ export default function App() {
   }, [user?.id]);
   const unread = useUnreadCount(user);
   const schemaProblem = useSchemaCheck(user);
+  useScrollReveal(pageRef, `${location.pathname}|${user?.id || ''}`);
   useEffect(() => {
     let active = true;
     const redirectError = oauthErrorFromUrl();
@@ -236,6 +239,7 @@ export default function App() {
               : <span>The system is being updated. Some pages may not work until an admin finishes the update.</span>}
           </div>
         </div>}
+        <div className="page-transition" key={location.pathname} ref={pageRef}>
         <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={<Dashboard user={user} />} />
@@ -257,6 +261,7 @@ export default function App() {
             <Route path="*" element={<ModuleRoute user={user} notify={notify} />} />
           </Routes>
         </Suspense>
+        </div>
         <footer className="page-footer"><span>© 2026 TSG Power Engineering</span><span>Secure operations <ShieldCheck size={13} /></span></footer>
       </div>
     </main>

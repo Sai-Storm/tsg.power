@@ -179,3 +179,17 @@ small.field-error { font-weight: 600; }
   html[data-theme] .app-shell .data-table thead :is(th,td)+:is(th,td){border-left-color:color-mix(in srgb,var(--ui-line) 70%,var(--ui-muted))}
   html[data-theme] .app-shell .data-table thead th{border-bottom:1px solid color-mix(in srgb,var(--ui-line) 70%,var(--ui-muted))}
 }
+
+/* ---- Motion: pages slide and fade in; cards fade up while scrolling -------------- */
+/* No fill-mode: once finished nothing stays on the element, so pop-ups and
+   sticky table parts inside the page keep working. */
+.app-shell .page-content{overflow-x:clip}
+.page-transition{animation:page-slide-in .34s cubic-bezier(.22,.8,.32,1)}
+@keyframes page-slide-in{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+.reveal{opacity:0;transform:translateY(22px)}
+.reveal.revealed{opacity:1;transform:none;transition:opacity .55s ease-out,transform .55s cubic-bezier(.22,.8,.32,1)}
+@media (prefers-reduced-motion:reduce){
+  .page-transition{animation:none}
+  .reveal,.reveal.revealed{opacity:1;transform:none;transition:none}
+}
+@media print{.page-transition{animation:none}.reveal{opacity:1!important;transform:none!important}}
