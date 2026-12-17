@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client.js';
 import { initials } from '../lib/records.js';
 import AlertSettings from '../components/AlertSettings.jsx';
+import { confirmDialog } from '../components/AskDialog.jsx';
 
 export default function ProfilePage({ user, notify }) {
   const [name, setName] = useState(user.name || '');
@@ -44,6 +45,24 @@ export default function ProfilePage({ user, notify }) {
     username.trim().length < 3 ||
     Boolean(photoError) ||
     (password !== '' && (password.length < 10 || password !== passwordConfirm));
+  // Remove photo takes effect straight away (no need to press Save profile).
+  const removePhoto = async () => {
+    if (!user.avatar) { setAvatar(''); setPhotoError(''); return; }   // a new, unsaved picture: just drop it
+    if (!await confirmDialog('Remove your profile picture? Your initials will show instead.', { title: 'Remove profile picture', confirmLabel: 'Remove', tone: 'danger' })) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/users/${encodeURIComponent(user.id)}`, { method: 'PUT', body: JSON.stringify({ avatar: '' }) });
+      setAvatar('');
+      setPhotoError('');
+      sessionStorage.setItem('tsg_user', JSON.stringify({ ...user, avatar: '' }));
+      window.dispatchEvent(new Event('tsg-user-updated'));
+      notify('Profile picture removed.');
+    } catch (error) {
+      notify(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -152,14 +171,7 @@ export default function ProfilePage({ user, notify }) {
               <span className="account-photo-preview">
                 <img src={avatar} alt="Profile preview" />
               </span>
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => {
-                  setAvatar('');
-                  setPhotoError('');
-                }}
-              >
+              <button type="button" className="secondary-button" disabled={busy} onClick={removePhoto}>
                 Remove photo
               </button>
             </div>
