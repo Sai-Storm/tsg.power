@@ -72,7 +72,7 @@ const WRITE_COLUMNS = {
   advances: ['staff_id', 'job_id', 'date', 'due_date', 'amount', 'purpose', 'claimed', 'status', 'issued_on', 'issued_by', 'settled_at'],
   'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
   'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
-  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact'],
+  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth'],
   salary: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   salaries: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   users: ['name', 'username', 'avatar', 'phone', 'role', 'is_active'],
@@ -181,7 +181,7 @@ const PRINT_COLUMNS = {
   'cash-book': ['date', 'source', 'reference', 'job_order', 'party', 'description', 'cash_in', 'cash_out', 'balance'],
   'staff-claims': ['claim', 'staff_name', 'date', 'job_order', 'purpose', 'claimed', 'approved', 'to_pay', 'status'],
   'cash-entries': ['number', 'type', 'date', 'account', 'counterparty', 'job_order', 'amount', 'method', 'status', 'description'],
-  staff: ['staff_member', 'employee_id', 'designation', 'phone', 'email', 'active_jobs', 'status'],
+  staff: ['staff_member', 'employee_id', 'designation', 'age', 'phone', 'email', 'active_jobs', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'net_pay', 'paid_on', 'status'],
   salaries: ['voucher', 'staff_member', 'salary_month', 'net_pay', 'paid_on', 'status'],
   accounts: ['user', 'username', 'role', 'last_login', 'created', 'status'],
@@ -198,7 +198,7 @@ const EXCEL_COLUMNS = {
   'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks'],
   advances: ['advance', 'staff_name', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
   'my-advances': ['advance', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
-  staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'blood_group', 'emergency_contact', 'active_jobs', 'status'],
+  staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'date_of_birth', 'age', 'blood_group', 'emergency_contact', 'active_jobs', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
   salaries: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
   accounts: ['user', 'short_name', 'username', 'email', 'phone', 'role', 'last_login', 'created', 'status'],
@@ -574,7 +574,7 @@ export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of'];
 
-const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at,blood_group,emergency_contact';
+const STAFF_RETURN_COLUMNS = 'id,employee_id,name,short_name,phone,email,designation,join_date,status,profile_id,created_at,updated_at,blood_group,emergency_contact,date_of_birth';
 const returnColumns = resource => (resource === 'staff' ? STAFF_RETURN_COLUMNS : '*');
 
 async function insertResource(resource, payload) {
@@ -1155,6 +1155,10 @@ export const confirmOvertime = (id, payload = {}) => rpc('confirm_overtime', { p
 export const staffIdCards = (staffIds = null) => rpc('staff_id_cards', { p_staff: staffIds });
 export const issueIdCard = (staffId, payload) => rpc('issue_id_card', { p_staff: staffId, p_payload: payload });
 export const myIdCard = () => rpc('my_id_card');
+
+// Birthday cards: today's (everyone) and any staff member's (admin).
+export const todaysBirthdays = () => rpc('todays_birthdays');
+export const staffBirthdayCard = staffId => rpc('staff_birthday_card', { p_staff: staffId });
 
 // Pictures (notifications, News & moments) are stored exactly as chosen, at
 // full quality, in the app's attachments storage. Returns the stored link.

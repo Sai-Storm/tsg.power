@@ -132,3 +132,13 @@ export function lookupOptions(resource, response, field = {}) {
 
 export const initials = (name = '') => name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
 export const rowAvatar = row => row?._record?.avatar || row?._record?.profile_picture || '';
+
+/** Whole years from a date of birth (YYYY-MM-DD) to today; null when unknown. */
+export function ageFrom(birth, today = new Date()) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(birth || ''));
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  let age = today.getFullYear() - year;
+  if (today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day)) age -= 1;
+  return age >= 0 && age < 130 ? age : null;
+}

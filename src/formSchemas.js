@@ -285,6 +285,8 @@ export const formSchemas = {
     text('designation', 'Designation', true),
     text('short_name', 'Short name for job numbers (leave empty: initials, e.g. Ngwe Phyo = NP)'),
     date('join_date', 'Join date'),
+    date('date_of_birth', 'Date of birth (for age and birthday card)'),
+    { key: 'age', label: 'Age', type: 'readonly', placeholder: 'Worked out from the date of birth' },
     select('blood_group', 'Blood group (ID card)', ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']),
     text('emergency_contact', 'Emergency contact (ID card), e.g. Daw Mya · 09 123456789'),
     money('salary', 'Salary'),

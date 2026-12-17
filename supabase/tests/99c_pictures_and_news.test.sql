@@ -65,4 +65,4 @@ select public.delete_news((select id from posted));
 select tests.eq('the admin can remove a post', (select count(*) from public.news_posts where id = (select id from posted)), 0::bigint);
 reset role;
 
-select tests.eq('schema version', public.schema_version(), '20261226000000');
+select tests.ok('schema version', public.schema_version() >= '20261226000000');

@@ -36,6 +36,7 @@ const DataImport = lazy(() => import('./pages/DataImport.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
 const NewsMoments = lazy(() => import('./pages/NewsMoments.jsx'));
+const BirthdayHost = lazy(() => import('./components/BirthdayCard.jsx').then(module => ({ default: module.BirthdayHost })));
 const MySalary = lazy(() => import('./pages/MySalary.jsx'));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
 const MyIdCardDialog = lazy(() => import('./components/IdCardDialog.jsx').then(module => ({ default: module.MyIdCardDialog })));
@@ -252,6 +253,7 @@ export default function App() {
               : <span>The system is being updated. Some pages may not work until an admin finishes the update.</span>}
           </div>
         </div>}
+        <Suspense fallback={null}><BirthdayHost user={user} showBanner={location.pathname === '/'} notify={notify} /></Suspense>
         <div className="page-transition" key={location.pathname} ref={pageRef}>
         <Suspense fallback={<PageLoading />}>
           <Routes>

@@ -6,7 +6,7 @@ import { formSchemas } from '../../formSchemas.js';
 import FormField, { readFormValues } from '../../components/FormField.jsx';
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
 import RecordDocuments from '../../components/RecordDocuments.jsx';
-import { initials, lookupOptions, lookupRecords, rowAvatar, toDisplayRow } from '../../lib/records.js';
+import { ageFrom, initials, lookupOptions, lookupRecords, rowAvatar, toDisplayRow } from '../../lib/records.js';
 import { canPrintDocument, documentLabel, printRecordDetails, printRecordDocument } from '../../lib/print.js';
 
 // The general-purpose record dialog: view, create, edit, delete, plus the
@@ -108,6 +108,14 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
   // Due dates with two options: automatic (base date + days from Settings,
   // 14 by default) or a manual date. Invoices: payment due date; advances:
   // expected settlement date.
+  // Age follows the date of birth as it is typed (Staff management).
+  const hasAgeField = isSchemaForm && formFields.some(field => field.key === 'age');
+  useEffect(() => {
+    if (!hasAgeField) return;
+    const age = ageFrom(fieldValues.date_of_birth);
+    const text = age === null ? '' : `${age} years`;
+    if (text !== (fieldValues.age || '')) setField('age', text);
+  }, [hasAgeField, fieldValues.date_of_birth]);
   const dueRule = isSchemaForm ? DUE_RULES[dialog.module] : null;
   const dueDaysQuery = useQuery({ queryKey: ['setting-values', dueRule?.setting], queryFn: () => settingValues([dueRule.setting]), enabled: Boolean(dueRule), staleTime: 60_000 });
   const settingDueDays = Number.parseInt(dueDaysQuery.data?.[dueRule?.setting], 10);
