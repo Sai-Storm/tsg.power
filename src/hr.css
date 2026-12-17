@@ -47,3 +47,13 @@
 .idcard-mine{width:min(720px,96vw)}
 .idcard-mine .modal-header{margin-bottom:0}
 .idcard-mine .idcard-panel{margin-top:0;border:0;box-shadow:none;padding:4px 0 0}
+
+/* Settings > Company & lists */
+.settings-wide{grid-column:1/-1}
+.settings-other{display:flex;gap:6px;align-items:flex-end}
+.settings-other .hr-field{flex:1;min-width:0}
+.settings-other .ins-btn{height:44px}
+
+.hr-savebar .settings-updated{margin-right:auto;align-self:center;font-size:12px;opacity:.7}
+.hr-savebar:has(.settings-updated){gap:12px;align-items:center}
+[data-theme="dark"] .hr-savebar{background:none}

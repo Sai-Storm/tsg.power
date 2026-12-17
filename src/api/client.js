@@ -1141,6 +1141,21 @@ export async function saveBirthdaySettings(settings) {
   await must(requireSupabase().from('settings').upsert(rows, { onConflict: 'key' }));
 }
 
+/** Settings > Company & lists: every setting that has no screen of its own. */
+export async function generalSettings() {
+  const rows = await must(requireSupabase().from('v_settings').select('key,setting,value,last_updated_by,updated').order('setting'));
+  return (rows || []).filter(row => !MANAGED_SETTINGS.includes(row.key));
+}
+
+/** Saves { key: value } pairs; labels are used for settings that do not exist yet. */
+export async function saveGeneralSettings(values, labels = {}) {
+  const me = await currentUserId();
+  const rows = Object.entries(values).map(([key, value]) => ({
+    key, label: labels[key] || key.replaceAll('_', ' ').replace(/^\S/, letter => letter.toUpperCase()), value: String(value ?? '').trim(), updated_by: me,
+  }));
+  if (rows.length) await must(requireSupabase().from('settings').upsert(rows, { onConflict: 'key' }));
+}
+
 export async function saveSettingValues(values) {
   const me = await currentUserId();
   for (const [key, value] of Object.entries(values)) {

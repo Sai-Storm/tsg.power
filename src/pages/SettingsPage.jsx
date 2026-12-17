@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Cake, Hash, Landmark, Save, SlidersHorizontal } from 'lucide-react';
-import { listBanks, saveBank, saveSettingValues, settingValues } from '../api/client.js';
-import ModulePage from '../modules/ModulePage.jsx';
+import { Building2, Cake, Hash, Landmark, ListChecks, Plus, Save, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { generalSettings, listBanks, saveBank, saveGeneralSettings, saveSettingValues, settingValues } from '../api/client.js';
 import { BirthdayCardSettings } from '../components/BirthdayCard.jsx';
 import '../insights.css';
 import '../hr.css';
@@ -37,6 +36,7 @@ const LISTS = [
 const KEYS = [...PREFIXES.map(p => p[0]), ...RULES.map(r => r[0]), ...LISTS.map(l => l[0])];
 
 const HEADINGS = {
+  company: ['Company & lists', 'Your company details, the default tax rate and the dropdown lists people pick from.'],
   numbering: ['Numbering & rules', 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'],
   banks: ['Banks', 'Bank names staff choose from when they record cash, bank and customer receipts.'],
   birthday: ['Birthday card', 'The wishes, colours and layout of the card each staff member gets on their birthday.'],
@@ -49,15 +49,116 @@ export default function SettingsPage({ user, notify }) {
       {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['birthday', 'Birthday card', Cake]].map(([key, label, Icon]) =>
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
-    {tab === 'company' && <ModulePage user={user} notify={notify} />}
-    {tab !== 'company' && <div className="ins-root">
+    <div className="ins-root">
       <div className="page-heading ins-heading">
         <div><div className="eyebrow">SETTINGS</div><h1>{HEADINGS[tab][0]}</h1><p>{HEADINGS[tab][1]}</p></div>
       </div>
+      {tab === 'company' && <CompanySettings notify={notify} />}
       {tab === 'numbering' && <NumberingRules notify={notify} />}
       {tab === 'banks' && <Banks notify={notify} />}
       {tab === 'birthday' && <BirthdayCardSettings user={user} notify={notify} />}
-    </div>}
+    </div>
+  </>;
+}
+
+// Company & lists: a plain form instead of a table of raw settings.
+const COMPANY_FIELDS = [
+  ['company_name', 'Company name', 'text', 'TSG Power Engineering Co., Ltd.'],
+  ['company_phone', 'Phone', 'tel', 'e.g. 09 123 456 789'],
+  ['company_email', 'Email', 'email', 'e.g. office@tsgpower.com'],
+  ['tax_rate', 'Default tax rate (%)', 'number', '0'],
+  ['company_address', 'Address', 'area', 'Street, township, city'],
+];
+const COMPANY_LISTS = [
+  ['machine_types', 'Machine types'],
+  ['office_expense_types', 'Office expense types'],
+];
+const KNOWN = new Set([...COMPANY_FIELDS, ...COMPANY_LISTS].map(field => field[0]));
+const LABELS = Object.fromEntries([...COMPANY_FIELDS, ...COMPANY_LISTS].map(([key, label]) => [key, label]));
+const keyFrom = label => label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+function CompanySettings({ notify }) {
+  const query = useQuery({ queryKey: ['general-settings'], queryFn: generalSettings });
+  const [values, setValues] = useState({});
+  const [extra, setExtra] = useState({ label: '', value: '' });
+  const [busy, setBusy] = useState(false);
+  const rows = query.data || [];
+  const saved = Object.fromEntries(rows.map(row => [row.key, row.value ?? '']));
+  useEffect(() => { if (query.data) setValues(Object.fromEntries(query.data.map(row => [row.key, row.value ?? '']))); }, [query.data]);
+  const set = (key, value) => setValues(old => ({ ...old, [key]: value }));
+  const others = rows.filter(row => !KNOWN.has(row.key));
+  const latest = rows.filter(row => row.updated).sort((a, b) => String(b.updated).localeCompare(String(a.updated)))[0];
+
+  const save = async () => {
+    const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) => (saved[key] ?? '') !== value));
+    if (!Object.keys(changed).length) { notify?.('Nothing changed.', 'info'); return; }
+    if ('company_name' in changed && !String(changed.company_name).trim()) { notify?.('Enter the company name.', 'error'); return; }
+    if ('tax_rate' in changed && changed.tax_rate !== '' && !(Number(changed.tax_rate) >= 0)) { notify?.('The tax rate must be 0 or more.', 'error'); return; }
+    setBusy(true);
+    const labels = { ...LABELS, ...Object.fromEntries(rows.map(row => [row.key, row.setting])) };
+    try { await saveGeneralSettings(changed, labels); await query.refetch(); notify?.('Company settings saved.'); }
+    catch (error) { notify?.(error.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  const addOther = async event => {
+    event.preventDefault();
+    const key = keyFrom(extra.label);
+    if (!key) { notify?.('Enter a name for the setting.', 'error'); return; }
+    if (rows.some(row => row.key === key) || KNOWN.has(key)) { notify?.('That setting already exists.', 'error'); return; }
+    setBusy(true);
+    try { await saveGeneralSettings({ [key]: extra.value }, { [key]: extra.label.trim() }); setExtra({ label: '', value: '' }); await query.refetch(); notify?.(`${extra.label.trim()} added.`); }
+    catch (error) { notify?.(error.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  const clearOther = row => {
+    set(row.key, '');
+    notify?.(`${row.setting} will be cleared when you save.`, 'info');
+  };
+
+  if (query.isLoading) return <section className="ins-panel"><p className="ins-empty">Loading…</p></section>;
+  if (query.isError) return <section className="ins-panel"><p className="ins-error">{query.error?.message}</p></section>;
+  return <>
+    <section className="ins-panel">
+      <h2 className="ins-title"><Building2 size={16} /> Company details</h2>
+      <div className="hr-grid">
+        {COMPANY_FIELDS.map(([key, label, type, placeholder]) => <label key={key} className={`hr-field${type === 'area' ? ' settings-wide' : ''}`}>{label}
+          {type === 'area'
+            ? <textarea rows={3} value={values[key] ?? ''} placeholder={placeholder} onChange={e => set(key, e.target.value)} />
+            : <input type={type} min={type === 'number' ? '0' : undefined} step={type === 'number' ? 'any' : undefined} value={values[key] ?? ''} placeholder={placeholder} onChange={e => set(key, e.target.value)} />}
+        </label>)}
+      </div>
+    </section>
+    <section className="ins-panel">
+      <h2 className="ins-title"><ListChecks size={16} /> Dropdown lists</h2>
+      <p className="ins-hint">Write one item per line. Payment methods, expense categories and leave types are under Numbering &amp; rules.</p>
+      <div className="hr-grid">
+        {COMPANY_LISTS.map(([key, label]) => {
+          const count = String(values[key] ?? '').split(/\r?\n/).filter(line => line.trim()).length;
+          return <label key={key} className="hr-field">{label}
+            <textarea rows={6} value={values[key] ?? ''} onChange={e => set(key, e.target.value)} />
+            <small>{count} {count === 1 ? 'item' : 'items'}</small>
+          </label>;
+        })}
+      </div>
+    </section>
+    <section className="ins-panel">
+      <h2 className="ins-title">Other settings</h2>
+      {others.length > 0
+        ? <div className="hr-grid">{others.map(row => <div key={row.key} className="settings-other">
+          <label className="hr-field">{row.setting}<input value={values[row.key] ?? ''} onChange={e => set(row.key, e.target.value)} /></label>
+          <button type="button" className="ins-btn" title="Clear this value" aria-label={`Clear ${row.setting}`} onClick={() => clearOther(row)}><Trash2 size={14} /></button>
+        </div>)}</div>
+        : <p className="ins-hint">None yet. Add one below if you need to keep another company detail.</p>}
+      <form className="hr-inline" onSubmit={addOther}>
+        <input value={extra.label} onChange={e => setExtra({ ...extra, label: e.target.value })} placeholder="Setting name, e.g. Bank account for invoices" maxLength={60} />
+        <input value={extra.value} onChange={e => setExtra({ ...extra, value: e.target.value })} placeholder="Value" />
+        <button className="secondary-button" disabled={busy}><Plus size={15} />Add</button>
+      </form>
+    </section>
+    <div className="hr-savebar">
+      {latest && <small className="settings-updated">Last saved {new Date(latest.updated).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}{latest.last_updated_by ? ` by ${latest.last_updated_by}` : ''}</small>}
+      <button className="primary-button" disabled={busy} onClick={save}><Save size={15} />{busy ? 'Saving…' : 'Save settings'}</button>
+    </div>
   </>;
 }
 
