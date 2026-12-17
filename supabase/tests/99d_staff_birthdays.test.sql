@@ -32,23 +32,27 @@ select tests.eq('colleagues do not see the date of birth or age',
   (select coalesce(date_of_birth::text, 'hidden') || ' / ' || coalesce(age::text, 'hidden') from public.v_staff where id = (select s1 from bday)), 'hidden / hidden');
 select tests.eq('people see their own age', (select age from public.v_staff where id = (select s2 from bday)), 24);
 
--- Opening the app creates today's card and tells everyone
-select tests.eq('today''s birthday card is created for Staff One only',
-  (select string_agg(c ->> 'name', ', ') from jsonb_array_elements(public.todays_birthdays()) c), 'Staff One');
-select tests.eq('the card is not created twice', jsonb_array_length(public.todays_birthdays()), 1);
+-- Opening the app creates today's card; only the birthday person sees it
+select tests.eq('colleagues do not see someone else''s birthday card', jsonb_array_length(public.todays_birthdays()), 0);
+reset role;
+select tests.login('00000000-0000-0000-0000-0000000000a1');
+set role authenticated;
+select tests.eq('the admin does not see staff birthday cards either', jsonb_array_length(public.todays_birthdays()), 0);
 reset role;
 select tests.eq('one card in the table', (select count(*) from public.birthday_cards), 1::bigint);
 select tests.ok('the birthday person gets the Burmese greeting',
-  exists (select 1 from public.notifications where user_id = '00000000-0000-0000-0000-0000000000b1' and title = '🎂 မွေးနေ့မှာ ပျော်ရွှင်ပါစေ။ Staff One'));
-select tests.ok('everyone else is told once',
-  (select count(*) from public.notifications where title = '🎉 Today is Staff One''s birthday' and user_id = '00000000-0000-0000-0000-0000000000b2') = 1
-  and (select count(*) from public.notifications where title = '🎉 Today is Staff One''s birthday' and user_id = '00000000-0000-0000-0000-0000000000a1') = 1
-  and not exists (select 1 from public.notifications where title like '🎉 Today is%' and user_id = '00000000-0000-0000-0000-0000000000b1'));
+  exists (select 1 from public.notifications where user_id = '00000000-0000-0000-0000-0000000000b1' and title = '🎉 မွေးနေ့မှာ ပျော်ရွှင်ပါစေ။ Staff One 🎂'));
+select tests.eq('no one else is told about the birthday',
+  (select count(*) from public.notifications where related_to = 'Birthday' and user_id <> '00000000-0000-0000-0000-0000000000b1'), 0::bigint);
 select tests.eq('the daily job finds nothing new later', public.create_birthday_cards(), 0);
 
 select tests.login('00000000-0000-0000-0000-0000000000b1');
 set role authenticated;
-select tests.eq('the birthday person sees it as their card', (public.todays_birthdays() -> 0 ->> 'is_me'), 'true');
+select tests.eq('the birthday person sees their own card', (select string_agg((c ->> 'name') || ':' || (c ->> 'is_me'), ', ') from jsonb_array_elements(public.todays_birthdays()) c), 'Staff One:true');
+select tests.eq('the card is not created twice', jsonb_array_length(public.todays_birthdays()), 1);
+select tests.eq('everyone can read the birthday card wording', (select value from public.settings where key = 'birthday_signature'), 'TSG Power Family ❤️');
+select tests.throws('staff cannot change the birthday card wording',
+  $q$do $d$ begin update public.settings set value = 'x' where key = 'birthday_greeting'; if not found then raise exception 'permission denied (no rows)'; end if; end $d$$q$, 'permission denied');
 select tests.throws('staff cannot make cards for others', $q$select public.staff_birthday_card((select s2 from bday))$q$, 'Only the admin');
 select tests.throws('staff cannot read the cards table', $q$select count(*) from public.birthday_cards$q$, 'permission denied');
 reset role;
@@ -68,4 +72,16 @@ select tests.throws('the date of birth cannot be read straight from the staff ta
   $q$select date_of_birth from public.staff limit 1$q$, 'permission denied');
 reset role;
 
-select tests.eq('schema version', public.schema_version(), '20261227000000');
+-- The admin's own wording is used for the next birthday greeting
+update public.settings set value = 'Happy birthday,' where key = 'birthday_greeting';
+update public.staff set date_of_birth = (public.myanmar_today() - interval '40 years')::date
+  where profile_id = '00000000-0000-0000-0000-0000000000a1';
+select tests.eq('a new card uses the admin''s greeting', public.create_birthday_cards(), 1);
+select tests.ok('the admin is greeted on her own birthday',
+  exists (select 1 from public.notifications where user_id = '00000000-0000-0000-0000-0000000000a1' and title = 'Happy birthday, Test Admin 🎂'));
+select tests.login('00000000-0000-0000-0000-0000000000a1');
+set role authenticated;
+select tests.eq('the admin sees only her own card', (select string_agg(c ->> 'name', ', ') from jsonb_array_elements(public.todays_birthdays()) c), 'Test Admin');
+reset role;
+
+select tests.ok('schema version', public.schema_version() >= '20261228000000');

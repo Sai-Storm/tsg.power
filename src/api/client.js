@@ -1,5 +1,6 @@
 import { supabase, requireSupabase } from './supabase.js';
 import { signInWithPassword } from './auth.js';
+import { BIRTHDAY_SETTING_KEYS, birthdaySettingsFrom, birthdaySettingsToValues } from '../lib/birthdaySettings.js';
 // PDF and Excel builders are loaded only when an export is requested.
 
 const READ_VIEW = {
@@ -572,7 +573,8 @@ async function updateSetting(id, payload) {
 export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_prefix', 'advance_prefix', 'receipt_prefix', 'cash_prefix',
   'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix',
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
-  'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of'];
+  'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of',
+  ...BIRTHDAY_SETTING_KEYS];
 
 // Only columns the API roles may read from public.staff (salary, blood group,
 // emergency contact and date of birth are read through v_staff instead).
@@ -1118,6 +1120,25 @@ export async function settingLists(keys) {
 export async function settingValues(keys) {
   const rows = await must(requireSupabase().from('settings').select('key,value').in('key', keys));
   return Object.fromEntries((rows || []).map(row => [row.key, row.value ?? '']));
+}
+
+/** Birthday card wording and look (Settings > Birthday card). */
+const BIRTHDAY_LABELS = {
+  birthday_header: 'Birthday card: company line', birthday_greeting: 'Birthday card: greeting',
+  birthday_wishes: 'Birthday card: wishes (one paragraph per line)', birthday_sign_off: 'Birthday card: sign-off',
+  birthday_signature: 'Birthday card: signed by', birthday_theme: 'Birthday card: colour theme',
+  birthday_show_photo: 'Birthday card: show the profile photo', birthday_show_designation: 'Birthday card: show the job title',
+  birthday_show_decorations: 'Birthday card: balloons and confetti',
+};
+export const birthdaySettings = async () => birthdaySettingsFrom(await settingValues(BIRTHDAY_SETTING_KEYS));
+export async function saveBirthdaySettings(settings) {
+  const values = birthdaySettingsToValues(settings);
+  if (!values.birthday_greeting) throw new Error('Enter the greeting.');
+  if (!values.birthday_wishes) throw new Error('Enter the wishes.');
+  if (!values.birthday_signature) throw new Error('Enter who the card is from.');
+  const me = await currentUserId();
+  const rows = Object.entries(values).map(([key, value]) => ({ key, label: BIRTHDAY_LABELS[key] || key, value, updated_by: me }));
+  await must(requireSupabase().from('settings').upsert(rows, { onConflict: 'key' }));
 }
 
 export async function saveSettingValues(values) {

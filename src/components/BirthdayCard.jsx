@@ -1,25 +1,39 @@
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Cake, Download, PartyPopper, Share2, X } from 'lucide-react';
-import { staffBirthdayCard, todaysBirthdays } from '../api/client.js';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Cake, Download, PartyPopper, RotateCcw, Save, Share2, X } from 'lucide-react';
+import { birthdaySettings, saveBirthdaySettings, staffBirthdayCard, todaysBirthdays } from '../api/client.js';
 import { birthdayCardBlob, birthdayFileName } from '../lib/birthdayCard.js';
+import { BIRTHDAY_DEFAULTS, BIRTHDAY_THEMES, birthdayTitle } from '../lib/birthdaySettings.js';
 import '../birthday.css';
 
 const myanmarToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Yangon' });
+const useBirthdaySettings = () => useQuery({ queryKey: ['birthday-settings'], queryFn: birthdaySettings, staleTime: 5 * 60_000, retry: false });
+
+/** The card picture as an object URL (redrawn when the card or the settings change). */
+function useCardPicture(card, settings, delay = 0) {
+  const [state, setState] = useState({ url: '', blob: null, error: '' });
+  useEffect(() => {
+    if (!card || !settings) return undefined;
+    let alive = true;
+    let url = '';
+    const timer = setTimeout(() => {
+      birthdayCardBlob(card, settings).then(blob => {
+        if (!alive) return;
+        url = URL.createObjectURL(blob);
+        setState({ url, blob, error: '' });
+      }).catch(error => alive && setState({ url: '', blob: null, error: error.message || 'Could not make the card.' }));
+    }, delay);
+    return () => { alive = false; clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
+  }, [card, settings, delay]);
+  return state;
+}
 
 /** The card picture with Download and Share. */
 export function BirthdayCardDialog({ card, celebrate = false, onClose, notify }) {
-  const [state, setState] = useState({ url: '', blob: null, error: '' });
-  useEffect(() => {
-    let alive = true;
-    let url = '';
-    birthdayCardBlob(card).then(blob => {
-      if (!alive) return;
-      url = URL.createObjectURL(blob);
-      setState({ url, blob, error: '' });
-    }).catch(error => alive && setState({ url: '', blob: null, error: error.message || 'Could not make the card.' }));
-    return () => { alive = false; if (url) URL.revokeObjectURL(url); };
-  }, [card]);
+  const settingsQuery = useBirthdaySettings();
+  // Old database or no access to settings: fall back to the default wording.
+  const settings = settingsQuery.data || (settingsQuery.isError ? BIRTHDAY_DEFAULTS : null);
+  const state = useCardPicture(card, settings);
   useEffect(() => {
     const key = event => event.key === 'Escape' && onClose();
     window.addEventListener('keydown', key);
@@ -37,7 +51,7 @@ export function BirthdayCardDialog({ card, celebrate = false, onClose, notify })
     {celebrate && <div className="bday-burst" aria-hidden="true">{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</div>}
     <section className="modal bday-modal" role="dialog" aria-label={`Birthday card for ${card.name}`}>
       <div className="modal-header">
-        <div><div className="eyebrow">{celebrate ? 'HAPPY BIRTHDAY' : 'BIRTHDAY CARD'}</div><h2>{celebrate ? `🎂 မွေးနေ့မှာ ပျော်ရွှင်ပါစေ။ ${card.name}` : card.name}</h2></div>
+        <div><div className="eyebrow">{celebrate ? 'HAPPY BIRTHDAY' : 'BIRTHDAY CARD'}</div><h2>{celebrate ? birthdayTitle(settings, card.name) : card.name}</h2></div>
         <button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>
       <div className="bday-picture">
@@ -67,33 +81,98 @@ export function StaffBirthdayCard({ staffId, onClose, notify }) {
 }
 
 /**
- * Today's birthdays: a banner on the dashboard for everyone, and the card
- * opens by itself once for the birthday person.
+ * The signed-in person's own birthday: a banner on their dashboard and the
+ * card opens by itself once that day. Nobody else (admins included) sees it.
  */
 export function BirthdayHost({ user, showBanner, notify }) {
   const query = useQuery({ queryKey: ['todays-birthdays', user?.id, myanmarToday()], queryFn: todaysBirthdays, enabled: Boolean(user?.id), staleTime: 60 * 60_000, retry: false });
   const cards = Array.isArray(query.data) ? query.data : [];
-  const [open, setOpen] = useState(null);
   const mine = cards.find(card => card.is_me);
+  const settingsQuery = useBirthdaySettings();
+  const [open, setOpen] = useState(null);
 
   useEffect(() => {
     if (!mine) return;
     const key = `tsg-bday-shown-${myanmarToday()}-${mine.staff_id}`;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* private mode */ }
-    setOpen({ card: mine, celebrate: true });
+    setOpen(mine);
   }, [mine]);
 
+  if (!mine) return null;
   return <>
-    {showBanner && cards.length > 0 && <section className="bday-banner" aria-label="Today's birthdays">
+    {showBanner && <section className="bday-banner" aria-label="Your birthday">
       <span className="bday-banner-icon"><PartyPopper size={22} /></span>
       <div className="bday-banner-text">
-        <b>{mine ? `🎂 မွေးနေ့မှာ ပျော်ရွှင်ပါစေ။ ${mine.name}` : `🎉 Today is ${cards.map(card => card.name).join(' & ')}'s birthday`}</b>
-        <span>{mine ? 'Happy birthday from the TSG Power Family!' : 'Send your wishes and share the birthday card.'}</span>
+        <b>{birthdayTitle(settingsQuery.data, mine.name)}</b>
+        <span>Happy birthday from {(settingsQuery.data || BIRTHDAY_DEFAULTS).signature}</span>
       </div>
       <div className="bday-banner-actions">
-        {cards.map(card => <button key={card.staff_id} className="secondary-button" onClick={() => setOpen({ card, celebrate: card.is_me })}><Cake size={15} />{cards.length > 1 ? card.name : 'Birthday card'}</button>)}
+        <button className="secondary-button" onClick={() => setOpen(mine)}><Cake size={15} />Birthday card</button>
       </div>
     </section>}
-    {open && <BirthdayCardDialog card={open.card} celebrate={open.celebrate} notify={notify} onClose={() => setOpen(null)} />}
+    {open && <BirthdayCardDialog card={open} celebrate notify={notify} onClose={() => setOpen(null)} />}
   </>;
+}
+
+/** Admin: Settings > Birthday card. Wording, colours and layout with a live preview. */
+export function BirthdayCardSettings({ user, notify }) {
+  const client = useQueryClient();
+  const query = useBirthdaySettings();
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (query.data) setForm({ ...query.data, wishes: query.data.wishes.join('\n') }); }, [query.data]);
+  const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
+  const [sample] = useState(() => ({ name: user?.name || 'Ngwe Phyo', designation: user?.designation || 'Service Engineer', avatar: user?.avatar || '' }));
+  const settings = useMemo(() => (form ? { ...form, wishes: String(form.wishes).split(/\r?\n/).map(line => line.trim()).filter(Boolean) } : null), [form]);
+  const preview = useCardPicture(sample, settings, 350);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await saveBirthdaySettings(settings);
+      await client.invalidateQueries({ queryKey: ['birthday-settings'] });
+      notify?.('Birthday card saved. The next birthday cards use it.');
+    } catch (error) { notify?.(error.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  const reset = () => setForm({ ...BIRTHDAY_DEFAULTS, wishes: BIRTHDAY_DEFAULTS.wishes.join('\n') });
+
+  if (query.isError) return <section className="ins-panel"><p className="ins-error">{/birthday|schema cache/i.test(query.error?.message || '') ? 'The birthday card settings need the latest database update.' : query.error?.message}</p></section>;
+  if (!form) return <section className="ins-panel"><p className="ins-empty">Loading…</p></section>;
+  return <div className="bday-settings">
+    <section className="ins-panel">
+      <h2 className="ins-title"><Cake size={16} /> Wording</h2>
+      <p className="ins-hint">Each staff member sees their card only in their own account, on their birthday. The person's name is added under the greeting automatically.</p>
+      <div className="bday-form">
+        <label className="hr-field">Greeting<input value={form.greeting} onChange={e => set('greeting', e.target.value)} placeholder={BIRTHDAY_DEFAULTS.greeting} maxLength={80} /></label>
+        <label className="hr-field">Wishes (each line is a paragraph)<textarea rows={6} value={form.wishes} onChange={e => set('wishes', e.target.value)} maxLength={900} /></label>
+        <div className="hr-grid">
+          <label className="hr-field">Sign-off<input value={form.signOff} onChange={e => set('signOff', e.target.value)} placeholder="With Best Wishes," maxLength={60} /></label>
+          <label className="hr-field">From<input value={form.signature} onChange={e => set('signature', e.target.value)} placeholder="TSG Power Family ❤️" maxLength={50} /></label>
+        </div>
+        <label className="hr-field">Company line (top of the card)<input value={form.header} onChange={e => set('header', e.target.value)} maxLength={40} /></label>
+      </div>
+      <h2 className="ins-title">Look</h2>
+      <div className="bday-themes" role="radiogroup" aria-label="Colour theme">
+        {BIRTHDAY_THEMES.map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={form.theme === key}
+          className={`bday-theme bday-theme-${key}${form.theme === key ? ' active' : ''}`} onClick={() => set('theme', key)}><i />{label}</button>)}
+      </div>
+      <div className="bday-checks">
+        <label><input type="checkbox" checked={form.showPhoto} onChange={e => set('showPhoto', e.target.checked)} />Profile photo (a cake when off)</label>
+        <label><input type="checkbox" checked={form.showDesignation} onChange={e => set('showDesignation', e.target.checked)} />Job title</label>
+        <label><input type="checkbox" checked={form.showDecorations} onChange={e => set('showDecorations', e.target.checked)} />Balloons and confetti</label>
+      </div>
+      <div className="hr-savebar">
+        <button className="secondary-button" type="button" onClick={reset}><RotateCcw size={15} />Back to the original</button>
+        <button className="primary-button" disabled={busy} onClick={save}><Save size={15} />{busy ? 'Saving…' : 'Save birthday card'}</button>
+      </div>
+    </section>
+    <section className="ins-panel bday-preview">
+      <h2 className="ins-title">Preview</h2>
+      <div className="bday-picture">
+        {preview.url ? <img src={preview.url} alt="Birthday card preview" /> : preview.error ? <p className="form-error">{preview.error}</p> : <span className="bday-making"><span className="page-spinner" />Making the card…</span>}
+      </div>
+      <p className="ins-hint">Shown with your name as an example.</p>
+    </section>
+  </div>;
 }

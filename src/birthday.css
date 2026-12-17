@@ -23,3 +23,29 @@
   100%{opacity:0;transform:translate(calc(-50% + (cos(calc(var(--i) * 10deg)) * 46vw)),calc(-50% + (sin(calc(var(--i) * 10deg)) * 40vh) + 18vh)) rotate(calc(var(--i) * 60deg))}}
 @media (max-width:720px){.bday-banner{flex-wrap:wrap}.bday-banner-actions{width:100%}}
 @media (prefers-reduced-motion:reduce){.bday-burst{display:none}.bday-banner{animation:none}}
+
+/* Settings > Birthday card */
+.bday-settings { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .9fr); gap: 18px; align-items: start; }
+.bday-settings .ins-panel { margin: 0; }
+.bday-form { display: grid; gap: 12px; margin-bottom: 18px; }
+.bday-form textarea { min-height: 150px; line-height: 1.7; }
+.bday-preview { position: sticky; top: 86px; }
+.bday-preview .bday-picture { max-width: 420px; margin: 0 auto; }
+.bday-themes { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+.bday-theme { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line, rgba(148,163,184,.3)); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.bday-theme i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); }
+.bday-theme.active { border-color: var(--accent, #3b82f6); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #3b82f6) 35%, transparent); font-weight: 600; }
+.bday-theme-navy i { background: linear-gradient(135deg, #143a8c 55%, #ffd166 55%); }
+.bday-theme-rose i { background: linear-gradient(135deg, #9d1d5a 55%, #ffd6a5 55%); }
+.bday-theme-emerald i { background: linear-gradient(135deg, #0f766e 55%, #fde68a 55%); }
+.bday-theme-sunset i { background: linear-gradient(135deg, #c2410c 55%, #fde047 55%); }
+.bday-theme-purple i { background: linear-gradient(135deg, #5b21b6 55%, #fcd34d 55%); }
+.bday-theme-cream i { background: linear-gradient(135deg, #fdebd3 55%, #b45309 55%); }
+.bday-checks { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-bottom: 18px; font-size: 14px; }
+.bday-checks label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.bday-settings .hr-savebar { position: static; background: none; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 4px 0 0; }
+.bday-settings .ins-hint { margin-bottom: 14px; }
+@media (max-width: 900px) {
+  .bday-settings { grid-template-columns: 1fr; }
+  .bday-preview { position: static; }
+}

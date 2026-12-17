@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Hash, Landmark, Save, SlidersHorizontal } from 'lucide-react';
+import { Building2, Cake, Hash, Landmark, Save, SlidersHorizontal } from 'lucide-react';
 import { listBanks, saveBank, saveSettingValues, settingValues } from '../api/client.js';
 import ModulePage from '../modules/ModulePage.jsx';
+import { BirthdayCardSettings } from '../components/BirthdayCard.jsx';
 import '../insights.css';
 import '../hr.css';
 
 // Settings: company details and lists (the general settings list), numbering
-// and business rules, and banks. Admin only (the database refuses anyone else).
+// and business rules, banks, and the birthday card. Admin only (the database refuses anyone else).
 
 const month = () => new Date().toLocaleString('en-US', { month: 'short' });
 const example = prefix => `${String(prefix || '').replace(/-+$/, '')}-NP-${month()}-001`;
@@ -35,21 +36,27 @@ const LISTS = [
 ];
 const KEYS = [...PREFIXES.map(p => p[0]), ...RULES.map(r => r[0]), ...LISTS.map(l => l[0])];
 
+const HEADINGS = {
+  numbering: ['Numbering & rules', 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'],
+  banks: ['Banks', 'Bank names staff choose from when they record cash, bank and customer receipts.'],
+  birthday: ['Birthday card', 'The wishes, colours and layout of the card each staff member gets on their birthday.'],
+};
+
 export default function SettingsPage({ user, notify }) {
   const [tab, setTab] = useState('company');
   return <>
     <div className="cb-toggle hr-tabs settings-tabs" role="tablist" aria-label="Settings sections">
-      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark]].map(([key, label, Icon]) =>
+      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['birthday', 'Birthday card', Cake]].map(([key, label, Icon]) =>
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
     {tab === 'company' && <ModulePage user={user} notify={notify} />}
     {tab !== 'company' && <div className="ins-root">
       <div className="page-heading ins-heading">
-        <div><div className="eyebrow">SETTINGS</div><h1>{tab === 'banks' ? 'Banks' : 'Numbering & rules'}</h1>
-          <p>{tab === 'banks' ? 'Bank names staff choose from when they record cash, bank and customer receipts.' : 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'}</p></div>
+        <div><div className="eyebrow">SETTINGS</div><h1>{HEADINGS[tab][0]}</h1><p>{HEADINGS[tab][1]}</p></div>
       </div>
       {tab === 'numbering' && <NumberingRules notify={notify} />}
       {tab === 'banks' && <Banks notify={notify} />}
+      {tab === 'birthday' && <BirthdayCardSettings user={user} notify={notify} />}
     </div>}
   </>;
 }
