@@ -22,11 +22,32 @@ export function pickVoice(voices = []) {
 function loadVoices(synth) {
   const voices = synth.getVoices();
   if (voices.length) return Promise.resolve(voices);
+  // Voices are normally loaded already (prepareWelcomeVoice runs on the
+  // sign-in page); never hold the greeting back for long.
   return new Promise(resolve => {
     const done = () => { synth.removeEventListener?.('voiceschanged', done); resolve(synth.getVoices()); };
     synth.addEventListener?.('voiceschanged', done);
-    window.setTimeout(done, 1200);
+    window.setTimeout(done, 250);
   });
+}
+
+/** Loads the device's voices early (on the sign-in page) so the greeting starts at once. */
+export function prepareWelcomeVoice() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try { window.speechSynthesis.getVoices(); } catch { /* speech not available */ }
+}
+
+// The on/off switch and words, remembered on this device so the greeting does
+// not wait for the server. Refreshed after every sign-in and app start.
+const CACHE_KEY = 'tsg-welcome-voice';
+export function rememberedVoiceSetting() {
+  try {
+    const value = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    return value && typeof value.enabled === 'boolean' ? { enabled: value.enabled, text: String(value.text || '') } : null;
+  } catch { return null; }
+}
+export function rememberVoiceSetting(setting) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ enabled: Boolean(setting?.enabled), text: String(setting?.text || '') })); } catch { /* private mode */ }
 }
 
 async function speak(text) {
@@ -37,7 +58,7 @@ async function speak(text) {
   utterance.rate = 0.95;
   utterance.pitch = 1.05;
   utterance.volume = 1;
-  synth.cancel();
+  if (synth.speaking || synth.pending) synth.cancel();
   synth.speak(utterance);
 }
 

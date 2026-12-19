@@ -20,3 +20,15 @@ test('falls back to the default English voice, ignores other languages', () => {
   assert.equal(pickVoice([{ name: 'Google Deutsch', lang: 'de-DE' }]), null);
   assert.equal(pickVoice([]), null);
 });
+
+test('remembers the on/off switch and words on the device', async () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)) };
+  const { rememberVoiceSetting, rememberedVoiceSetting } = await import('../../src/lib/welcomeVoice.js');
+  assert.equal(rememberedVoiceSetting(), null);
+  rememberVoiceSetting({ enabled: false, text: 'Hello team' });
+  assert.deepEqual(rememberedVoiceSetting(), { enabled: false, text: 'Hello team' });
+  store.set('tsg-welcome-voice', 'not json');
+  assert.equal(rememberedVoiceSetting(), null);
+  delete globalThis.localStorage;
+});

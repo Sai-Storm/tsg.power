@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, LogOut, Settings, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { saveWelcomeVoiceSettings, welcomeVoiceSettings } from '../api/client.js';
 import { initials } from '../lib/records.js';
+import { rememberVoiceSetting } from '../lib/welcomeVoice.js';
 
 // Top-bar profile button: opens a small menu (profile, settings, sign-in
 // voice for admins, sign out) instead of signing out straight away.
@@ -42,6 +43,7 @@ export default function ProfileMenu({ user, isAdmin, onLogout, notify }) {
     try {
       await saveWelcomeVoiceSettings({ enabled });
       queryClient.setQueryData(['welcome-voice'], { ...voice.data, enabled });
+      rememberVoiceSetting({ ...voice.data, enabled });
       notify?.(enabled ? 'Sign-in voice is on.' : 'Sign-in voice is off.');
     } catch (error) { notify?.(error.message, 'error'); }
     finally { setSavingVoice(false); }

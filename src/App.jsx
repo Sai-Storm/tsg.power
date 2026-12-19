@@ -11,7 +11,7 @@ import { AskHost } from './components/AskDialog.jsx';
 import NavMenu from './components/NavMenu.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
-import { speakWelcome } from './lib/welcomeVoice.js';
+import { rememberVoiceSetting, rememberedVoiceSetting, speakWelcome } from './lib/welcomeVoice.js';
 import ResetPassword from './pages/ResetPassword.jsx';
 import { initials } from './lib/records.js';
 import { initialUser, oauthErrorFromUrl } from './lib/session.js';
@@ -107,7 +107,15 @@ export default function App() {
     const name = String(signedIn?.name || '').trim().split(/\s+/)[0];
     setWelcome({ id: Date.now(), name: name || 'there' });
     // Spoken greeting, unless the admin switched it off (Settings > Sign-in voice).
-    welcomeVoiceSettings().then(voice => { if (voice.enabled) speakWelcome(voice.text); }).catch(() => speakWelcome());
+    // Uses the setting remembered on this device so it starts at once; the
+    // first sign-in on a device waits for the server.
+    const remembered = rememberedVoiceSetting();
+    if (remembered) {
+      if (remembered.enabled) speakWelcome(remembered.text || undefined);
+      welcomeVoiceSettings().then(rememberVoiceSetting).catch(() => {});
+    } else {
+      welcomeVoiceSettings().then(voice => { rememberVoiceSetting(voice); if (voice.enabled) speakWelcome(voice.text); }).catch(() => speakWelcome());
+    }
   };
   const closeWelcome = useCallback(() => setWelcome(null), []);
   const login = async credentials => {
@@ -136,6 +144,12 @@ export default function App() {
       openDashboard(user);
     }
   }, [user]);
+  // Keep the remembered sign-in voice setting up to date on this device.
+  const signedInId = user?.id;
+  useEffect(() => {
+    if (!signedInId) return;
+    welcomeVoiceSettings().then(rememberVoiceSetting).catch(() => {});
+  }, [signedInId]);
   // Daily reminders and alerts (also scheduled in the database when pg_cron is
   // on). Each one is sent at most once a day, so calling them on login is safe.
   useEffect(() => {

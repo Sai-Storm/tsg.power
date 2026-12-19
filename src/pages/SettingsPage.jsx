@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
 import { WELCOME_VOICE_DEFAULT, companyDetails, generalSettings, listBanks, saveBank, saveCompanyDetails, saveGeneralSettings, saveSettingValues, saveWelcomeVoiceSettings, settingValues, welcomeVoiceSettings } from '../api/client.js';
-import { previewWelcome } from '../lib/welcomeVoice.js';
+import { previewWelcome, rememberVoiceSetting } from '../lib/welcomeVoice.js';
 import { letterheadPreview } from '../pdfTemplate.js';
 import { COMPANY_DEFAULTS } from '../lib/company.js';
 import { BirthdayCardSettings } from '../components/BirthdayCard.jsx';
@@ -78,6 +78,7 @@ function WelcomeVoiceSettings({ notify }) {
     setBusy(true);
     try {
       await saveWelcomeVoiceSettings({ enabled, text });
+      rememberVoiceSetting({ enabled, text: text.trim() });
       await queryClient.invalidateQueries({ queryKey: ['welcome-voice'] });
       notify?.(enabled ? 'Sign-in voice is on.' : 'Sign-in voice is off.');
     } catch (error) { notify?.(error.message, 'error'); }

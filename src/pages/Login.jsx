@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, WifiOff, X } from 'lucide-react';
 import { sendPasswordReset } from '../api/auth.js';
 import { AuthBackdrop, AuthInput } from './authParts.jsx';
+import { prepareWelcomeVoice } from '../lib/welcomeVoice.js';
 import './auth.css';
 
 // Server messages -> words people understand, with what to do next.
@@ -133,6 +134,7 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
   const [googleBusy, setGoogleBusy] = useState(false);
   const { canInstall, installed, install } = useInstallPrompt();
   const [installMessage, setInstallMessage] = useState('');
+  useEffect(() => { prepareWelcomeVoice(); }, []);
 
   const submit = async e => {
     e.preventDefault();
