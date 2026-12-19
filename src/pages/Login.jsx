@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, Boxes, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, Wallet, WifiOff, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, WifiOff, X } from 'lucide-react';
 import { sendPasswordReset } from '../api/auth.js';
 import { AuthBackdrop, AuthInput } from './authParts.jsx';
 import './auth.css';
@@ -189,44 +189,42 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
     event.currentTarget.style.setProperty('--my', `${event.clientY - box.top}px`);
   };
 
+  // The T leans gently towards the pointer.
+  const tilt = event => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width - 0.5;
+    const y = (event.clientY - box.top) / box.height - 0.5;
+    event.currentTarget.style.setProperty('--ry', `${(x * 18).toFixed(2)}deg`);
+    event.currentTarget.style.setProperty('--rx', `${(-y * 18).toFixed(2)}deg`);
+  };
+  const untilt = event => { event.currentTarget.style.setProperty('--ry', '0deg'); event.currentTarget.style.setProperty('--rx', '0deg'); };
+
   return (
     <div className="auth-page">
       <AuthBackdrop />
-      <aside className="auth-brand">
-        <div className="auth-brand-top">
-          <img className="auth-brand-logo" src="/tsg-mark.png" alt="" />
-          <div><b>TSG POWER</b><span>Engineering ERP</span></div>
-        </div>
-
-        <div className="auth-hero">
-          <div className="auth-hero-copy">
-            <span className="auth-pill"><i aria-hidden="true" />Operations workspace</span>
-            <h1>Power every job,<br /><em>from order <span className="auth-nowrap">to invoice.</span></em></h1>
-            <p>Job orders, service reports, stock, assets and finance in one place for the whole TSG team.</p>
-            <ul className="auth-features">
-              <li style={{ '--i': 0 }}><span><Wrench size={18} /></span><div><b>Job orders &amp; service</b><small>Plan, assign and report every job</small></div></li>
-              <li style={{ '--i': 1 }}><span><Boxes size={18} /></span><div><b>Stock &amp; assets</b><small>Know what is on hand, out and back</small></div></li>
-              <li style={{ '--i': 2 }}><span><Wallet size={18} /></span><div><b>Finance &amp; payroll</b><small>Invoices, cash, advances and salary</small></div></li>
-            </ul>
-          </div>
-
-          <div className="auth-orbit" aria-hidden="true">
-            <span className="auth-orbit-glow" />
-            <span className="auth-orbit-ring auth-orbit-ring-1"><i /></span>
-            <span className="auth-orbit-ring auth-orbit-ring-2"><i /></span>
-            <span className="auth-orbit-ring auth-orbit-ring-3"><i /></span>
-            <img className="auth-orbit-mark" src="/tsg-mark.png" alt="" />
+      <aside className="auth-brand" onPointerMove={tilt} onPointerLeave={untilt}>
+        <div className="auth-emblem">
+          <span className="auth-ripple" aria-hidden="true" />
+          <span className="auth-ripple auth-ripple-2" aria-hidden="true" />
+          <span className="auth-ripple auth-ripple-3" aria-hidden="true" />
+          <span className="auth-conic" aria-hidden="true" />
+          <span className="auth-orbit-ring auth-orbit-ring-1" aria-hidden="true"><i /></span>
+          <span className="auth-orbit-ring auth-orbit-ring-2" aria-hidden="true"><i /></span>
+          <span className="auth-orbit-ring auth-orbit-ring-3" aria-hidden="true"><i /></span>
+          <span className="auth-emblem-glow" aria-hidden="true" />
+          <div className="auth-emblem-mark">
+            <div className="auth-emblem-t">
+              <img src="/tsg-mark.png" alt="TSG Power Engineering" />
+              <span className="auth-emblem-shine" aria-hidden="true" />
+            </div>
           </div>
         </div>
-
-        <footer className="auth-brand-foot"><ShieldCheck size={15} />Encrypted sign-in · © {new Date().getFullYear()} TSG Power Engineering</footer>
       </aside>
 
       <main className="auth-main">
         <div className="auth-card" onPointerMove={spotlight}>
           <div className="auth-mobile-brand">
             <img className="auth-mobile-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
-            <div><b>TSG POWER</b><span>Engineering ERP</span></div>
           </div>
 
           {mode === 'signin' ? <>
