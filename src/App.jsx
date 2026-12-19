@@ -10,6 +10,7 @@ import { navigation } from './data.js';
 import { AskHost } from './components/AskDialog.jsx';
 import NavMenu from './components/NavMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
+import { speakWelcome } from './lib/welcomeVoice.js';
 import ResetPassword from './pages/ResetPassword.jsx';
 import { initials } from './lib/records.js';
 import { initialUser, oauthErrorFromUrl } from './lib/session.js';
@@ -104,6 +105,7 @@ export default function App() {
     navigate('/', { replace: true });
     const name = String(signedIn?.name || '').trim().split(/\s+/)[0];
     setWelcome({ id: Date.now(), name: name || 'there' });
+    speakWelcome();   // "Welcome to TSG Family"
   };
   const closeWelcome = useCallback(() => setWelcome(null), []);
   const login = async credentials => {
