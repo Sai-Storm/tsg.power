@@ -41,6 +41,12 @@ async function speak(text) {
   synth.speak(utterance);
 }
 
+/** Plays the greeting now (the Settings "Play" button: a click, so speech is allowed). */
+export function previewWelcome(text = WELCOME_TEXT) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  speak(text).catch(() => {});
+}
+
 /** Says "Welcome to TSG Family". Does nothing where speech is not available. */
 export function speakWelcome(text = WELCOME_TEXT) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { companyDetails, generalSettings, listBanks, saveBank, saveCompanyDetails, saveGeneralSettings, saveSettingValues, settingValues } from '../api/client.js';
+import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
+import { WELCOME_VOICE_DEFAULT, companyDetails, generalSettings, listBanks, saveBank, saveCompanyDetails, saveGeneralSettings, saveSettingValues, saveWelcomeVoiceSettings, settingValues, welcomeVoiceSettings } from '../api/client.js';
+import { previewWelcome } from '../lib/welcomeVoice.js';
 import { letterheadPreview } from '../pdfTemplate.js';
 import { COMPANY_DEFAULTS } from '../lib/company.js';
 import { BirthdayCardSettings } from '../components/BirthdayCard.jsx';
@@ -42,13 +43,14 @@ const HEADINGS = {
   numbering: ['Numbering & rules', 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'],
   banks: ['Banks', 'Bank names staff choose from when they record cash, bank and customer receipts.'],
   birthday: ['Birthday card', 'The wishes, colours and layout of the card each staff member gets on their birthday.'],
+  voice: ['Sign-in voice', 'The spoken greeting everyone hears right after they sign in.'],
 };
 
 export default function SettingsPage({ user, notify }) {
   const [tab, setTab] = useState('company');
   return <>
     <div className="cb-toggle hr-tabs settings-tabs" role="tablist" aria-label="Settings sections">
-      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['birthday', 'Birthday card', Cake]].map(([key, label, Icon]) =>
+      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['birthday', 'Birthday card', Cake], ['voice', 'Sign-in voice', Volume2]].map(([key, label, Icon]) =>
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
     <div className="ins-root">
@@ -59,7 +61,49 @@ export default function SettingsPage({ user, notify }) {
       {tab === 'numbering' && <NumberingRules notify={notify} />}
       {tab === 'banks' && <Banks notify={notify} />}
       {tab === 'birthday' && <BirthdayCardSettings user={user} notify={notify} />}
+      {tab === 'voice' && <WelcomeVoiceSettings notify={notify} />}
     </div>
+  </>;
+}
+
+// Sign-in voice: on/off and the words it says, with a "Play" preview.
+function WelcomeVoiceSettings({ notify }) {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ['welcome-voice'], queryFn: welcomeVoiceSettings });
+  const [enabled, setEnabled] = useState(true);
+  const [text, setText] = useState(WELCOME_VOICE_DEFAULT);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (query.data) { setEnabled(query.data.enabled); setText(query.data.text); } }, [query.data]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await saveWelcomeVoiceSettings({ enabled, text });
+      await queryClient.invalidateQueries({ queryKey: ['welcome-voice'] });
+      notify?.(enabled ? 'Sign-in voice is on.' : 'Sign-in voice is off.');
+    } catch (error) { notify?.(error.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  if (query.isLoading) return <section className="ins-panel"><p className="ins-empty">Loading…</p></section>;
+  if (query.isError) return <section className="ins-panel"><p className="ins-error">{query.error?.message}</p></section>;
+  return <>
+    <section className="ins-panel">
+      <h2 className="ins-title"><Volume2 size={16} /> Greeting after sign-in</h2>
+      <label className="voice-switch-row">
+        <span><b>Play the greeting</b><small>{enabled ? 'Everyone hears it once, right after they sign in.' : 'Nobody hears a greeting when they sign in.'}</small></span>
+        <button type="button" role="switch" aria-checked={enabled} aria-label="Play the greeting" className={`voice-switch${enabled ? ' on' : ''}`} onClick={() => setEnabled(value => !value)}><i /></button>
+      </label>
+      <div className="hr-grid">
+        <label className="hr-field">What the voice says
+          <input value={text} maxLength={200} onChange={event => setText(event.target.value)} placeholder={WELCOME_VOICE_DEFAULT} />
+          <small>English works best: the device's own voice reads it out.</small>
+        </label>
+      </div>
+      <div className="voice-actions">
+        <button type="button" className="secondary-button" onClick={() => previewWelcome(text.trim() || WELCOME_VOICE_DEFAULT)}><Play size={15} />Play</button>
+        <button type="button" className="secondary-button" onClick={() => setText(WELCOME_VOICE_DEFAULT)} disabled={text === WELCOME_VOICE_DEFAULT}><RotateCcw size={15} />Default words</button>
+      </div>
+    </section>
+    <div className="hr-savebar settings-static"><button className="primary-button" disabled={busy} onClick={save}><Save size={15} />{busy ? 'Saving…' : 'Save'}</button></div>
   </>;
 }
 

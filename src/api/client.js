@@ -579,7 +579,7 @@ export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_
   'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix',
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of',
-  ...BIRTHDAY_SETTING_KEYS, ...COMPANY_SETTING_KEYS];
+  ...BIRTHDAY_SETTING_KEYS, ...COMPANY_SETTING_KEYS, 'welcome_voice', 'welcome_voice_text'];
 
 // Only columns the API roles may read from public.staff (salary, blood group,
 // emergency contact and date of birth are read through v_staff instead).
@@ -1232,6 +1232,24 @@ export async function stockChoices() {
     must(db.from('suppliers').select('id,name').is('deleted_at', null).order('name').limit(1000)),
   ]);
   return { staff: (staff || []).filter(row => !/inactive/i.test(row.status || '')), jobs: jobs || [], items: items || [], suppliers: suppliers || [] };
+}
+
+/** The voice that greets people after they sign in (Settings > Sign-in voice; admin only). */
+export const WELCOME_VOICE_DEFAULT = 'Welcome to TSG Family';
+export async function welcomeVoiceSettings() {
+  const values = await settingValues(['welcome_voice', 'welcome_voice_text']);
+  return { enabled: String(values.welcome_voice ?? 'on').trim().toLowerCase() !== 'off', text: String(values.welcome_voice_text || '').trim() || WELCOME_VOICE_DEFAULT };
+}
+export async function saveWelcomeVoiceSettings({ enabled, text }) {
+  const me = await currentUserId();
+  const rows = [{ key: 'welcome_voice', label: 'Sign-in voice: on or off', value: enabled ? 'on' : 'off', updated_by: me }];
+  if (text !== undefined) {
+    const words = String(text || '').trim();
+    if (!words) throw new Error('Enter what the voice should say.');
+    if (words.length > 200) throw new Error('Keep the greeting under 200 characters.');
+    rows.push({ key: 'welcome_voice_text', label: 'Sign-in voice: what it says', value: words, updated_by: me });
+  }
+  await must(requireSupabase().from('settings').upsert(rows, { onConflict: 'key' }));
 }
 
 /** Letterhead and company details for printed documents (also applied to every PDF). */

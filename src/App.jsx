@@ -2,13 +2,14 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import './shell.css';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
-import { apiRequest, companyDetails } from './api/client.js';
+import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
+import { apiRequest, companyDetails, welcomeVoiceSettings } from './api/client.js';
 import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword, signOut as endSession } from './api/auth.js';
 import { isSupabaseConfigured } from './api/supabase.js';
 import { navigation } from './data.js';
 import { AskHost } from './components/AskDialog.jsx';
 import NavMenu from './components/NavMenu.jsx';
+import ProfileMenu from './components/ProfileMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
 import { speakWelcome } from './lib/welcomeVoice.js';
 import ResetPassword from './pages/ResetPassword.jsx';
@@ -105,7 +106,8 @@ export default function App() {
     navigate('/', { replace: true });
     const name = String(signedIn?.name || '').trim().split(/\s+/)[0];
     setWelcome({ id: Date.now(), name: name || 'there' });
-    speakWelcome();   // "Welcome to TSG Family"
+    // Spoken greeting, unless the admin switched it off (Settings > Sign-in voice).
+    welcomeVoiceSettings().then(voice => { if (voice.enabled) speakWelcome(voice.text); }).catch(() => speakWelcome());
   };
   const closeWelcome = useCallback(() => setWelcome(null), []);
   const login = async credentials => {
@@ -239,11 +241,7 @@ export default function App() {
           <Link to="/notifications" className={`top-icon bell-icon${bellRinging ? ' ringing' : ''}${unread > 0 ? ' has-unread' : ''}`} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Bell size={19} />{unread > 0 && <i className="top-count">{unreadLabel}</i>}</Link>
           <button className="top-icon theme-toggle" onClick={() => setTheme(current => (current === 'dark' ? 'light' : 'dark'))} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
           <div className="top-divider" />
-          <button className="profile-button" onClick={logout} title="Sign out">
-            <div className="avatar">{user.avatar ? <img src={user.avatar} alt={`${user.name} profile`} /> : initials(user.name)}</div>
-            <div className="profile-copy"><b>{user.name}</b><span>{user.role} account</span></div>
-            <LogOut size={16} className="logout-icon" />
-          </button>
+          <ProfileMenu user={user} isAdmin={isAdmin} onLogout={logout} notify={notify} />
         </div>
       </header>
 
