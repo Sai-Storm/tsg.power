@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 import { initials } from '../../lib/records.js';
 
 export default function StaffProfileDialog({ dialog, columns = [], onClose, onConfirm }) {
@@ -35,11 +36,16 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
     };
     reader.readAsDataURL(file);
   };
-  const invalid =
-    name.trim().length < 2 || Boolean(photoError) || (linked && username.trim().length < 3) || (password !== '' && password.length < 10);
+  const problems = [];
+  if (photoError) problems.push({ key: 'photo', label: 'Profile picture', message: photoError });
+  if (name.trim().length < 2) problems.push({ key: 'name', label: 'Full name', message: name.trim() ? 'At least 2 letters' : 'Required' });
+  if (linked && username.trim().length < 3) problems.push({ key: 'username', label: 'Username', message: username.trim() ? 'At least 3 characters' : 'Required' });
+  if (password !== '' && password.length < 10) problems.push({ key: 'password', label: 'New password', message: 'At least 10 characters' });
+  const missing = useMissingFields(problems);
+  const say = key => <FieldProblem message={missing.problemFor(key)} />;
   return (
     <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-      <section className="modal">
+      <section className="modal" ref={missing.root}>
         <div className="modal-header">
           <div>
             <div className="eyebrow">STAFF PROFILE · {dialog.row?.[0]}</div>
@@ -55,7 +61,7 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
               {avatar ? <img src={avatar} alt={`${name || 'Staff'} profile`} /> : initials(name || dialog.row?.[0])}
             </span>
             <div className="account-photo-editor">
-              <label>
+              <label {...missing.attrs('photo')}>
                 Profile picture
                 <input type="file" accept="image/*" onChange={event => loadPhoto(event.target.files?.[0])} />
                 <small>JPG, PNG or WebP up to 1.5 MB. Square images work best.</small>
@@ -74,9 +80,10 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
               )}
             </div>
           </div>
-          <label>
+          <label {...missing.attrs('name')}>
             Full name
             <input value={name} onChange={event => setName(event.target.value)} placeholder="Staff member name" />
+            {say('name')}
           </label>
           <label>
             Phone number
@@ -89,7 +96,7 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
           </label>
           {linked && (
             <>
-              <label>
+              <label {...missing.attrs('username')}>
                 Username
                 <input
                   autoComplete="off"
@@ -97,8 +104,9 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
                   onChange={event => setUsername(event.target.value)}
                   placeholder="Login username"
                 />
+                {say('username')}
               </label>
-              <label>
+              <label {...missing.attrs('password')}>
                 New password
                 <input
                   type="password"
@@ -108,6 +116,7 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
                   placeholder="Leave blank to keep current"
                 />
                 <small>Optional. Use at least 10 characters.</small>
+                {say('password')}
               </label>
             </>
           )}
@@ -118,15 +127,15 @@ export default function StaffProfileDialog({ dialog, columns = [], onClose, onCo
               : 'This staff record is not linked to a login account yet. Name, phone and contact email will be saved on the staff record.'}
           </p>
         </div>
+        <MissingSummary missing={missing} />
         <div className="modal-footer">
           <button className="secondary-button" onClick={onClose}>
             Cancel
           </button>
           <button
             className="primary-button"
-            disabled={invalid}
             onClick={() =>
-              onConfirm({
+              missing.check() && onConfirm({
                 staffProfile: { name: name.trim(), phone: phone.trim(), email: email.trim(), username: username.trim(), password, avatar },
               })
             }

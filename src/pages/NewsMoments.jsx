@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight, ImagePlus, Megaphone, Newspaper, Pencil, Pin, PinOff, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { FieldProblem, MissingSummary, useMissingFields } from '../components/MissingFields.jsx';
 import { deleteNews, listNews, PICTURE_MAX_MB, publishNews, resolveAttachmentUrl, uploadPicture } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -116,9 +118,14 @@ function Composer({ post, onClose, onSaved, notify }) {
   });
 
   const needsPicture = kind === 'Moment' && !pictures.length;
-  const canSave = title.trim() && !needsPicture && (body.trim() || pictures.length) && !busy;
+  const toFill = [];
+  if (!title.trim()) toFill.push({ key: 'title', label: 'Title', message: 'Required' });
+  if (needsPicture) toFill.push({ key: 'pictures', label: 'Pictures', message: 'Add at least one picture' });
+  else if (!body.trim() && !pictures.length) toFill.push({ key: 'body', label: 'Newsletter text', message: 'Write the news or add a picture' });
+  const missing = useMissingFields(toFill);
 
   const save = async () => {
+    if (busy || !missing.check()) return;
     setError('');
     try {
       const urls = [];
@@ -139,7 +146,7 @@ function Composer({ post, onClose, onSaved, notify }) {
   };
 
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}>
-    <section className="modal news-composer" role="dialog" aria-label={editing ? 'Edit post' : 'New post'}>
+    <section className="modal news-composer" ref={missing.root} role="dialog" aria-label={editing ? 'Edit post' : 'New post'}>
       <div className="modal-header">
         <div><div className="eyebrow">NEWS & MOMENTS</div><h2>{editing ? 'Edit post' : 'Share news or a moment'}</h2></div>
         <button className="icon-button" onClick={onClose} disabled={Boolean(busy)} aria-label="Close dialog"><X size={18} /></button>
@@ -154,17 +161,19 @@ function Composer({ post, onClose, onSaved, notify }) {
             </label>
           ))}
         </fieldset>
-        <label className="wide-field">Title
+        <label className="wide-field" {...missing.attrs('title')}>Title
           <input value={title} maxLength={140} onChange={event => setTitle(event.target.value)} placeholder={kind === 'Moment' ? 'e.g. Year-end dinner 2026' : 'e.g. December newsletter'} />
+          <FieldProblem message={missing.problemFor('title')} />
         </label>
         <label>{kind === 'Moment' ? 'Date of the moment' : 'Issue date'}
           <input type="date" value={eventDate || ''} onChange={event => setEventDate(event.target.value)} />
         </label>
-        <label className="wide-field">{kind === 'Moment' ? 'Caption' : 'Newsletter text'}
+        <label className="wide-field" {...missing.attrs('body')}>{kind === 'Moment' ? 'Caption' : 'Newsletter text'}
           <textarea rows={kind === 'Newsletter' ? 8 : 3} maxLength={4000} value={body} onChange={event => setBody(event.target.value)} placeholder={kind === 'Moment' ? 'A few words about the moment (optional)' : 'Write the news here'} />
+          <FieldProblem message={missing.problemFor('body')} />
         </label>
 
-        <div className="wide-field news-upload">
+        <div className="wide-field news-upload" {...missing.attrs('pictures')}>
           <div className="news-upload-head">
             <span>Pictures <small>{pictures.length} / {MAX_PICTURES}{kind === 'Moment' ? ' · at least one' : ' · optional'}</small></span>
             {pictures.length < MAX_PICTURES && <label className="secondary-button file-pick"><ImagePlus size={16} />Add pictures<input type="file" accept="image/*" multiple onChange={add} hidden /></label>}
@@ -180,6 +189,7 @@ function Composer({ post, onClose, onSaved, notify }) {
               </div>
             </li>)}
           </ul>}
+          <FieldProblem message={missing.problemFor('pictures')} />
         </div>
 
         <label className="alert-check wide-field"><input type="checkbox" checked={pinned} onChange={event => setPinned(event.target.checked)} />
@@ -188,9 +198,10 @@ function Composer({ post, onClose, onSaved, notify }) {
           <span><b>Notify everyone</b><small>Everyone gets a notification with the cover picture.</small></span></label>}
         {error && <p className="form-error wide-field" role="alert">{error}</p>}
       </div>
+      <MissingSummary missing={missing} />
       <div className="modal-footer">
         <button className="secondary-button" onClick={onClose} disabled={Boolean(busy)}>Cancel</button>
-        <button className="primary-button" disabled={!canSave} onClick={save}><Send size={15} />{busy || (editing ? 'Save changes' : 'Post')}</button>
+        <button className="primary-button" disabled={Boolean(busy)} onClick={save}><Send size={15} />{busy || (editing ? 'Save changes' : 'Post')}</button>
       </div>
     </section>
   </div>;
@@ -255,7 +266,7 @@ export default function NewsMoments({ user, notify }) {
       </article>)}
     </div>
 
-    {editing && <Composer post={editing.id ? editing : null} notify={notify} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
-    {viewer && <Lightbox post={viewer.post} start={viewer.index} onClose={() => setViewer(null)} />}
+    {editing && createPortal(<Composer post={editing.id ? editing : null} notify={notify} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />, document.body)}
+    {viewer && createPortal(<Lightbox post={viewer.post} start={viewer.index} onClose={() => setViewer(null)} />, document.body)}
   </>;
 }

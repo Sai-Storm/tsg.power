@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, ImagePlus, Mail, Search, Send, Trash2, X } from 'lucide-react';
+import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 import { apiRequest, PICTURE_MAX_MB, uploadPicture } from '../../api/client.js';
 
 // Admin writes one message and sends it to all staff, everyone, or chosen
@@ -55,21 +56,26 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
   const staffCount = everyone.filter(person => person.role === 'Staff').length;
   const count = audience === 'people' ? chosen.length : audience === 'staff' ? staffCount : everyone.length;
   const toggle = id => setChosen(old => (old.includes(id) ? old.filter(item => item !== id) : [...old, id]));
-  const canSend = title.trim() && count > 0 && (inApp || byEmail);
+  const toFill = [];
+  if (count <= 0) toFill.push({ key: 'audience', label: 'Send to', message: audience === 'people' ? 'Tick at least one person' : 'No one to send to' });
+  if (!inApp && !byEmail) toFill.push({ key: 'channels', label: 'Send by', message: 'Choose In the app or Email' });
+  if (!title.trim()) toFill.push({ key: 'title', label: 'Title', message: 'Required' });
+  const missing = useMissingFields(toFill);
 
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-    <section className="modal send-note-modal" role="dialog" aria-label="Send notification">
+    <section className="modal send-note-modal" ref={missing.root} role="dialog" aria-label="Send notification">
       <div className="modal-header">
         <div><div className="eyebrow">NOTIFICATIONS</div><h2>Send a notification</h2></div>
         <button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button>
       </div>
 
       <div className="record-fields special-fields">
-        <fieldset className="wide-field send-note-audience">
+        <fieldset className="wide-field send-note-audience" {...missing.attrs('audience')}>
           <legend>Send to</legend>
           {[['staff', `All staff (${staffCount})`], ['everyone', `Everyone (${everyone.length})`], ['people', 'Choose people']].map(([value, label]) => <label key={value} className={audience === value ? 'selected' : ''}>
             <input type="radio" name="audience" value={value} checked={audience === value} onChange={() => setAudience(value)} />{label}
           </label>)}
+          <FieldProblem message={missing.problemFor('audience')} />
         </fieldset>
 
         {audience === 'people' && <div className="wide-field send-note-people">
@@ -85,15 +91,17 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
           </ul>
         </div>}
 
-        <fieldset className="wide-field send-note-channels">
+        <fieldset className="wide-field send-note-channels" {...missing.attrs('channels')}>
           <legend>Send by</legend>
           <label className={inApp ? 'selected' : ''}><input type="checkbox" checked={inApp} onChange={event => setInApp(event.target.checked)} /><Bell size={15} />In the app</label>
           <label className={byEmail ? 'selected' : ''}><input type="checkbox" checked={byEmail} onChange={event => setByEmail(event.target.checked)} /><Mail size={15} />Email</label>
           {byEmail && <div className="send-note-reach">Each person gets an email at their login address, even if they did not switch on email notifications.</div>}
+          <FieldProblem message={missing.problemFor('channels')} />
         </fieldset>
 
-        <label className="wide-field">Title
+        <label className="wide-field" {...missing.attrs('title')}>Title
           <input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} placeholder="e.g. Submit your advance receipts by Friday" autoFocus />
+          <FieldProblem message={missing.problemFor('title')} />
         </label>
         <label className="wide-field">Message
           <textarea rows={4} value={details} maxLength={1000} onChange={event => setDetails(event.target.value)} placeholder="Details (optional)" />
@@ -110,9 +118,10 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
         </label>
       </div>
 
+      <MissingSummary missing={missing} />
       <div className="modal-footer">
         <button className="secondary-button" onClick={onClose}>Cancel</button>
-        <button className="primary-button" disabled={!canSend || sending} onClick={send}>
+        <button className="primary-button" disabled={sending} onClick={() => missing.check() && send()}>
           <Send size={15} />{sending ? (picture ? 'Uploading picture…' : 'Sending…') : `Send to ${count} ${count === 1 ? 'person' : 'people'}`}
         </button>
       </div>

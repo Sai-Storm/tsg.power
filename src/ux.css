@@ -240,3 +240,52 @@ label[data-fl]>:is(input,select,textarea):focus{outline:none;border-color:var(--
 @keyframes app-splash-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}
 .app-splash-dots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:app-splash-dots 1.2s steps(4,end) infinite}
 @media (prefers-reduced-motion:reduce){.page-spinner{animation-duration:2s}}
+
+/* One layer order for the whole app (higher = on top):
+   page 0 · sticky top bar 40 · row menus 50 · account menu 60 · mobile menu 100
+   · dialogs 1000 · pictures 1050 · confirm boxes 1100 · sign-in tick 1150
+   · messages 1200 · attachment viewer 2000.
+   Dialogs are drawn on <body>, so the top bar and menus never cover them. */
+html .modal-backdrop{z-index:1000}
+html .news-lightbox{z-index:1050}
+html .ask-backdrop{z-index:1100}
+html .signin-success-layer{z-index:1150}
+html .bday-burst{z-index:1160}
+html .toast,html .login-notice-layer{z-index:1200}
+html .att-lightbox{z-index:2000}
+
+/* "What is left to fill in" (MissingFields.jsx) and native required fields */
+[data-missing="true"] :is(input,select,textarea),[data-missing="true"]:is(input,select,textarea),
+.show-missing :is(input,select,textarea):invalid,.line-items-field[data-missing="true"],.file-field[data-missing="true"]{
+  border-color:#e5484d!important;box-shadow:0 0 0 3px rgba(229,72,77,.16)!important}
+[data-missing="true"],.show-missing label:has(:invalid){color:#c93a3f!important}
+[data-missing="true"][data-fl]::before,.show-missing label[data-fl]:has(:invalid)::before{color:#c93a3f!important}
+[data-missing="true"]{animation:missing-nudge .35s ease-in-out}
+@keyframes missing-nudge{0%,100%{transform:none}30%{transform:translateX(-4px)}60%{transform:translateX(4px)}}
+.field-problem{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:12.5px;font-weight:600;line-height:1.35;color:#c93a3f;text-transform:none;letter-spacing:0}
+.field-problem::before{content:"!";flex:none;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#e5484d;color:#fff;font-size:10px;font-weight:800}
+.missing-summary{display:flex;gap:12px;align-items:flex-start;margin:16px 0 0;padding:12px 14px;border-radius:12px;
+  background:#fff1f1;border:1px solid #f5c2c4;color:#8f1f24;animation:missing-in .22s ease-out}
+.missing-summary>svg{flex:none;margin-top:1px;color:#e5484d}
+.missing-summary b{display:block;font-size:14px;margin-bottom:8px}
+.missing-chips{display:flex;flex-wrap:wrap;gap:6px}
+.missing-chips button{display:inline-flex;align-items:baseline;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid #f0b4b7;background:#fff;color:#a3262c;
+  font:600 12.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
+.missing-chips button:hover,.missing-chips button:focus-visible{background:#ffe3e4;border-color:#e5484d;outline:none}
+.missing-chips small{font-weight:500;opacity:.75}
+@keyframes missing-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+html[data-theme="dark"] [data-missing="true"],html[data-theme="dark"] .show-missing label:has(:invalid),
+html[data-theme="dark"] [data-missing="true"][data-fl]::before,html[data-theme="dark"] .field-problem{color:#ff8f87!important}
+html[data-theme="dark"] .missing-summary{background:rgba(229,72,77,.12);border-color:rgba(255,143,135,.35);color:#ffd2cf}
+html[data-theme="dark"] .missing-chips button{background:rgba(255,255,255,.04);border-color:rgba(255,143,135,.4);color:#ffc0ba}
+html[data-theme="dark"] .missing-chips button:hover{background:rgba(229,72,77,.2)}
+@media (prefers-reduced-motion:reduce){[data-missing="true"],.missing-summary{animation:none}}
+
+/* Save / Cancel stay in view at the bottom of a long dialog, so after the
+   "things to fill in" list appears the buttons are still one tap away. */
+html .modal{--modal-pad:21px}
+html .modal>.modal-footer{position:sticky;bottom:calc(-1 * var(--modal-pad));z-index:2;
+  margin:20px calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad));padding:14px var(--modal-pad) var(--modal-pad);
+  background:#f2f8ff;border-radius:0 0 inherit inherit}
+html[data-theme="dark"] .modal>.modal-footer{background:#0c2034}
+@media (max-width:650px){html .modal{--modal-pad:16px}}

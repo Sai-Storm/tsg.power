@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Printer, X } from 'lucide-react';
 import { issueIdCard, myIdCard, staffIdCards } from '../api/client.js';
 import { idCardsDocument, idCardValidUntil, printIdCards } from '../lib/idCard.js';
+import { FieldProblem, MissingSummary, useMissingFields } from './MissingFields.jsx';
 import '../hr.css';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -31,7 +32,16 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
   }, [query.data, form]);
 
   const card = query.data && form ? { ...query.data, ...form } : null;
-  const invalid = !form || !form.employee_id.trim() || !form.designation.trim() || !form.issued_on || !form.valid_until || form.valid_until <= form.issued_on;
+  const toFill = [];
+  if (form) {
+    if (!form.employee_id.trim()) toFill.push({ key: 'employee_id', label: 'Employee ID', message: 'Required' });
+    if (!form.designation.trim()) toFill.push({ key: 'designation', label: 'Designation', message: 'Required' });
+    if (!form.issued_on) toFill.push({ key: 'issued_on', label: 'Issued', message: 'Required' });
+    if (!form.valid_until) toFill.push({ key: 'valid_until', label: 'Valid until', message: 'Required' });
+    else if (form.issued_on && form.valid_until <= form.issued_on) toFill.push({ key: 'valid_until', label: 'Valid until', message: 'Must be after the issue date' });
+  }
+  const missing = useMissingFields(toFill);
+  const say = key => <FieldProblem message={missing.problemFor(key)} />;
 
   const save = async () => {
     setBusy(true);
@@ -47,7 +57,7 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
   };
 
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-    <section className="modal idcard-modal" role="dialog" aria-modal="true" aria-labelledby="idcard-title">
+    <section className="modal idcard-modal" ref={missing.root} role="dialog" aria-modal="true" aria-labelledby="idcard-title">
       <div className="modal-header">
         <div><div className="eyebrow">STAFF ID CARD · {staffName}</div><h2 id="idcard-title">Generate ID card</h2></div>
         <button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button>
@@ -56,13 +66,13 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
       {query.isLoading && <p className="hr-muted">Loading…</p>}
       {card && <div className="idcard-layout">
         <div className="idcard-side idcard-form">
-          <label>Employee ID<input value={form.employee_id} onChange={e => set('employee_id', e.target.value.toUpperCase())} placeholder="e.g. TSG-0012" /></label>
-          <label>Designation<input value={form.designation} onChange={e => set('designation', e.target.value)} placeholder="e.g. Senior Technician" /></label>
+          <label {...missing.attrs('employee_id')}>Employee ID<input value={form.employee_id} onChange={e => set('employee_id', e.target.value.toUpperCase())} placeholder="e.g. TSG-0012" />{say('employee_id')}</label>
+          <label {...missing.attrs('designation')}>Designation<input value={form.designation} onChange={e => set('designation', e.target.value)} placeholder="e.g. Senior Technician" />{say('designation')}</label>
           <label>Phone<input value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="09 …" /></label>
           <label>Blood group<select value={form.blood_group} onChange={e => set('blood_group', e.target.value)}><option value="">—</option>{BLOOD_GROUPS.map(group => <option key={group}>{group}</option>)}</select></label>
           <label className="idcard-wide">Emergency contact<input value={form.emergency_contact} onChange={e => set('emergency_contact', e.target.value)} placeholder="e.g. Daw Mya · 09 123456789" /></label>
-          <label>Issued<input type="date" value={form.issued_on} onChange={e => setForm(old => ({ ...old, issued_on: e.target.value, valid_until: idCardValidUntil(e.target.value) }))} /></label>
-          <label>Valid until<input type="date" min={form.issued_on} value={form.valid_until} onChange={e => set('valid_until', e.target.value)} /></label>
+          <label {...missing.attrs('issued_on')}>Issued<input type="date" value={form.issued_on} onChange={e => setForm(old => ({ ...old, issued_on: e.target.value, valid_until: idCardValidUntil(e.target.value) }))} />{say('issued_on')}</label>
+          <label {...missing.attrs('valid_until')}>Valid until<input type="date" min={form.issued_on} value={form.valid_until} onChange={e => set('valid_until', e.target.value)} />{say('valid_until')}</label>
           <p className="ins-hint idcard-wide">{card.has_photo
             ? 'Photo: taken from the profile picture.'
             : 'No profile picture yet: the card shows initials. Add one in Account management → Update photo.'}
@@ -71,9 +81,10 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
         </div>
         <Preview card={card} />
       </div>}
+      <MissingSummary missing={missing} />
       <div className="modal-footer">
         <button className="secondary-button" onClick={onClose}>Cancel</button>
-        <button className="primary-button" disabled={invalid || busy} onClick={save}><Printer size={15} />{busy ? 'Saving…' : 'Save & download ID card'}</button>
+        <button className="primary-button" disabled={busy || !form} onClick={() => missing.check() && save()}><Printer size={15} />{busy ? 'Saving…' : 'Save & download ID card'}</button>
       </div>
     </section>
   </div>;

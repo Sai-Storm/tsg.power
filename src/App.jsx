@@ -170,6 +170,13 @@ export default function App() {
   const unread = useUnreadCount(user);
   const bellRinging = useBellRing(unread);
   useEffect(() => startFloatLabels(document.body), []);
+  // When the browser stops a form because a required box is empty, outline
+  // every empty box in that form (not only the first one).
+  useEffect(() => {
+    const markForm = event => { (event.target.form || event.target.closest?.('form, .modal'))?.classList.add('show-missing'); };
+    document.addEventListener('invalid', markForm, true);
+    return () => document.removeEventListener('invalid', markForm, true);
+  }, []);
   const schemaProblem = useSchemaCheck(user);
   useScrollReveal(pageRef, `${location.pathname}|${user?.id || ''}`);
   useEffect(() => {

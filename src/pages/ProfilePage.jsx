@@ -3,6 +3,7 @@ import { apiRequest } from '../api/client.js';
 import { initials } from '../lib/records.js';
 import AlertSettings from '../components/AlertSettings.jsx';
 import { confirmDialog } from '../components/AskDialog.jsx';
+import { FieldProblem, MissingSummary, useMissingFields } from '../components/MissingFields.jsx';
 
 export default function ProfilePage({ user, notify }) {
   const [name, setName] = useState(user.name || '');
@@ -40,11 +41,14 @@ export default function ProfilePage({ user, notify }) {
     };
     reader.readAsDataURL(file);
   };
-  const invalid =
-    name.trim().length < 2 ||
-    username.trim().length < 3 ||
-    Boolean(photoError) ||
-    (password !== '' && (password.length < 10 || password !== passwordConfirm));
+  const problems = [];
+  if (name.trim().length < 2) problems.push({ key: 'name', label: 'Full name', message: name.trim() ? 'At least 2 letters' : 'Required' });
+  if (username.trim().length < 3) problems.push({ key: 'username', label: 'Username', message: username.trim() ? 'At least 3 characters' : 'Required' });
+  if (password !== '' && password.length < 10) problems.push({ key: 'password', label: 'New password', message: 'At least 10 characters' });
+  if (password !== '' && password !== passwordConfirm) problems.push({ key: 'password-confirm', label: 'Confirm new password', message: passwordConfirm ? 'Does not match' : 'Type the new password again' });
+  if (photoError) problems.push({ key: 'photo', label: 'Profile picture', message: photoError });
+  const missing = useMissingFields(problems);
+  const say = key => <FieldProblem message={missing.problemFor(key)} />;
   // Remove photo takes effect straight away (no need to press Save profile).
   const removePhoto = async () => {
     if (!user.avatar) { setAvatar(''); setPhotoError(''); return; }   // a new, unsaved picture: just drop it
@@ -64,6 +68,7 @@ export default function ProfilePage({ user, notify }) {
     }
   };
   const save = async () => {
+    if (!missing.check()) return;
     setBusy(true);
     try {
       const payload = { name: name.trim(), username: username.trim(), phone: phone.trim(), avatar };
@@ -98,11 +103,11 @@ export default function ProfilePage({ user, notify }) {
           <h1>My profile</h1>
           <p>Keep your contact details, login name and profile picture up to date.</p>
         </div>
-        <button className="primary-button" disabled={busy || invalid} onClick={save}>
+        <button className="primary-button" disabled={busy} onClick={save}>
           {busy ? 'Saving…' : 'Save profile'}
         </button>
       </div>
-      <section className="panel profile-panel">
+      <section className="panel profile-panel" ref={missing.root}>
         <div className="profile-summary">
           <span className="account-photo-preview profile-preview">
             {avatar ? <img src={avatar} alt={`${name || 'Your'} profile`} /> : initials(name || user.name)}
@@ -119,13 +124,15 @@ export default function ProfilePage({ user, notify }) {
           </div>
         </div>
         <div className="record-fields special-fields profile-fields">
-          <label>
+          <label {...missing.attrs('name')}>
             Full name
             <input value={name} onChange={event => setName(event.target.value)} placeholder="Your full name" />
+            {say('name')}
           </label>
-          <label>
+          <label {...missing.attrs('username')}>
             Username
             <input autoComplete="off" value={username} onChange={event => setUsername(event.target.value)} placeholder="Login username" />
+            {say('username')}
           </label>
           <label>
             Phone number
@@ -141,7 +148,7 @@ export default function ProfilePage({ user, notify }) {
             <input value={user.role} readOnly aria-readonly="true" />
             <small>Contact an admin to change your role or employment details.</small>
           </label>
-          <label>
+          <label {...missing.attrs('password')}>
             New password
             <input
               type="password"
@@ -150,8 +157,9 @@ export default function ProfilePage({ user, notify }) {
               onChange={event => setPassword(event.target.value)}
               placeholder="Leave blank to keep current"
             />
+            {say('password')}
           </label>
-          <label>
+          <label {...missing.attrs('password-confirm')}>
             Confirm new password
             <input
               type="password"
@@ -160,8 +168,9 @@ export default function ProfilePage({ user, notify }) {
               onChange={event => setPasswordConfirm(event.target.value)}
               placeholder="Repeat new password"
             />
+            {say('password-confirm')}
           </label>
-          <label className="wide-field">
+          <label className="wide-field" {...missing.attrs('photo')}>
             Profile picture
             <input type="file" accept="image/*" onChange={event => loadPhoto(event.target.files?.[0])} />
             <small>JPG, PNG or WebP up to 1.5 MB. A square image works best.</small>
@@ -177,11 +186,12 @@ export default function ProfilePage({ user, notify }) {
             </div>
           )}
           {photoError && <p className="form-error wide-field">{photoError}</p>}
-          {password && passwordConfirm && password !== passwordConfirm && <p className="form-error wide-field">Passwords do not match.</p>}
-          {password && password.length < 10 && <p className="form-error wide-field">Use at least 10 characters for the new password.</p>}
+          {!missing.shown && password && passwordConfirm && password !== passwordConfirm && <p className="form-error wide-field">Passwords do not match.</p>}
+          {!missing.shown && password && password.length < 10 && <p className="form-error wide-field">Use at least 10 characters for the new password.</p>}
         </div>
+        <MissingSummary missing={missing} />
         <div className="profile-actions">
-          <button className="primary-button" disabled={busy || invalid} onClick={save}>
+          <button className="primary-button" disabled={busy} onClick={save}>
             {busy ? 'Saving…' : 'Save profile'}
           </button>
         </div>

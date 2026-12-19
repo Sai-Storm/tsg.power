@@ -533,7 +533,7 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     </section>
 
     <div className="module-note"><ShieldCheck size={15} /><span>{accessNote}</span></div>
-    {renderDialog()}
+    {(() => { const view = renderDialog(); return view ? createPortal(view, document.body) : null; })()}
   </>;
 }
 

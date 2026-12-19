@@ -1,3 +1,4 @@
+import { Children, cloneElement, isValidElement } from 'react';
 import { Camera, Plus } from 'lucide-react';
 import { emptyItems, emptyMaterials, emptyRequestItems } from '../formSchemas.js';
 
@@ -47,7 +48,17 @@ export function readFormValues(fields, row, columns) {
   );
 }
 
-export default function FormField({ field, value, onChange, options = [] }) {
+// Every field carries data-field="key" (so a form can jump to it) and, when
+// the form says something is missing, a red outline and the reason under it.
+export default function FormField({ problem = '', ...props }) {
+  const element = FieldBody(props);
+  if (!isValidElement(element) || props.field.type === 'section') return element;
+  const children = Children.toArray(element.props.children);
+  if (problem) children.push(<small key="field-problem" className="field-problem" role="alert">{problem}</small>);
+  return cloneElement(element, { 'data-field': props.field.key, 'data-missing': problem ? 'true' : undefined }, ...children);
+}
+
+function FieldBody({ field, value, onChange, options = [] }) {
   const required = field.required || false;
   if (field.type === 'section') return <div className="form-section-heading">{field.label}</div>;
   if (field.type === 'readonly')

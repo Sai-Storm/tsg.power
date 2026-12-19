@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cake, Download, PartyPopper, RotateCcw, Save, Share2, X } from 'lucide-react';
 import { birthdaySettings, saveBirthdaySettings, staffBirthdayCard, todaysBirthdays } from '../api/client.js';
@@ -110,7 +111,7 @@ export function BirthdayHost({ user, showBanner, notify }) {
         <button className="secondary-button" onClick={() => setOpen(mine)}><Cake size={15} />Birthday card</button>
       </div>
     </section>}
-    {open && <BirthdayCardDialog card={open} celebrate notify={notify} onClose={() => setOpen(null)} />}
+    {open && createPortal(<BirthdayCardDialog card={open} celebrate notify={notify} onClose={() => setOpen(null)} />, document.body)}
   </>;
 }
 

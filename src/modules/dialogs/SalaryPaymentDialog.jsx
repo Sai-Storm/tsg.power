@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 
 export default function SalaryPaymentDialog({ dialog, onClose, onConfirm }) {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [method, setMethod] = useState('Bank transfer');
   const [notes, setNotes] = useState('');
+  const missing = useMissingFields(date ? [] : [{ key: 'date', label: 'Payment date', message: 'Required' }]);
   return (
     <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-      <section className="modal">
+      <section className="modal" ref={missing.root}>
         <div className="modal-header">
           <div>
             <div className="eyebrow">SALARY · {dialog.row?.[0]}</div>
@@ -25,9 +27,10 @@ export default function SalaryPaymentDialog({ dialog, onClose, onConfirm }) {
               {dialog.row?.[1]} · {dialog.row?.[2]}
             </small>
           </div>
-          <label>
+          <label {...missing.attrs('date')}>
             Payment date
             <input type="date" value={date} onChange={event => setDate(event.target.value)} />
+            <FieldProblem message={missing.problemFor('date')} />
           </label>
           <label>
             Payment method
@@ -50,11 +53,12 @@ export default function SalaryPaymentDialog({ dialog, onClose, onConfirm }) {
             Confirming payment marks this salary paid and automatically generates a salary voucher in Expenses & cash.
           </p>
         </div>
+        <MissingSummary missing={missing} />
         <div className="modal-footer">
           <button className="secondary-button" onClick={onClose}>
             Cancel
           </button>
-          <button className="primary-button" disabled={!date} onClick={() => onConfirm({ salaryPayment: { date, method, notes } })}>
+          <button className="primary-button" onClick={() => missing.check() && onConfirm({ salaryPayment: { date, method, notes } })}>
             Confirm payment
           </button>
         </div>

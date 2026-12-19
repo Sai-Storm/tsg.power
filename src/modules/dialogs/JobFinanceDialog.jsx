@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 
 export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
   const isInvoice = dialog.type === 'job-invoice';
@@ -15,10 +16,15 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
   const [paymentStatus, setPaymentStatus] = useState('Pending Payment');
   const [paymentAmount, setPaymentAmount] = useState('0');
   const total = Math.max(0, Number(subtotal || 0) + Number(charges || 0) - Number(discount || 0));
-  const disabled = isCancel ? !reason.trim() : isInvoice ? !dueDate : paymentStatus === 'Pending Payment' && !dueDate;
+  const problems = isCancel
+    ? (reason.trim() ? [] : [{ key: 'reason', label: 'Reason for cancellation', message: 'Required' }])
+    : (isInvoice || paymentStatus === 'Pending Payment') && !dueDate
+      ? [{ key: 'due', label: isInvoice ? 'Due date' : 'Payment due date', message: 'Required' }]
+      : [];
+  const missing = useMissingFields(problems);
   return (
     <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <section className="modal job-finance-modal">
+      <section className="modal job-finance-modal" ref={missing.root}>
         <div className="modal-header">
           <div>
             <div className="eyebrow">JOB ORDER / {dialog.row?.[0]}</div>
@@ -30,7 +36,7 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
         </div>
         {isCancel ? (
           <div className="record-fields special-fields">
-            <label className="wide-field">
+            <label className="wide-field" {...missing.attrs('reason')}>
               Reason for cancellation
               <textarea
                 rows={4}
@@ -39,6 +45,7 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
                 onChange={e => setReason(e.target.value)}
                 placeholder="Explain why this job is being cancelled"
               />
+              <FieldProblem message={missing.problemFor('reason')} />
             </label>
           </div>
         ) : isInvoice ? (
@@ -59,9 +66,10 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
               Invoice date
               <input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} />
             </label>
-            <label>
+            <label {...missing.attrs('due')}>
               Due date
               <input type="date" required value={dueDate} onChange={e => setDueDate(e.target.value)} />
+              <FieldProblem message={missing.problemFor('due')} />
             </label>
             <label>
               Payment terms
@@ -107,7 +115,7 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
               {paymentStatus === 'Paid' ? 'Cash received' : 'Payment received so far'}
               <input type="number" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} />
             </label>
-            <label>
+            <label {...missing.attrs('due')}>
               Payment due date
               <input
                 type="date"
@@ -115,18 +123,19 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
                 value={dueDate}
                 onChange={e => setDueDate(e.target.value)}
               />
+              <FieldProblem message={missing.problemFor('due')} />
             </label>
           </div>
         )}
+        <MissingSummary missing={missing} />
         <div className="modal-footer">
           <button className="secondary-button" onClick={onClose}>
             Cancel
           </button>
           <button
             className="primary-button"
-            disabled={disabled}
             onClick={() =>
-              onConfirm(
+              missing.check() && onConfirm(
                 isCancel
                   ? { reason }
                   : isInvoice

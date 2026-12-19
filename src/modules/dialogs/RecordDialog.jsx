@@ -4,6 +4,7 @@ import { Download, ShieldCheck, X } from 'lucide-react';
 import { apiRequest, settingLists, settingValues, listBanks } from '../../api/client.js';
 import { formSchemas } from '../../formSchemas.js';
 import FormField, { readFormValues } from '../../components/FormField.jsx';
+import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
 import RecordDocuments from '../../components/RecordDocuments.jsx';
 import { ageFrom, initials, lookupOptions, lookupRecords, rowAvatar, toDisplayRow } from '../../lib/records.js';
@@ -165,34 +166,76 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     || (field.key === 'office_type' && fieldValues.category !== 'Office')
     || (field.key === 'advance_id' && fieldValues.payment_source !== 'From advance'));
 
-  const formInvalid = formFields.some(field => {
+  // What is wrong with one field (empty string when it is fine).
+  const fieldProblem = field => {
     const value = fieldValues[field.key];
     const empty = field.type === 'file' ? !isFileValue(value)
       : field.type === 'lookup-multiple' ? !Array.isArray(value) || !value.length
       : Array.isArray(value) ? !value.some(item => item.description || item.item_id)
       : String(value ?? '').trim() === '';
     const claim = CLAIM_MODULES.includes(dialog.module);
-    if (field.type === 'request-items' && field.required && (!value.some(item => item.item_id && Number(item.qty) > 0) || value.some(item => item.item_id && Number(item.qty) <= 0))) return true;
-    if (field.required && empty) return true;
-    if (field.type === 'items' && field.required && (!Array.isArray(value) || !value.some(item => item.description?.trim() && Number(item.qty) > 0 && Number(item.unit_price) >= 0))) return true;
-    if (claim && field.key === 'job_id' && fieldValues.category === 'Job' && empty) return true;
-    if (claim && field.key === 'office_type' && fieldValues.category === 'Office' && empty) return true;
-    if (claim && field.key === 'advance_id' && fieldValues.payment_source === 'From advance' && empty) return true;
+    if (field.type === 'request-items' && field.required && (!value.some(item => item.item_id && Number(item.qty) > 0) || value.some(item => item.item_id && Number(item.qty) <= 0))) return 'Add at least one item with a quantity above 0.';
+    if (field.type === 'items' && field.required && (!Array.isArray(value) || !value.some(item => item.description?.trim() && Number(item.qty) > 0 && Number(item.unit_price) >= 0))) return 'Add at least one line with a description, quantity and price.';
+    if (field.required && empty) {
+      if (field.type === 'file') return 'Attach a file.';
+      if (field.type === 'lookup-multiple') return 'Choose at least one.';
+      if (['select', 'lookup'].includes(field.type)) return 'Choose one.';
+      return 'Required';
+    }
+    if (claim && field.key === 'job_id' && fieldValues.category === 'Job' && empty) return 'Choose the job order.';
+    if (claim && field.key === 'office_type' && fieldValues.category === 'Office' && empty) return 'Choose the office expense type.';
+    if (claim && field.key === 'advance_id' && fieldValues.payment_source === 'From advance' && empty) return 'Choose the advance.';
     // A claim needs a receipt, or a written reason why there is none.
-    if (claim && field.key === 'receipt_file' && !isFileValue(value) && !String(fieldValues.exception_reason || '').trim()) return true;
-    if (!field.money && field.type === 'number' && value !== '' && value != null && Number(value) < Number(field.min || 0)) return true;
-    if (field.type === 'email' && value && !/^\S+@\S+\.\S+$/.test(value)) return true;
-    if (['suppliers', 'customers'].includes(dialog.module) && field.key === 'phone' && !String(value || '').trim() && !String(fieldValues.email || '').trim()) return true;
-    if (dueRule && field.key === 'due_date' && fieldValues.date && value && value < String(fieldValues.date).slice(0, 10)) return true;
-    if (dialog.module === 'quotations' && field.key === 'valid_until' && fieldValues.date && value && value < fieldValues.date) return true;
-    if (dialog.module === 'jobs' && field.key === 'planned_end_date' && fieldValues.planned_start_date && value && value < fieldValues.planned_start_date) return true;
-    return false;
-  });
+    if (claim && field.key === 'receipt_file' && !isFileValue(value) && !String(fieldValues.exception_reason || '').trim()) return 'Attach the receipt, or write why there is none.';
+    if (!field.money && field.type === 'number' && value !== '' && value != null && Number(value) < Number(field.min || 0)) return `Must be ${field.min || 0} or more.`;
+    if (field.type === 'email' && value && !/^\S+@\S+\.\S+$/.test(value)) return 'Enter a valid email address.';
+    if (['suppliers', 'customers'].includes(dialog.module) && field.key === 'phone' && !String(value || '').trim() && !String(fieldValues.email || '').trim()) return 'Enter a phone number or an email.';
+    if (dueRule && field.key === 'due_date' && fieldValues.date && value && value < String(fieldValues.date).slice(0, 10)) return 'Must be on or after the date.';
+    if (dialog.module === 'quotations' && field.key === 'valid_until' && fieldValues.date && value && value < fieldValues.date) return 'Must be on or after the quotation date.';
+    if (dialog.module === 'jobs' && field.key === 'planned_end_date' && fieldValues.planned_start_date && value && value < fieldValues.planned_start_date) return 'Must be on or after the start date.';
+    return '';
+  };
+  const schemaProblems = isSchemaForm
+    ? formFields.filter(field => field.type !== 'section' && field.type !== 'readonly' && !hiddenField(field))
+      .map(field => ({ key: field.key, label: field.label, message: fieldProblem(field) })).filter(item => item.message)
+    : [];
 
-  const myAccountInvalid = isMyAccount && (mine.name.trim().length < 2 || mine.username.trim().length < 3 || Boolean(photoError) || (mine.password !== '' && (mine.password.length < 10 || mine.password !== mine.confirm)));
-  const accountInvalid = isAccountCreate && (!/^[A-Z0-9]{1,6}$/.test(account.short_name) || account.name.trim().length < 2 || !/^\S+@\S+\.\S+$/.test(account.email) || account.username.trim().length < 3 || account.password.length < 10);
-  const reportInvalid = isServiceReport && (!report.workDone.trim() || !report.findings.trim() || !report.complaint.trim() || !report.testResults.trim() || !report.technicianName.trim() || !report.customerName.trim() || !report.customerSignature || !report.technicianSignature || !report.approved || report.finishedAt < report.startedAt);
-  const confirmDisabled = (type === 'force' && typedConfirm !== 'DELETE') || myAccountInvalid || (isReset && password.length < 10) || accountInvalid || (isJobNote && !jobNote.trim()) || reportInvalid || (isSchemaForm && formInvalid);
+  const need = (when, key, label, message = 'Required') => (when ? [{ key, label, message }] : []);
+  const problems = [
+    ...schemaProblems,
+    ...(isAccountCreate ? [
+      ...need(account.name.trim().length < 2, 'acc-name', 'Full name', 'At least 2 characters.'),
+      ...need(!/^[A-Z0-9]{1,6}$/.test(account.short_name), 'acc-short', 'Short name', '1 to 6 capital letters or numbers.'),
+      ...need(!/^\S+@\S+\.\S+$/.test(account.email), 'acc-email', 'Email', 'Enter a valid email address.'),
+      ...need(account.username.trim().length < 3, 'acc-username', 'Username', 'At least 3 characters.'),
+      ...need(account.password.length < 10, 'acc-password', 'Initial password', 'At least 10 characters.'),
+    ] : []),
+    ...(isMyAccount ? [
+      ...need(mine.name.trim().length < 2, 'mine-name', 'Full name', 'At least 2 characters.'),
+      ...need(mine.username.trim().length < 3, 'mine-username', 'Username', 'At least 3 characters.'),
+      ...need(mine.password !== '' && mine.password.length < 10, 'mine-password', 'New password', 'At least 10 characters.'),
+      ...need(mine.password !== '' && mine.password !== mine.confirm, 'mine-confirm', 'Confirm new password', 'Type the same password again.'),
+      ...need(Boolean(photoError), 'mine-photo', 'Profile picture', photoError),
+    ] : []),
+    ...need(isReset && password.length < 10, 'reset-password', 'New temporary password', 'At least 10 characters.'),
+    ...need(isJobNote && !jobNote.trim(), 'job-note', 'Work note'),
+    ...(isServiceReport ? [
+      ...need(report.finishedAt < report.startedAt, 'rep-finish', 'Service finish', 'Must be after the start.'),
+      ...need(!report.complaint.trim(), 'rep-complaint', 'Customer complaint'),
+      ...need(!report.findings.trim(), 'rep-findings', 'Inspection findings'),
+      ...need(!report.workDone.trim(), 'rep-work', 'Work completed'),
+      ...need(!report.testResults.trim(), 'rep-tests', 'Test results'),
+      ...need(!report.technicianName.trim(), 'rep-tech', 'Technician name'),
+      ...need(!report.customerName.trim(), 'rep-customer', 'Customer representative'),
+      ...need(!report.technicianSignature, 'rep-tech-sign', 'Technician signature', 'Attach a file.'),
+      ...need(!report.customerSignature, 'rep-customer-sign', 'Customer sign-off', 'Attach a file.'),
+      ...need(!report.approved, 'rep-approved', 'Customer acceptance', 'Tick when the customer accepted the work.'),
+    ] : []),
+  ];
+  const missing = useMissingFields(problems);
+  const say = key => <FieldProblem message={missing.problemFor(key)} />;
+  // Only the typed DELETE stays a hard lock; everything else explains itself when pressed.
+  const confirmDisabled = type === 'force' && typedConfirm !== 'DELETE';
 
   const eyebrow = isMyAccount ? 'MY ACCOUNT' : isAccountPhoto ? 'ACCOUNT PROFILE' : isJobNote ? 'JOB NOTE' : isPayment ? 'RECORD CUSTOMER PAYMENT'
     : isServiceReport ? 'COMPLETION REPORT' : type === 'force' ? 'FORCE DELETE' : isReset ? 'ADMIN PASSWORD RESET' : isDelete ? 'DELETE RECORD' : isView ? 'RECORD DETAILS' : 'RECORD';
@@ -206,6 +249,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
 
   // Copy what the user entered onto the dialog object, then let the page act on it.
   const confirm = () => {
+    if (!missing.check()) return;
     if (isSchemaForm) {
       dialog.displayPayload = { ...fieldValues };
       const payload = Object.fromEntries(formFields.filter(field => field.type !== 'section' && field.type !== 'readonly').map(field => [field.key, fieldValues[field.key]]));
@@ -235,19 +279,19 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
   </div>;
 
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-    <section className="modal">
+    <section className="modal" ref={missing.root}>
       <div className="modal-header">
         <div><div className="eyebrow">{eyebrow}</div><h2>{title}</h2></div>
         <button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button>
       </div>
 
       {isAccountCreate && <div className="record-fields special-fields">
-        <label>Full name<input value={account.name} onChange={e => { const name = e.target.value; setAccount(old => ({ ...old, name, short_name: old.shortTouched ? old.short_name : name.split(/\s+/).filter(Boolean).map(word => word[0]).join('').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) })); }} placeholder="Staff member name" /></label>
-        <label>Short name<input value={account.short_name} maxLength={6} onChange={e => setAccount({ ...account, short_name: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), shortTouched: true })} placeholder="e.g. NP for Ngwe Phyo" /><small>Used in every document number this person makes, e.g. TSG-{account.short_name || 'NP'}-{new Date().toLocaleString('en-US', { month: 'short' })}-001. Must be unique.</small></label>
-        <label>Email<input type="email" autoComplete="off" value={account.email} onChange={e => setAccount({ ...account, email: e.target.value })} placeholder="name@company.com" /></label>
-        <label>Username<input autoComplete="off" value={account.username} onChange={e => setAccount({ ...account, username: e.target.value })} placeholder="Unique username" /></label>
+        <label {...missing.attrs('acc-name')}>Full name<input value={account.name} onChange={e => { const name = e.target.value; setAccount(old => ({ ...old, name, short_name: old.shortTouched ? old.short_name : name.split(/\s+/).filter(Boolean).map(word => word[0]).join('').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) })); }} placeholder="Staff member name" />{say('acc-name')}</label>
+        <label {...missing.attrs('acc-short')}>Short name<input value={account.short_name} maxLength={6} onChange={e => setAccount({ ...account, short_name: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), shortTouched: true })} placeholder="e.g. NP for Ngwe Phyo" /><small>Used in every document number this person makes, e.g. TSG-{account.short_name || 'NP'}-{new Date().toLocaleString('en-US', { month: 'short' })}-001. Must be unique.</small>{say('acc-short')}</label>
+        <label {...missing.attrs('acc-email')}>Email<input type="email" autoComplete="off" value={account.email} onChange={e => setAccount({ ...account, email: e.target.value })} placeholder="name@company.com" />{say('acc-email')}</label>
+        <label {...missing.attrs('acc-username')}>Username<input autoComplete="off" value={account.username} onChange={e => setAccount({ ...account, username: e.target.value })} placeholder="Unique username" />{say('acc-username')}</label>
         <label>Role<select value={account.role} onChange={e => setAccount({ ...account, role: e.target.value })}><option>Staff</option><option>Admin</option></select></label>
-        <label>Initial password<input type="password" autoComplete="new-password" value={account.password} onChange={e => setAccount({ ...account, password: e.target.value })} placeholder="At least 10 characters" /></label>
+        <label {...missing.attrs('acc-password')}>Initial password<input type="password" autoComplete="new-password" value={account.password} onChange={e => setAccount({ ...account, password: e.target.value })} placeholder="At least 10 characters" />{say('acc-password')}</label>
         <label className="wide-field">Profile picture<input type="file" accept="image/*" onChange={e => readPhoto(e.target.files?.[0], value => setAccount(old => ({ ...old, photo: value })), setPhotoError)} /><small>Optional. JPG, PNG or WebP up to 1.5 MB.</small></label>
         {account.photo && photoPreview(account.photo, 'Profile preview', () => setAccount({ ...account, photo: '' }))}
         {photoError && <p className="form-error wide-field">{photoError}</p>}
@@ -262,11 +306,11 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       </div>}
 
       {isMyAccount && <div className="record-fields special-fields">
-        <label>Full name<input value={mine.name} onChange={e => setMine({ ...mine, name: e.target.value })} placeholder="Your full name" /></label>
-        <label>Username<input autoComplete="off" value={mine.username} onChange={e => setMine({ ...mine, username: e.target.value })} placeholder="Your username" /></label>
+        <label {...missing.attrs('mine-name')}>Full name<input value={mine.name} onChange={e => setMine({ ...mine, name: e.target.value })} placeholder="Your full name" />{say('mine-name')}</label>
+        <label {...missing.attrs('mine-username')}>Username<input autoComplete="off" value={mine.username} onChange={e => setMine({ ...mine, username: e.target.value })} placeholder="Your username" />{say('mine-username')}</label>
         <label>Role<input value={dialog.user?.role || 'Admin'} readOnly /></label>
-        <label>New password<input type="password" autoComplete="new-password" value={mine.password} onChange={e => setMine({ ...mine, password: e.target.value })} placeholder="Leave blank to keep current" /></label>
-        <label>Confirm new password<input type="password" autoComplete="new-password" value={mine.confirm} onChange={e => setMine({ ...mine, confirm: e.target.value })} placeholder="Repeat new password" /></label>
+        <label {...missing.attrs('mine-password')}>New password<input type="password" autoComplete="new-password" value={mine.password} onChange={e => setMine({ ...mine, password: e.target.value })} placeholder="Leave blank to keep current" />{say('mine-password')}</label>
+        <label {...missing.attrs('mine-confirm')}>Confirm new password<input type="password" autoComplete="new-password" value={mine.confirm} onChange={e => setMine({ ...mine, confirm: e.target.value })} placeholder="Repeat new password" />{say('mine-confirm')}</label>
         <label className="wide-field">Profile picture<input type="file" accept="image/*" onChange={e => readPhoto(e.target.files?.[0], setPhoto, setPhotoError)} /><small>Optional. JPG, PNG or WebP up to 1.5 MB.</small></label>
         {photo && photoPreview(photo, 'Your profile preview', () => { setPhoto(''); setPhotoError(''); })}
         {photoError && <p className="form-error wide-field">{photoError}</p>}
@@ -276,7 +320,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       </div>}
 
       {isReset && <div className="record-fields reset-fields">
-        <label>New temporary password<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter a temporary password" /></label>
+        <label {...missing.attrs('reset-password')}>New temporary password<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter a temporary password" />{say('reset-password')}</label>
         <p>The user will need to contact an admin if they forget this password.</p>
       </div>}
 
@@ -296,24 +340,24 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       </div>}
 
       {isJobNote && <div className="record-fields special-fields">
-        <label className="wide-field">Work note<textarea rows={4} value={jobNote} onChange={e => setJobNote(e.target.value)} placeholder="Add a work update or handover note" /></label>
+        <label {...missing.attrs('job-note')} className="wide-field">Work note<textarea rows={4} value={jobNote} onChange={e => setJobNote(e.target.value)} placeholder="Add a work update or handover note" />{say('job-note')}</label>
       </div>}
 
       {isServiceReport && <div className="record-fields special-fields">
         <label>Service start<input type="datetime-local" value={report.startedAt} onChange={e => setReportField('startedAt', e.target.value)} /></label>
-        <label>Service finish<input type="datetime-local" value={report.finishedAt} onChange={e => setReportField('finishedAt', e.target.value)} /></label>
-        <label className="wide-field">Customer complaint / reported issue<textarea required value={report.complaint} onChange={e => setReportField('complaint', e.target.value)} rows={2} placeholder="What issue did the customer report?" /></label>
-        <label className="wide-field">Inspection findings<textarea required value={report.findings} onChange={e => setReportField('findings', e.target.value)} rows={2} placeholder="Diagnosis, measurements and observations" /></label>
-        <label className="wide-field">Work completed<textarea required value={report.workDone} onChange={e => setReportField('workDone', e.target.value)} rows={3} placeholder="Describe the work and corrective actions" /></label>
+        <label {...missing.attrs('rep-finish')}>Service finish<input type="datetime-local" value={report.finishedAt} onChange={e => setReportField('finishedAt', e.target.value)} />{say('rep-finish')}</label>
+        <label {...missing.attrs('rep-complaint')} className="wide-field">Customer complaint / reported issue<textarea required value={report.complaint} onChange={e => setReportField('complaint', e.target.value)} rows={2} placeholder="What issue did the customer report?" />{say('rep-complaint')}</label>
+        <label {...missing.attrs('rep-findings')} className="wide-field">Inspection findings<textarea required value={report.findings} onChange={e => setReportField('findings', e.target.value)} rows={2} placeholder="Diagnosis, measurements and observations" />{say('rep-findings')}</label>
+        <label {...missing.attrs('rep-work')} className="wide-field">Work completed<textarea required value={report.workDone} onChange={e => setReportField('workDone', e.target.value)} rows={3} placeholder="Describe the work and corrective actions" />{say('rep-work')}</label>
         <label className="wide-field">Materials used<textarea value={report.partsUsed} onChange={e => setReportField('partsUsed', e.target.value)} rows={2} placeholder="Parts and quantities used" /></label>
-        <label className="wide-field">Test results / readings<textarea required value={report.testResults} onChange={e => setReportField('testResults', e.target.value)} rows={2} placeholder="Record operating checks and readings" /></label>
+        <label {...missing.attrs('rep-tests')} className="wide-field">Test results / readings<textarea required value={report.testResults} onChange={e => setReportField('testResults', e.target.value)} rows={2} placeholder="Record operating checks and readings" />{say('rep-tests')}</label>
         <label className="wide-field">Recommendations<textarea value={report.recommendations} onChange={e => setReportField('recommendations', e.target.value)} rows={2} placeholder="Recommended follow-up work" /></label>
-        <label>Technician name<input required value={report.technicianName} onChange={e => setReportField('technicianName', e.target.value)} placeholder="Technician completing this report" /></label>
-        <label>Customer representative<input required value={report.customerName} onChange={e => setReportField('customerName', e.target.value)} placeholder="Name and designation" /></label>
-        <label>Technician signature<input type="file" required accept="image/*,.pdf" onChange={e => setReportField('technicianSignature', e.target.files?.[0] || '')} /></label>
-        <label>Customer sign-off<input type="file" required accept="image/*,.pdf" onChange={e => setReportField('customerSignature', e.target.files?.[0] || '')} /></label>
+        <label {...missing.attrs('rep-tech')}>Technician name<input required value={report.technicianName} onChange={e => setReportField('technicianName', e.target.value)} placeholder="Technician completing this report" />{say('rep-tech')}</label>
+        <label {...missing.attrs('rep-customer')}>Customer representative<input required value={report.customerName} onChange={e => setReportField('customerName', e.target.value)} placeholder="Name and designation" />{say('rep-customer')}</label>
+        <label {...missing.attrs('rep-tech-sign')}>Technician signature<input type="file" required accept="image/*,.pdf" onChange={e => setReportField('technicianSignature', e.target.files?.[0] || '')} />{say('rep-tech-sign')}</label>
+        <label {...missing.attrs('rep-customer-sign')}>Customer sign-off<input type="file" required accept="image/*,.pdf" onChange={e => setReportField('customerSignature', e.target.files?.[0] || '')} />{say('rep-customer-sign')}</label>
         <label className="wide-field">Job photos / attachments<input type="file" multiple accept="image/*,.pdf" onChange={e => setReportField('photos', Array.from(e.target.files || []))} /><small>{report.photos.length ? `${report.photos.length} file(s) selected` : 'Attach before, during or after photos if available'}</small></label>
-        <label className="approval-check"><input type="checkbox" checked={report.approved} onChange={e => setReportField('approved', e.target.checked)} />Customer accepted the completed service</label>
+        <label {...missing.attrs('rep-approved')} className="approval-check"><input type="checkbox" checked={report.approved} onChange={e => setReportField('approved', e.target.checked)} />Customer accepted the completed service{say('rep-approved')}</label>
         <p className="wide-field">Submitting sends this report to the service manager for review. The job stays open until approval.</p>
       </div>}
 
@@ -342,6 +386,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
           value={field.key === 'net_preview' && netPreview !== null ? `MMK ${Math.max(0, netPreview).toLocaleString('en-US')}`
             : field.key === 'due_option' ? (fieldValues.due_option === 'Manual date' ? 'Manual date' : defaultDueLabel) : fieldValues[field.key]}
           options={['lookup', 'lookup-multiple', 'materials', 'request-items'].includes(field.type) ? lookupOptions(field.resource, lookupsQuery.data?.[field.resource], field) : []}
+          problem={missing.problemFor(field.key)}
           onChange={value => {
             setField(field.key, value);
             // Typing a due date by hand switches to "Manual date".
@@ -355,6 +400,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
         </div>}
       </div>}
 
+      <MissingSummary missing={missing} />
       <div className="modal-footer">
         <button className="secondary-button" onClick={onClose}>Cancel</button>
         {isView && dialog.module !== 'notifications' && <button className="secondary-button" onClick={() => (canPrintDocument(dialog.module, dialog.row) ? printRecordDocument(dialog.module, dialog.row, columns) : printRecordDetails(dialog.row?.[0] || 'Record', columns, values, dialog.row?._record))}>
