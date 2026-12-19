@@ -5,7 +5,7 @@ import { advanceActions, myAdvanceActions, myClaimActions } from './advances.js'
 import { cashClaimActions } from './claims.js';
 import jobActions from './jobs.js';
 import { invoiceActions, quotationActions } from './sales.js';
-import { machineActions, materialRequestActions, serviceReportActions } from './operations.js';
+import { fixedAssetActions, inventoryActions, machineActions, materialRequestActions, serviceReportActions, supplierActions } from './operations.js';
 import { notificationActions, recycleBinActions, salaryActions, staffActions } from './admin.js';
 
 const byModule = {
@@ -25,6 +25,9 @@ const byModule = {
   'service-reports': serviceReportActions,
   'material-requests': materialRequestActions,
   machines: machineActions,
+  'fixed-assets': fixedAssetActions,
+  inventory: inventoryActions,
+  suppliers: supplierActions,
 };
 
 export default function workflowActions(slug, row, columns, role) {

@@ -20,6 +20,7 @@ import AdvanceIssueDialog from './dialogs/AdvanceIssueDialog.jsx';
 import SalaryPaymentDialog from './dialogs/SalaryPaymentDialog.jsx';
 import StaffProfileDialog from './dialogs/StaffProfileDialog.jsx';
 import StockMovementDialog from './dialogs/StockMovementDialog.jsx';
+import { AssetCheckOutDialog, AssetHistoryDialog, AssetReturnDialog, InventoryCountDialog, InventoryReceiveDialog, StockHistoryDialog } from './dialogs/StockDialogs.jsx';
 import JobFinanceDialog from './dialogs/JobFinanceDialog.jsx';
 import SendNotificationDialog from './dialogs/SendNotificationDialog.jsx';
 import AccountEditDialog from './dialogs/AccountEditDialog.jsx';
@@ -311,6 +312,14 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
       case 'birthday-card': return open('birthday-card');
       case 'record-payment': return open('payment');
       case 'service-report': return open('service-report');
+      case 'asset-checkout': return open('asset-checkout');
+      case 'asset-return': return open('asset-return');
+      case 'asset-history': return open('asset-history');
+      case 'stock-receive': return open('stock-receive');
+      case 'stock-count': return open('stock-count');
+      case 'stock-history': return open('stock-history');
+      case 'supplier-purchase': return setDialog({ type: 'stock-receive', row, source: 'supplier' });
+      case 'supplier-history': return setDialog({ type: 'stock-history', row, source: 'supplier' });
       case 'issue-materials': return setDialog({ type: 'stock-movement', movement: 'issue', row });
       case 'return-materials': return setDialog({ type: 'stock-movement', movement: 'return', row });
       case 'job-invoice': return open('job-invoice');
@@ -423,6 +432,13 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     if (dialog.type === 'send-notification') return <SendNotificationDialog key={key} user={user} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'advance-issue') return <AdvanceIssueDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'salary-payment') return <SalaryPaymentDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
+    const stockDone = message => {
+      ['module', 'dashboard', 'stock-choices', 'asset-checkouts', 'stock-movements', 'inventory-options'].forEach(name => queryClient.invalidateQueries({ queryKey: [name] }));
+      notify(message); closeDialog();
+    };
+    const stockDialogs = { 'asset-checkout': AssetCheckOutDialog, 'asset-return': AssetReturnDialog, 'asset-history': AssetHistoryDialog, 'stock-receive': InventoryReceiveDialog, 'stock-count': InventoryCountDialog, 'stock-history': StockHistoryDialog };
+    const StockDialog = stockDialogs[dialog.type];
+    if (StockDialog) return <StockDialog key={`${key}-${dialog.source || ''}`} dialog={dialog} onClose={closeDialog} onDone={stockDone} />;
     if (dialog.type === 'stock-movement') return <StockMovementDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
     return <RecordDialog key={key} dialog={limitStatusChoices(dialog, isAdmin)} columns={info.columns} typedConfirm={typedConfirm} setTypedConfirm={setTypedConfirm} onClose={closeDialog} onConfirm={confirmAction} />;
   };

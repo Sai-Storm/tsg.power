@@ -1,10 +1,10 @@
 import { resolveArchiveUrl } from '../../api/client.js';
-import { IMPORT_TARGETS } from '../../lib/importSchemas.js';
+import { IMPORT_ORDER, IMPORT_TARGETS, isJobLinked, templateGuide, templateHeader } from '../../lib/importSchemas.js';
 
 export const MAX_FILE_MB = 25;
 export const MODULE_LABELS = {
   customers: 'Customers', suppliers: 'Suppliers', machines: 'Machines', inventory: 'Inventory', 'fixed-assets': 'Fixed assets',
-  staff: 'Staff', jobs: 'Job orders', quotations: 'Quotations', invoices: 'Invoices', receivables: 'Opening receivables',
+  staff: 'Staff', jobs: 'Job orders', 'service-reports': 'Service reports', quotations: 'Quotations', invoices: 'Invoices', receivables: 'Opening receivables',
   'opening-stock': 'Opening stock', expenses: 'Expenses', 'cash-entries': 'Cash / bank', salary: 'Salary', other: 'General',
 };
 
@@ -24,13 +24,42 @@ export async function openArchived(doc, notify) {
   }
 }
 
-/** An empty sheet with the right column headers for one import target. */
+/**
+ * The import template for one target: a "Fill in" sheet with the right column
+ * headers (required ones end with *), a "How to fill" sheet that explains every
+ * column, and the order to import in so job order numbers and names link up.
+ */
 export async function downloadTemplate(target) {
   const { downloadXlsx } = await import('../../excel.js');
   const schema = IMPORT_TARGETS[target];
-  downloadXlsx(`${target}-import-template`, [{
-    name: schema.label.slice(0, 31),
-    columns: schema.fields.map(field => ({ header: field.label, type: field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text' })),
-    rows: [schema.fields.map(field => (field.type === 'select' ? field.default || field.options[0] : field.type === 'date' ? new Date().toISOString().slice(0, 10) : ''))],
-  }]);
+  const typeOf = field => (field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text');
+  const notes = [
+    schema.note,
+    isJobLinked(schema) && 'Job order number links each row to its job order: write it exactly as it is in the ERP.',
+    'Columns marked * are required. Columns you do not need can be left empty or deleted.',
+  ].filter(Boolean).join(' ');
+  downloadXlsx(`${target}-import-template`, [
+    {
+      name: 'Fill in',
+      columns: schema.fields.map(field => ({ header: templateHeader(field), type: typeOf(field) })),
+      rows: [],
+    },
+    {
+      name: 'How to fill',
+      title: `${schema.label}: how to fill the "Fill in" sheet`,
+      subtitle: notes,
+      columns: [
+        { header: 'Column', width: 30 }, { header: 'Required?', width: 11 }, { header: 'What to write', width: 70 },
+        { header: 'Allowed values', width: 40 }, { header: 'Example', width: 26 },
+      ],
+      rows: templateGuide(schema),
+    },
+    {
+      name: 'Import order',
+      title: 'Import your old data in this order',
+      subtitle: 'Later sheets link to earlier ones by name or number, so import them first.',
+      columns: [{ header: 'Step', type: 'number', width: 7 }, { header: 'Sheet', width: 30 }, { header: 'Why', width: 70 }, { header: 'This template', width: 14 }],
+      rows: IMPORT_ORDER.map(([key, label, why], index) => [index + 1, label, why, key === target ? '◀ this one' : '']),
+    },
+  ]);
 }

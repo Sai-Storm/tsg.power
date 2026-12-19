@@ -4,20 +4,9 @@
 // gold rule, centred title, label/value header, plain item table with
 // underlined totals, signatory and bank details.
 
-export const COMPANY = {
-  name: 'TSG POWER',
-  subtitle: 'Engineering Co.,Ltd.',
-  legalName: 'TSG Power Engineering Co.,Ltd.',
-  address: 'No(1956B), Aung Thukha St, 14/Na Gyi Qtr, Shwe Pyi Thar Tsp, Yangon.',
-  phones: '09 420164696, 09 448001713, 09 457187767, 09 760999972',
-  email: 'tsgpower3@gmail.com',
-  signatory: { name: 'Tin San', title: 'Service Manager' },
-  bankAccounts: [
-    { bank: 'AYA', type: 'Special', account: '40041890909', name: 'TSG Power Engineering Co.,Ltd.' },
-    { bank: 'KBZ', type: 'Special', account: '219 511 999 020 13501', name: 'Daw Aye Nandar Tun' },
-    { bank: 'KBZ', type: 'K PAY', account: '09 420164696', name: 'U Ngwe Phyo' },
-  ],
-};
+// Company details come from Settings > Company & lists (see lib/company.js).
+import { COMPANY } from './lib/company.js';
+export { COMPANY };
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 export const escLines = value => esc(value).replaceAll('\n', '<br>');
@@ -110,21 +99,30 @@ const BASE_CSS = `
   }
 `;
 
-export function letterhead() {
+export function letterhead(company = COMPANY) {
   const logo = new URL('/tsg-mark.png', window.location.href).href;
-  return `<header class="letterhead"><img src="${esc(logo)}" alt=""><div class="company"><span class="name">${esc(COMPANY.name)}</span><span class="sub">${esc(COMPANY.subtitle)}</span><span class="line">${esc(COMPANY.address)}</span><span class="line">${PHONE_ICON}${esc(COMPANY.phones)}</span><span class="line mail">${MAIL_ICON}${esc(COMPANY.email)}</span></div></header><div class="rule"></div>`;
+  const lines = [
+    company.subtitle && `<span class="sub">${esc(company.subtitle)}</span>`,
+    company.address && `<span class="line">${escLines(company.address)}</span>`,
+    company.phones && `<span class="line">${PHONE_ICON}${esc(company.phones)}</span>`,
+    company.email && `<span class="line mail">${MAIL_ICON}${esc(company.email)}</span>`,
+  ].filter(Boolean).join('');
+  return `<header class="letterhead"><img src="${esc(logo)}" alt=""><div class="company"><span class="name">${esc(company.name)}</span>${lines}</div></header><div class="rule"></div>`;
 }
 
-export function signatory() {
-  return `<div class="signatory">${esc(COMPANY.signatory.name)}<br>${esc(COMPANY.signatory.title)}</div>`;
+export function signatory(company = COMPANY) {
+  const { name, title } = company.signatory || {};
+  if (!name && !title) return '';
+  return `<div class="signatory">${esc(name)}${name && title ? '<br>' : ''}${esc(title)}</div>`;
 }
 
 export function signatures(left, right) {
   return `<div class="signatures"><div>${escLines(left)}</div><div>${escLines(right)}</div></div>`;
 }
 
-export function bankDetails() {
-  return `<div class="bank"><span>Banking Payment</span><span>Type</span><span>Account No.</span><span>Name</span>${COMPANY.bankAccounts.map(item => `<span>${esc(item.bank)}</span><span>${esc(item.type)}</span><b>${esc(item.account)}</b><span>${esc(item.name)}</span>`).join('')}</div>`;
+export function bankDetails(company = COMPANY) {
+  if (!company.bankAccounts?.length) return '';
+  return `<div class="bank"><span>Banking Payment</span><span>Type</span><span>Account No.</span><span>Name</span>${company.bankAccounts.map(item => `<span>${esc(item.bank)}</span><span>${esc(item.type)}</span><b>${esc(item.account)}</b><span>${esc(item.name)}</span>`).join('')}</div>`;
 }
 
 // pairs: [label, value, { strong, em }] — empty values are skipped unless keep is set.
@@ -188,6 +186,12 @@ export function openDocument({ title, body, landscape = false, flow = false }) {
 }
 
 // Table report (module exports and Reports page) in the same letterhead.
+/** Settings preview: the letterhead, signatory and bank details as one small page. */
+export function letterheadPreview(company) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}body{background:#fff}.sheet{margin:0;box-shadow:none;width:auto!important;min-height:0!important;padding:6mm 7mm}.letterhead{padding-left:0}.signatory{margin-top:6mm}.bank{grid-template-columns:auto auto auto 1fr;column-gap:5mm;margin:6mm 0 0}</style></head>
+<body><div class="sheet portrait">${letterhead(company)}<h1 class="doc-title">INVOICE</h1>${signatory(company)}${bankDetails(company)}</div></body></html>`;
+}
+
 export function openTableReport({ title, columns, rows, details = [] }) {
   const landscape = columns.length > 6;
   const heading = String(title || 'Report').replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());

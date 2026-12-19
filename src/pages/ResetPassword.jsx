@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { supabase } from '../api/supabase.js';
 import { updatePassword } from '../api/auth.js';
+import { AuthBackdrop, AuthInput } from './authParts.jsx';
 import './auth.css';
 
 // Opened from the "reset password" email. Supabase signs the person in from
@@ -52,6 +53,7 @@ export default function ResetPassword({ onDone }) {
 
   return (
     <div className="auth-page auth-page-single">
+      <AuthBackdrop />
       <main className="auth-main">
         <div className="auth-card">
           <img className="auth-mobile-logo auth-logo-always" src="/tsg-mark.png" alt="TSG Power Engineering" />
@@ -72,23 +74,14 @@ export default function ResetPassword({ onDone }) {
               <p>Choose a password you have not used here before. At least 8 characters.</p>
             </header>
             <form className="auth-form" onSubmit={save}>
-              <div className="auth-field">
-                <label htmlFor="new-password">New password</label>
-                <span className={`password-field${tooShort ? ' is-invalid' : ''}`}>
-                  <input id="new-password" type={show ? 'text' : 'password'} autoComplete="new-password" required minLength={8}
-                    value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" />
-                  <button type="button" className="password-toggle" onClick={() => setShow(value => !value)} aria-label={show ? 'Hide characters' : 'Show characters'} aria-pressed={show}>
-                    {show ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </span>
-              </div>
-              <div className="auth-field">
-                <label htmlFor="confirm-password">Repeat new password</label>
-                <span className={`password-field${mismatch ? ' is-invalid' : ''}`}>
-                  <input id="confirm-password" type={show ? 'text' : 'password'} autoComplete="new-password" required
-                    value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Type it again" />
-                </span>
-              </div>
+              <AuthInput id="new-password" label="New password" icon={LockKeyhole} type={show ? 'text' : 'password'} autoComplete="new-password" required minLength={8}
+                invalid={tooShort} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters">
+                <button type="button" className="password-toggle" onClick={() => setShow(value => !value)} aria-label={show ? 'Hide characters' : 'Show characters'} aria-pressed={show}>
+                  {show ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </AuthInput>
+              <AuthInput id="confirm-password" label="Repeat new password" icon={LockKeyhole} type={show ? 'text' : 'password'} autoComplete="new-password" required
+                invalid={mismatch} value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Type it again" />
               {error && <p className="auth-error" role="alert"><AlertTriangle size={15} />{error}</p>}
               <button className="auth-primary" disabled={busy} aria-busy={busy}>
                 {busy ? <><span className="login-spinner" aria-hidden="true" />Saving…</> : <>Save new password<ArrowRight size={17} /></>}

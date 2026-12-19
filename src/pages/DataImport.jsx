@@ -6,7 +6,7 @@ import {
   importRecords, importUpdates, importedItemsBySku, listImportBatches, undoImport, uploadArchiveFile,
 } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
-import { IMPORT_TARGETS, LOOKUP_SOURCES, autoMap, normalizeKey, normalizeValue, recordKey } from '../lib/importSchemas.js';
+import { IMPORT_ORDER, IMPORT_TARGETS, LOOKUP_SOURCES, autoMap, fieldExample, fieldHelp, isJobLinked, normalizeKey, normalizeValue, recordKey } from '../lib/importSchemas.js';
 import { guessHeaderRow, readSpreadsheet } from '../lib/sheetReader.js';
 import { isAdminRole } from '../lib/roles.js';
 import DocumentArchive from './dataImport/DocumentArchive.jsx';
@@ -103,6 +103,7 @@ function guessTarget(fileName, sheetName, headers, allowed) {
   const text = normalizeKey(`${fileName} ${sheetName}`);
   const byName = [
     ['receivables', /receivable|outstanding|debtor|aging|ageing|unpaid/], ['opening-stock', /opening stock|stock balance|stock count|stock take/],
+    ['service-reports', /service report|service sheet|\bsr\b/], ['jobs', /job order|job register|\bjobs?\b|work order/],
     ['customers', /customer|client/], ['suppliers', /supplier|vendor/], ['machines', /machine|generator|equipment/],
     ['inventory', /inventory|stock|item|parts/], ['fixed-assets', /asset/], ['staff', /staff|employee|hr/],
     ['expenses', /expense|voucher|petty/], ['cash-entries', /cash|bank|transaction|ledger/],
@@ -115,6 +116,27 @@ function guessTarget(fileName, sheetName, headers, allowed) {
     if (count > bestCount) { best = key; bestCount = count; }
   }
   return best;
+}
+
+// What to fill for one template, and the order to import in.
+function FillGuide({ target }) {
+  const schema = IMPORT_TARGETS[target];
+  const required = schema.fields.filter(field => field.required);
+  const step = IMPORT_ORDER.findIndex(([key]) => key === target);
+  return <details className="di-guide">
+    <summary>What to fill for {schema.label.toLowerCase()}: {required.length ? `${required.map(field => field.label).join(', ')} required` : 'no column is required'}{isJobLinked(schema) ? ' · linked to job orders' : ''}</summary>
+    {schema.note && <p className="ins-hint">{schema.note}</p>}
+    <div className="ins-table-wrap"><table className="ins-table di-guide-table">
+      <thead><tr><th>Column</th><th>Required?</th><th>What to write</th><th>Example</th></tr></thead>
+      <tbody>{schema.fields.map(field => <tr key={field.key}>
+        <td><b>{field.label}</b></td>
+        <td>{field.required ? <span className="di-req">Required</span> : <span className="di-opt">Optional</span>}</td>
+        <td>{fieldHelp(field)}{field.type === 'select' && <small className="di-guide-options">{field.options.join(' · ')}</small>}</td>
+        <td>{fieldExample(field) || '—'}</td>
+      </tr>)}</tbody>
+    </table></div>
+    <p className="ins-hint"><b>Import in this order</b> so names and job order numbers link up: {IMPORT_ORDER.map(([key, label], index) => <span key={key} className={index === step ? 'di-guide-now' : ''}>{index + 1}. {label}{index < IMPORT_ORDER.length - 1 ? ' → ' : ''}</span>)}</p>
+  </details>;
 }
 
 // ---------------------------------------------------------------------------
@@ -444,11 +466,12 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
         <p><b>What can be imported:</b> {allowedTargets.map(key => IMPORT_TARGETS[key].label).join(', ')}.</p>
         <p>Dates like 31/01/2024, 31-Jan-2024 or Excel dates, and amounts like "MMK 1,250,000" are converted automatically. Customer, supplier, staff, job and item names are matched to records already in the ERP.</p>
         <div className="ins-filters">
-          <label>Template for
+          <label data-no-float>Template for
             <select value={target} onChange={event => setTarget(event.target.value)}>{allowedTargets.map(key => <option key={key} value={key}>{IMPORT_TARGETS[key].label}</option>)}</select>
           </label>
           <button className="ins-btn" onClick={() => downloadTemplate(target)}><Download size={16} />Download template</button>
         </div>
+        <FillGuide target={target} />
       </div>
     </section>
     <RecentImports isAdmin={isAdmin} notify={notify} onChanged={refreshAfterChange} />

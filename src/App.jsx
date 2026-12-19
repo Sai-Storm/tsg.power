@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import './shell.css';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
-import { apiRequest } from './api/client.js';
+import { apiRequest, companyDetails } from './api/client.js';
 import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword, signOut as endSession } from './api/auth.js';
 import { isSupabaseConfigured } from './api/supabase.js';
 import { navigation } from './data.js';
@@ -147,6 +147,8 @@ export default function App() {
     window.addEventListener('online', sync);
     return () => window.removeEventListener('online', sync);
   }, [user?.id]);
+  // Letterhead, phone numbers, bank details... for printed documents (Settings > Company & lists).
+  useEffect(() => { if (user?.id) companyDetails().catch(() => {}); }, [user?.id]);
   const unread = useUnreadCount(user);
   const bellRinging = useBellRing(unread);
   useEffect(() => startFloatLabels(document.body), []);

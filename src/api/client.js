@@ -1,6 +1,7 @@
 import { supabase, requireSupabase } from './supabase.js';
 import { signInWithPassword } from './auth.js';
 import { BIRTHDAY_SETTING_KEYS, birthdaySettingsFrom, birthdaySettingsToValues } from '../lib/birthdaySettings.js';
+import { COMPANY_SETTING_KEYS, applyCompany, companyFromSettings, companyToSettings } from '../lib/company.js';
 // PDF and Excel builders are loaded only when an export is requested.
 
 const READ_VIEW = {
@@ -72,7 +73,7 @@ const WRITE_COLUMNS = {
   expenses: ['category', 'office_type', 'job_id', 'supplier_id', 'supplier_name', 'employee_id', 'date', 'amount', 'currency', 'description', 'payment_source', 'advance_id', 'receipt_file', 'exception_reason', 'status', 'approved_by', 'approved_at', 'reimbursed_at'],
   advances: ['staff_id', 'job_id', 'date', 'due_date', 'amount', 'purpose', 'claimed', 'status', 'issued_on', 'issued_by', 'settled_at'],
   'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
-  'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
+  'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'quantity', 'unit_cost', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
   staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth'],
   salary: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   salaries: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
@@ -164,10 +165,10 @@ const REPORT_SOURCES = {
 
 const PRINT_COLUMNS = {
   customers: ['name', 'code', 'contact', 'phone', 'email', 'location', 'status'],
-  suppliers: ['supplier', 'supplier_type', 'contact', 'phone', 'email', 'address', 'payment_terms', 'status'],
+  suppliers: ['supplier', 'supplier_type', 'contact', 'phone', 'items_supplied', 'qty_bought', 'purchase_value', 'last_purchase', 'status'],
   machines: ['machine', 'customer', 'type', 'brand', 'model', 'serial_no', 'capacity', 'capacity_unit', 'status', 'next_service_date'],
-  inventory: ['item', 'sku', 'category', 'specification', 'on_hand', 'reorder_at', 'stock_status', 'supplier_name'],
-  'fixed-assets': ['asset', 'code', 'category', 'purchased', 'cost', 'assigned_to_name', 'location', 'condition', 'status'],
+  inventory: ['item', 'sku', 'category', 'unit', 'on_hand', 'issued', 'unit_price', 'stock_value', 'reorder_at', 'stock_status', 'supplier_name'],
+  'fixed-assets': ['asset', 'code', 'category', 'quantity', 'in_use', 'available', 'unit_price', 'cost', 'assigned_to_name', 'location', 'status'],
   quotations: ['number', 'customer', 'date', 'valid_until', 'job_type', 'amount', 'status', 'payment_terms'],
   jobs: ['number', 'customer_machine', 'title', 'job_type', 'priority', 'status', 'assigned_to_name', 'due_date', 'job_amount', 'payment_terms'],
   'service-reports': ['report', 'job_order', 'customer', 'delivered', 'prepared_by', 'customer_acceptance', 'status'],
@@ -194,6 +195,10 @@ const PRINT_COLUMNS = {
 
 // Excel exports carry every business field (the PDF list above stays short to fit the page).
 const EXCEL_COLUMNS = {
+  jobs: ['number', 'job_date', 'customer_name', 'title', 'job_type', 'priority', 'status', 'department', 'site_location', 'machine_label', 'team_leader_name', 'assigned_to_name', 'planned_start_date', 'planned_end_date', 'job_amount', 'additional_charges', 'payment_terms'],
+  'service-reports': ['report', 'job_order', 'customer', 'service_date', 'delivered', 'prepared_by', 'customer_representative', 'customer_acceptance', 'status'],
+  'material-requests': ['request', 'job_order', 'requested_by', 'priority', 'date', 'items_display', 'status'],
+  expenses: ['reference', 'job_order', 'type', 'category', 'employee_source', 'date', 'amount', 'status', 'description'],
   invoices: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
   income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
   'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks'],
@@ -574,7 +579,7 @@ export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_
   'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix',
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of',
-  ...BIRTHDAY_SETTING_KEYS];
+  ...BIRTHDAY_SETTING_KEYS, ...COMPANY_SETTING_KEYS];
 
 // Only columns the API roles may read from public.staff (salary, blood group,
 // emergency contact and date of birth are read through v_staff instead).
@@ -876,6 +881,32 @@ async function exportRows(resource, filters, limit) {
   return rows;
 }
 
+// Records linked to job orders, for the job order Excel export. A list the
+// signed-in person may not read is left out instead of failing the export.
+const JOB_LINKED = [
+  ['Invoices', 'invoices'], ['Service reports', 'service-reports'], ['Expenses', 'expenses'],
+  ['Cash & bank', 'cash-entries'], ['Advances', 'advances'], ['Material requests', 'material-requests'],
+];
+async function jobRelatedRecords(jobIds) {
+  return Promise.all(JOB_LINKED.map(async ([name, resource]) => {
+    const rows = [];
+    try {
+      for (let start = 0; start < jobIds.length; start += 150) {
+        const chunk = jobIds.slice(start, start + 150);
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabase.from(READ_VIEW[resource]).select('*').in('job_id', chunk).range(from, from + 999);
+          if (error) throw error;
+          rows.push(...(data || []));
+          if (!data || data.length < 1000) break;
+        }
+      }
+    } catch { return { name, resource, rows: [], byJob: new Map() }; }
+    const byJob = new Map();
+    for (const row of rows) byJob.set(row.job_id, [...(byJob.get(row.job_id) || []), row]);
+    return { name, resource, rows, byJob };
+  }));
+}
+
 export async function exportModule(module, format, filters = {}) {
   requireSupabase();
   const reportId = String(module).startsWith('reports/') ? String(module).slice('reports/'.length) : null;
@@ -887,17 +918,41 @@ export async function exportModule(module, format, filters = {}) {
   }
   if (format === 'xlsx') {
     const { downloadXlsx, guessColumnType } = await import('../excel.js');
-    const keys = printKeys(rows, resource, EXCEL_COLUMNS);
-    const headers = keys.map(humanizeKey);
-    const values = rows.map(row => keys.map(key => printableValue(row[key])));
-    const title = (reportId || resource).replace(/[_-]+/g, ' ').replace(/\w/g, char => char.toUpperCase());
-    downloadXlsx(`${reportId || resource}-${new Date().toISOString().slice(0, 10)}`, [{
-      name: title,
-      title: `TSG Power Engineering · ${title}`,
-      subtitle: `Exported ${new Date().toLocaleString()} · ${rows.length} record${rows.length === 1 ? '' : 's'}`,
-      columns: headers.map((header, index) => ({ header, type: guessColumnType(header, values.map(row => row[index])) })),
-      rows: values,
-    }]);
+    const title = (reportId || resource).replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+    const stamp = new Date().toLocaleString();
+    const sheetOf = (name, sheetTitle, keys, list, extra = []) => {
+      const headers = [...keys.map(humanizeKey), ...extra.map(([header]) => header)];
+      const values = list.map(row => [...keys.map(key => printableValue(row[key])), ...extra.map(([, value]) => value(row))]);
+      return {
+        name, title: `TSG Power Engineering · ${sheetTitle}`,
+        subtitle: `Exported ${stamp} · ${list.length} record${list.length === 1 ? '' : 's'}`,
+        columns: headers.map((header, index) => ({ header, type: guessColumnType(header, values.map(row => row[index])) })),
+        rows: values,
+      };
+    };
+    const fileName = `${reportId || resource}-${new Date().toISOString().slice(0, 10)}`;
+    // Job orders: one workbook with everything linked to them, and totals per job.
+    if (resource === 'jobs') {
+      const related = await jobRelatedRecords(rows.map(row => row.id).filter(Boolean));
+      const sum = (list, key) => list.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+      const of = (name, job) => related.find(item => item.name === name)?.byJob.get(job.id) || [];
+      const totals = [
+        ['Invoiced', job => sum(of('Invoices', job), 'invoice_amount')],
+        ['Received', job => sum(of('Invoices', job), 'received')],
+        ['Outstanding', job => sum(of('Invoices', job), 'outstanding')],
+        ['Expenses', job => sum(of('Expenses', job), 'amount')],
+        ['Advances', job => sum(of('Advances', job), 'amount')],
+        ['Service reports', job => of('Service reports', job).length],
+      ];
+      const linkedSheets = related.filter(item => item.rows.length).map(item => {
+        const keys = printKeys(item.rows, item.resource, EXCEL_COLUMNS);
+        const ordered = ['job_order', ...keys.filter(key => key !== 'job_order')].filter(key => key in item.rows[0]);
+        return sheetOf(item.name, `${item.name} linked to these job orders`, ordered, item.rows);
+      });
+      downloadXlsx(fileName, [sheetOf(title, title, printKeys(rows, resource, EXCEL_COLUMNS), rows, totals), ...linkedSheets]);
+      return;
+    }
+    downloadXlsx(fileName, [sheetOf(title, title, printKeys(rows, resource, EXCEL_COLUMNS), rows)]);
     return;
   }
   downloadCsv(rows, `${reportId || resource}.csv`);
@@ -909,8 +964,10 @@ export async function exportModule(module, format, filters = {}) {
 const IMPORT_TABLE = {
   customers: 'customers', suppliers: 'suppliers', machines: 'machines', inventory: 'inventory_items',
   'fixed-assets': 'fixed_assets', staff: 'staff', expenses: 'expenses', 'cash-entries': 'cash_entries',
-  receivables: 'invoices',
+  receivables: 'invoices', jobs: 'jobs', 'service-reports': 'service_reports',
 };
+// Columns an import keeps although the normal forms never write them (old document numbers).
+const IMPORT_KEEP = { jobs: ['number'], 'service-reports': ['number'] };
 
 async function fetchAllRows(table, columns, apply = query => query) {
   const rows = [];
@@ -981,7 +1038,8 @@ export async function importRecords(target, records, batchId, onProgress) {
   const table = IMPORT_TABLE[target];
   const resource = target === 'receivables' ? 'invoices' : target;
   const failed = [];
-  const insert = rows => supabase.from(table).insert(rows.map(row => ({ ...preparePayload(resource, row), import_batch: batchId })));
+  const keep = row => Object.fromEntries((IMPORT_KEEP[target] || []).filter(key => row[key] != null && row[key] !== '').map(key => [key, row[key]]));
+  const insert = rows => supabase.from(table).insert(rows.map(row => ({ ...preparePayload(resource, row), ...keep(row), import_batch: batchId })));
   for (let start = 0; start < records.length; start += 50) {
     const batch = records.slice(start, start + 50);
     const { error } = await insert(batch);
@@ -1139,6 +1197,63 @@ export async function saveBirthdaySettings(settings) {
   const me = await currentUserId();
   const rows = Object.entries(values).map(([key, value]) => ({ key, label: BIRTHDAY_LABELS[key] || key, value, updated_by: me }));
   await must(requireSupabase().from('settings').upsert(rows, { onConflict: 'key' }));
+}
+
+// ---------------------------------------------------------------------------
+// Fixed assets out / back, inventory purchases and counts (admin only).
+export const assetCheckOut = ({ assetId, quantity, staffId, jobId, due, note, date }) => rpc('asset_check_out', {
+  p_asset: assetId, p_quantity: Number(quantity), p_staff: staffId || null, p_job: jobId || null, p_due: due || null, p_note: note || null, p_date: date || null,
+});
+export const assetReturn = ({ checkoutId, returned, lost, condition, note, date }) => rpc('asset_return', {
+  p_checkout: checkoutId, p_returned: Number(returned) || 0, p_lost: Number(lost) || 0, p_condition: condition || null, p_note: note || null, p_date: date || null,
+});
+export const assetCheckouts = (assetId, { openOnly = false } = {}) => {
+  let query = requireSupabase().from('v_asset_checkouts').select('*').eq('asset_id', assetId).order('checked_out_on', { ascending: false }).order('created_at', { ascending: false });
+  if (openOnly) query = query.neq('status', 'Returned');
+  return must(query.limit(200));
+};
+export const inventoryReceive = ({ itemId, quantity, unitCost, supplierId, note, date }) => rpc('inventory_receive', {
+  p_item: itemId, p_quantity: Number(quantity), p_unit_cost: unitCost === '' || unitCost == null ? null : Number(unitCost), p_supplier: supplierId || null, p_note: note || null, p_date: date || null,
+});
+export const inventoryAdjust = ({ itemId, counted, note }) => rpc('inventory_adjust', { p_item: itemId, p_counted: Number(counted), p_note: note || null });
+export const stockMovements = ({ itemId, supplierId }) => {
+  let query = requireSupabase().from('v_stock_movements').select('*').order('created_at', { ascending: false });
+  if (itemId) query = query.eq('item_id', itemId);
+  if (supplierId) query = query.eq('supplier_id', supplierId).eq('type', 'in');
+  return must(query.limit(300));
+};
+/** Choices for the stock dialogs: active staff, open job orders, items, suppliers. */
+export async function stockChoices() {
+  const db = requireSupabase();
+  const [staff, jobs, items, suppliers] = await Promise.all([
+    must(db.from('v_staff').select('id,name,employee_id,status').order('name').limit(1000)),
+    must(db.from('v_jobs').select('id,number,title,customer_name,status').not('status', 'in', '("Closed - Paid","Cancelled")').order('job_date', { ascending: false }).limit(500)),
+    must(db.from('v_inventory').select('id,name,sku,unit,qty_on_hand,cost_price,supplier_id').eq('status', 'Active').order('name').limit(2000)),
+    must(db.from('suppliers').select('id,name').is('deleted_at', null).order('name').limit(1000)),
+  ]);
+  return { staff: (staff || []).filter(row => !/inactive/i.test(row.status || '')), jobs: jobs || [], items: items || [], suppliers: suppliers || [] };
+}
+
+/** Letterhead and company details for printed documents (also applied to every PDF). */
+export async function companyDetails() {
+  const rows = await must(requireSupabase().from('settings').select('key,value').in('key', COMPANY_SETTING_KEYS));
+  return applyCompany(companyFromSettings(Object.fromEntries((rows || []).map(row => [row.key, row.value ?? '']))));
+}
+const COMPANY_LABELS = {
+  company_header_name: 'Letterhead: company name', company_header_subtitle: 'Letterhead: second line',
+  company_name: 'Company legal name', company_address: 'Company address', company_phone: 'Company phone numbers',
+  company_email: 'Company email', company_signatory_name: 'Signatory name', company_signatory_title: 'Signatory title',
+  company_bank_accounts: 'Bank accounts on invoices',
+};
+export async function saveCompanyDetails(company) {
+  const values = companyToSettings(company);
+  if (!values.company_header_name) throw new Error('Enter the company name for the letterhead.');
+  if (!values.company_name) throw new Error('Enter the company legal name.');
+  if (values.company_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.company_email)) throw new Error('Check the email address.');
+  const me = await currentUserId();
+  const rows = Object.entries(values).map(([key, value]) => ({ key, label: COMPANY_LABELS[key] || key, value, updated_by: me }));
+  await must(requireSupabase().from('settings').upsert(rows, { onConflict: 'key' }));
+  return applyCompany(companyFromSettings(values));
 }
 
 /** Settings > Company & lists: every setting that has no screen of its own. */

@@ -9,6 +9,8 @@ import { serialToIsoDate } from './sheetReader.js';
 //   With one field the existing record can also be updated from the sheet.
 // adminOnly: master data only an admin may write.
 // extra: a value used by the import but not stored as a column of its own.
+// help / example: shown in the template's "How to fill" sheet and on the import page.
+// keep: columns stored even though the normal forms do not write them (old numbers).
 
 const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 
@@ -106,7 +108,9 @@ export const IMPORT_TARGETS = {
       f('category', 'Category', 'select', { options: ['Vehicle', 'Plant / machinery', 'IT', 'Furniture', 'Tools', 'Other'], default: 'Other', strict: true, synonyms: ['type', 'asset type', 'group'] }),
       f('purchase_date', 'Purchase date', 'date', { synonyms: ['purchased', 'date', 'bought on', 'acquisition date'] }),
       f('supplier_id', 'Supplier', 'lookup', { lookup: 'suppliers', synonyms: ['supplier', 'vendor'] }),
-      f('purchase_cost', 'Purchase cost', 'number', { synonyms: ['cost', 'price', 'amount', 'value'] }),
+      f('quantity', 'Quantity', 'number', { synonyms: ['qty', 'quantity owned', 'units', 'count', 'no of units'], example: '30', help: 'How many of this asset the company owns. Left empty: 1.' }),
+      f('unit_cost', 'Unit price', 'number', { synonyms: ['unit cost', 'price per unit', 'rate', 'unit price'], example: '15,000', help: 'Price of one unit. The total is worked out as unit price × quantity.' }),
+      f('purchase_cost', 'Total purchase cost', 'number', { synonyms: ['cost', 'price', 'amount', 'value', 'purchase cost', 'total cost'], help: 'Only needed when there is no unit price: the unit price is then total ÷ quantity.' }),
       f('residual_value', 'Residual value', 'number', { synonyms: ['salvage value', 'scrap value'] }),
       f('useful_life', 'Useful life (years)', 'number', { synonyms: ['life', 'useful life', 'years'] }),
       f('depreciation_method', 'Depreciation method', 'select', { options: ['Straight line', 'Declining balance', 'Not depreciated'], default: 'Straight line', strict: true, synonyms: ['depreciation'] }),
@@ -128,6 +132,54 @@ export const IMPORT_TARGETS = {
       f('salary', 'Salary', 'number', { synonyms: ['basic salary', 'monthly salary', 'basic', 'wage'] }),
       f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
     ],
+  },
+  jobs: {
+    label: 'Job orders (history)', resource: 'jobs', unique: ['number'], adminOnly: true, keep: ['number'],
+    note: 'Write your old job order numbers in "Job order number": expenses, cash / bank, unpaid invoices and service reports imported later link to the job order by that number. Leave it empty and the ERP gives a new number.',
+    fields: [
+      f('number', 'Job order number', 'text', { synonyms: ['job', 'job no', 'job order', 'job order no', 'job number', 'jo no', 'jo', 'work order', 'wo no'], help: 'Your old job order number. Keep it the same as in your other sheets so they link to this job.', example: 'TSG-NP-Jan-001' }),
+      f('job_date', 'Job date', 'date', { required: true, synonyms: ['date', 'job date', 'order date', 'opened', 'received date'] }),
+      f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', required: true, synonyms: ['customer', 'customer name', 'client', 'client name'] }),
+      f('title', 'Job title', 'text', { required: true, synonyms: ['title', 'job title', 'job', 'subject', 'work'], help: 'A short name for the work.', example: '500 kVA generator overhaul' }),
+      f('job_type', 'Job type', 'select', { options: ['Repair', 'Maintenance', 'Installation', 'Inspection', 'Other'], default: 'Repair', strict: true, synonyms: ['type', 'job type', 'service type', 'work type'] }),
+      f('priority', 'Priority', 'select', { options: ['Low', 'Normal', 'High', 'Urgent'], default: 'Normal', strict: true }),
+      f('status', 'Status', 'select', { options: ['New', 'Assigned', 'Scheduled', 'In Progress', 'On Hold', 'Waiting for Parts', 'Completed', 'Invoice Generated', 'Closed - Paid', 'Closed - Pending Payment', 'Cancelled'], default: 'Completed', strict: true, synonyms: ['status', 'job status', 'state'] }),
+      f('department', 'Department', 'select', { options: ['Service', 'Installation', 'Maintenance', 'Electrical', 'Mechanical'], synonyms: ['dept', 'section', 'division'] }),
+      f('site_location', 'Site location', 'text', { synonyms: ['site', 'location', 'site address', 'address'], example: 'Thilawa SEZ, Yangon' }),
+      f('machine_id', 'Machine (serial number or name)', 'lookup', { lookup: 'machines', synonyms: ['machine', 'machine serial', 'serial no', 'serial number', 'equipment', 'generator'] }),
+      f('equipment_type', 'Equipment type', 'text', { synonyms: ['equipment type', 'machine type'], example: 'Generator' }),
+      f('equipment_model', 'Equipment model', 'text', { synonyms: ['model', 'model no'], example: 'Cummins C500D5' }),
+      f('serial_number', 'Equipment serial number', 'text', { synonyms: ['equipment serial', 'engine no'], help: 'Only when the machine is not registered in Machines.' }),
+      f('team_leader', 'Team leader (staff name)', 'lookup', { lookup: 'staff', synonyms: ['team leader', 'leader', 'supervisor', 'engineer in charge'] }),
+      f('assigned_to', 'Lead technician (staff name)', 'lookup', { lookup: 'staff', synonyms: ['technician', 'lead technician', 'assigned to', 'engineer'] }),
+      f('planned_start_date', 'Start date', 'date', { synonyms: ['start', 'start date', 'planned start', 'from'] }),
+      f('planned_end_date', 'Completion date', 'date', { synonyms: ['end', 'end date', 'completion', 'completed on', 'finish date', 'due date', 'to'] }),
+      f('job_amount', 'Job amount', 'number', { synonyms: ['amount', 'job amount', 'job value', 'contract amount', 'value', 'price', 'total'], example: '2,500,000' }),
+      f('additional_charges', 'Additional charges', 'number', { synonyms: ['extra charges', 'additional', 'extra'] }),
+      f('payment_terms', 'Payment terms', 'text', { synonyms: ['terms', 'credit terms'], example: '30 days' }),
+      f('description', 'Job description', 'text', { synonyms: ['description', 'details', 'problem', 'complaint'] }),
+      f('scope_of_work', 'Scope of work', 'text', { synonyms: ['scope', 'work scope', 'work to do'] }),
+      f('note', 'Note', 'text', { synonyms: ['remark', 'remarks', 'notes', 'comment'] }),
+    ],
+  },
+  'service-reports': {
+    label: 'Service reports (history)', resource: 'service-reports', unique: ['number'], adminOnly: true, keep: ['number'],
+    note: 'Every report belongs to a job order: write the job order number exactly as it is in the ERP (import the job orders first).',
+    fields: [
+      f('number', 'Service report number', 'text', { synonyms: ['report', 'report no', 'service report', 'service report no', 'sr no', 'sr'], help: 'Your old report number. Leave empty for a new one.', example: 'SR-NP-Jan-001' }),
+      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', required: true, synonyms: ['job', 'job no', 'job order', 'job order no', 'job number', 'jo no'] }),
+      f('service_date', 'Service date', 'date', { required: true, synonyms: ['date', 'service date', 'visit date', 'delivered', 'report date'] }),
+      f('technician', 'Technician (staff name)', 'lookup', { lookup: 'staff', extra: true, synonyms: ['technician', 'engineer', 'prepared by', 'serviced by'] }),
+      f('customer_complaint', 'Customer complaint', 'text', { synonyms: ['complaint', 'problem', 'issue', 'fault'] }),
+      f('findings', 'Findings', 'text', { synonyms: ['inspection', 'inspection findings', 'diagnosis', 'cause'] }),
+      f('work_done', 'Work performed', 'text', { synonyms: ['work done', 'work performed', 'action taken', 'action', 'repair done', 'description'] }),
+      f('test_results', 'Test results / readings', 'text', { synonyms: ['test', 'readings', 'test result', 'results'] }),
+      f('recommendations', 'Recommendations', 'text', { synonyms: ['recommendation', 'advice', 'next action'] }),
+      f('customer_representative', 'Customer representative', 'text', { synonyms: ['customer rep', 'received by', 'signed by', 'customer name'] }),
+      f('customer_acceptance', 'Customer acceptance', 'select', { options: ['Accepted', 'Rejected', 'Pending'], default: 'Accepted', strict: true, synonyms: ['acceptance', 'accepted'] }),
+      f('status', 'Status', 'select', { options: ['Draft', 'Submitted', 'Reviewed', 'Approved', 'Rejected'], default: 'Approved', strict: true }),
+    ],
+    transform: ({ technician, ...report }) => ({ ...report, technicians: technician ? [technician] : [] }),
   },
   expenses: {
     label: 'Company expenses (history)', resource: 'expenses', unique: ['date', 'amount', 'description'],
@@ -173,8 +225,9 @@ export const IMPORT_TARGETS = {
       f('due_date', 'Due date', 'date', { synonyms: ['due', 'due on', 'payment due'] }),
       f('total', 'Amount still unpaid', 'number', { required: true, positive: true, synonyms: ['outstanding', 'balance', 'balance due', 'amount due', 'unpaid', 'due amount', 'receivable', 'outstanding amount', 'balance amount'] }),
       f('original_amount', 'Original invoice amount', 'number', { extra: true, synonyms: ['invoice amount', 'amount', 'total', 'invoice total', 'gross'] }),
+      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order', 'job order no', 'job number', 'jo no'] }),
       f('payment_terms', 'Payment terms', 'text', { synonyms: ['terms', 'credit terms'] }),
-      f('note', 'Note', 'text', { extra: true, synonyms: ['remark', 'remarks', 'description', 'details', 'job'] }),
+      f('note', 'Note', 'text', { extra: true, synonyms: ['remark', 'remarks', 'description', 'details'] }),
     ],
     // The invoice the ERP stores for one opening-balance row.
     transform: ({ old_ref, original_amount, note, ...invoice }) => ({
@@ -194,6 +247,7 @@ export const LOOKUP_SOURCES = {
   suppliers: { table: 'suppliers', columns: ['name', 'number'] },
   staff: { table: 'staff', columns: ['name', 'employee_id', 'email'] },
   jobs: { table: 'jobs', columns: ['number'] },
+  machines: { table: 'machines', columns: ['serial_no', 'name'] },
   inventory: { table: 'inventory_items', columns: ['sku', 'name'] },
 };
 
@@ -336,4 +390,81 @@ export function normalizeValue(field, raw) {
     }
     default: return { value: numberAsText(raw).replace(/\r\n?/g, '\n') };
   }
+}
+
+// ---------------------------------------------------------------------------
+// What to fill: guidance for the templates and the import page.
+
+const LOOKUP_LABELS = {
+  customers: ['customer', 'Customers', 'ABC Trading Co., Ltd.'],
+  suppliers: ['supplier', 'Suppliers', 'Myanmar Parts Co.'],
+  staff: ['staff member', 'Staff', 'Aung Aung'],
+  jobs: ['job order', 'Job orders', 'TSG-NP-Jan-001'],
+  inventory: ['inventory item', 'Inventory items', 'FLT-001'],
+  machines: ['machine', 'Machines', 'SN-45879-A'],
+};
+
+/** The order to import in, so later sheets can link to earlier ones. */
+export const IMPORT_ORDER = [
+  ['customers', 'Customers', 'Machines, job orders and invoices link to them by name.'],
+  ['suppliers', 'Suppliers', 'Inventory items and fixed assets link to them.'],
+  ['staff', 'Staff', 'Job orders, service reports, expenses and assets link to them by name.'],
+  ['machines', 'Machines', 'Job orders link to them by serial number.'],
+  ['inventory', 'Inventory items', 'Then opening stock for items already in the ERP.'],
+  ['jobs', 'Job orders', 'Keep the old job order numbers.'],
+  ['service-reports', 'Service reports', 'Linked to job orders by job order number.'],
+  ['expenses', 'Expenses', 'Linked to job orders and staff.'],
+  ['cash-entries', 'Cash / bank transactions', 'Linked to job orders.'],
+  ['receivables', 'Opening receivables', 'Linked to customers and job orders.'],
+];
+
+export const isJobLinked = schema => schema.fields.some(field => field.lookup === 'jobs');
+
+/** "What to write" for one column. */
+export function fieldHelp(field) {
+  const parts = [];
+  if (field.help) parts.push(field.help);
+  switch (field.type) {
+    case 'date': parts.push('A date, e.g. 2026-12-20, 20/12/2026 or 20-Dec-2026.'); break;
+    case 'number': parts.push(field.positive ? 'An amount more than 0. Commas and "MMK" are fine.' : 'A number. Commas and "MMK" are fine.'); break;
+    case 'phone': parts.push('Phone number(s). Format the column as Text so the first 0 is kept.'); break;
+    case 'email': parts.push('An email address.'); break;
+    case 'select': parts.push(field.strict ? 'One of the allowed values.' : 'One of the allowed values, or your own.'); break;
+    case 'lookup': {
+      const [what, sheet] = LOOKUP_LABELS[field.lookup] || [field.lookup, field.lookup];
+      parts.push(`Must match a ${what} already in the ERP (${(LOOKUP_SOURCES[field.lookup]?.columns || []).join(' or ').replace(/_/g, ' ')}). Import ${sheet} first.`);
+      break;
+    }
+    default: if (!field.help) parts.push('Text.');
+  }
+  if (field.default && !field.required) parts.push(`Left empty: ${field.default}.`);
+  return parts.join(' ');
+}
+
+/** An example value for one column. */
+export function fieldExample(field) {
+  if (field.example) return field.example;
+  switch (field.type) {
+    case 'date': return '2026-01-15';
+    case 'number': return field.positive ? '150,000' : '';
+    case 'phone': return '09 420 164 696';
+    case 'email': return 'name@example.com';
+    case 'select': return field.default || field.options[0];
+    case 'lookup': return LOOKUP_LABELS[field.lookup]?.[2] || '';
+    default: return '';
+  }
+}
+
+/** Column header in a template: required columns end with " *". */
+export const templateHeader = field => `${field.label}${field.required ? ' *' : ''}`;
+
+/** Rows of the "How to fill" sheet for one target. */
+export function templateGuide(schema) {
+  return schema.fields.map(field => [
+    templateHeader(field),
+    field.required ? 'Required' : 'Optional',
+    fieldHelp(field),
+    field.type === 'select' ? field.options.join(', ') : '',
+    fieldExample(field),
+  ]);
 }

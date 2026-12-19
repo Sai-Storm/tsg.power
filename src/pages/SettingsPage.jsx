@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Cake, Hash, Landmark, ListChecks, Plus, Save, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { generalSettings, listBanks, saveBank, saveGeneralSettings, saveSettingValues, settingValues } from '../api/client.js';
+import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { companyDetails, generalSettings, listBanks, saveBank, saveCompanyDetails, saveGeneralSettings, saveSettingValues, settingValues } from '../api/client.js';
+import { letterheadPreview } from '../pdfTemplate.js';
+import { COMPANY_DEFAULTS } from '../lib/company.js';
 import { BirthdayCardSettings } from '../components/BirthdayCard.jsx';
 import '../insights.css';
 import '../hr.css';
@@ -36,7 +38,7 @@ const LISTS = [
 const KEYS = [...PREFIXES.map(p => p[0]), ...RULES.map(r => r[0]), ...LISTS.map(l => l[0])];
 
 const HEADINGS = {
-  company: ['Company & lists', 'Your company details, the default tax rate and the dropdown lists people pick from.'],
+  company: ['Company & lists', 'The letterhead and company details on every printed document, the default tax rate and the dropdown lists.'],
   numbering: ['Numbering & rules', 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'],
   banks: ['Banks', 'Bank names staff choose from when they record cash, bank and customer receipts.'],
   birthday: ['Birthday card', 'The wishes, colours and layout of the card each staff member gets on their birthday.'],
@@ -53,7 +55,7 @@ export default function SettingsPage({ user, notify }) {
       <div className="page-heading ins-heading">
         <div><div className="eyebrow">SETTINGS</div><h1>{HEADINGS[tab][0]}</h1><p>{HEADINGS[tab][1]}</p></div>
       </div>
-      {tab === 'company' && <CompanySettings notify={notify} />}
+      {tab === 'company' && <><LetterheadSettings notify={notify} /><CompanySettings notify={notify} /></>}
       {tab === 'numbering' && <NumberingRules notify={notify} />}
       {tab === 'banks' && <Banks notify={notify} />}
       {tab === 'birthday' && <BirthdayCardSettings user={user} notify={notify} />}
@@ -63,11 +65,7 @@ export default function SettingsPage({ user, notify }) {
 
 // Company & lists: a plain form instead of a table of raw settings.
 const COMPANY_FIELDS = [
-  ['company_name', 'Company name', 'text', 'TSG Power Engineering Co., Ltd.'],
-  ['company_phone', 'Phone', 'tel', 'e.g. 09 123 456 789'],
-  ['company_email', 'Email', 'email', 'e.g. office@tsgpower.com'],
   ['tax_rate', 'Default tax rate (%)', 'number', '0'],
-  ['company_address', 'Address', 'area', 'Street, township, city'],
 ];
 const COMPANY_LISTS = [
   ['machine_types', 'Machine types'],
@@ -76,6 +74,71 @@ const COMPANY_LISTS = [
 const KNOWN = new Set([...COMPANY_FIELDS, ...COMPANY_LISTS].map(field => field[0]));
 const LABELS = Object.fromEntries([...COMPANY_FIELDS, ...COMPANY_LISTS].map(([key, label]) => [key, label]));
 const keyFrom = label => label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+// Letterhead and company details printed on every PDF, with a live preview.
+const LETTERHEAD_FIELDS = [
+  ['name', 'Company name (big letters)', 'TSG POWER'],
+  ['subtitle', 'Second line', 'Engineering Co.,Ltd.'],
+  ['phones', 'Phone numbers (separate with commas)', '09 420164696, 09 448001713'],
+  ['email', 'Email', 'office@example.com'],
+];
+const toForm = company => ({ ...company, signatory: { ...company.signatory }, bankAccounts: company.bankAccounts.map(item => ({ ...item })) });
+
+function LetterheadSettings({ notify }) {
+  const query = useQuery({ queryKey: ['company-details'], queryFn: companyDetails });
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (query.data) setForm(toForm(query.data)); }, [query.data]);
+  const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
+  const setSign = (key, value) => setForm(old => ({ ...old, signatory: { ...old.signatory, [key]: value } }));
+  const setBank = (index, key, value) => setForm(old => ({ ...old, bankAccounts: old.bankAccounts.map((item, i) => (i === index ? { ...item, [key]: value } : item)) }));
+  const preview = useMemo(() => (form ? letterheadPreview({ ...form, bankAccounts: form.bankAccounts.filter(item => item.bank || item.account) }) : ''), [form]);
+
+  const save = async () => {
+    setBusy(true);
+    try { setForm(toForm(await saveCompanyDetails(form))); await query.refetch(); notify?.('Letterhead saved. New PDFs use it straight away.'); }
+    catch (error) { notify?.(error.message, 'error'); }
+    finally { setBusy(false); }
+  };
+
+  if (query.isError) return <section className="ins-panel"><p className="ins-error">{query.error?.message}</p></section>;
+  if (!form) return <section className="ins-panel"><p className="ins-empty">Loading…</p></section>;
+  return <div className="letterhead-settings">
+    <section className="ins-panel">
+      <h2 className="ins-title"><Building2 size={16} /> Letterhead &amp; company details</h2>
+      <p className="ins-hint">Printed at the top of every PDF: invoices, quotations, job orders, service reports, statements and list exports. Leave a line empty to leave it off.</p>
+      <div className="hr-grid">
+        {LETTERHEAD_FIELDS.map(([key, label, placeholder]) => <label key={key} className="hr-field">{label}
+          <input type={key === 'email' ? 'email' : 'text'} value={form[key] ?? ''} placeholder={placeholder} onChange={e => set(key, e.target.value)} />
+        </label>)}
+        <label className="hr-field settings-wide">Address<textarea rows={2} value={form.address ?? ''} placeholder="Street, quarter, township, city" onChange={e => set('address', e.target.value)} /></label>
+        <label className="hr-field settings-wide">Company legal name (page footers and ID cards)<input value={form.legalName ?? ''} placeholder={COMPANY_DEFAULTS.legalName} onChange={e => set('legalName', e.target.value)} /></label>
+        <label className="hr-field">Signed by (invoices and quotations)<input value={form.signatory.name ?? ''} placeholder="Name" onChange={e => setSign('name', e.target.value)} /></label>
+        <label className="hr-field">Signatory's position<input value={form.signatory.title ?? ''} placeholder="e.g. Service Manager" onChange={e => setSign('title', e.target.value)} /></label>
+      </div>
+      <h2 className="ins-title"><Landmark size={16} /> Bank accounts printed on invoices</h2>
+      <div className="letterhead-banks">
+        {form.bankAccounts.map((item, index) => <div key={index} className="letterhead-bank" data-no-float>
+          <input aria-label="Bank" placeholder="Bank, e.g. KBZ" value={item.bank} onChange={e => setBank(index, 'bank', e.target.value)} />
+          <input aria-label="Type" placeholder="Type, e.g. Special" value={item.type} onChange={e => setBank(index, 'type', e.target.value)} />
+          <input aria-label="Account number" placeholder="Account number" value={item.account} onChange={e => setBank(index, 'account', e.target.value)} />
+          <input aria-label="Account name" placeholder="Account name" value={item.name} onChange={e => setBank(index, 'name', e.target.value)} />
+          <button type="button" className="ins-btn" aria-label="Remove this bank account" title="Remove" onClick={() => set('bankAccounts', form.bankAccounts.filter((_, i) => i !== index))}><Trash2 size={14} /></button>
+        </div>)}
+        {!form.bankAccounts.length && <p className="ins-hint">No bank accounts: invoices are printed without bank details.</p>}
+        <button type="button" className="secondary-button letterhead-add" onClick={() => set('bankAccounts', [...form.bankAccounts, { bank: '', type: '', account: '', name: '' }])}><Plus size={15} />Add bank account</button>
+      </div>
+      <div className="hr-savebar">
+        <button type="button" className="secondary-button" onClick={() => setForm(toForm(COMPANY_DEFAULTS))}><RotateCcw size={15} />Back to the original</button>
+        <button className="primary-button" disabled={busy} onClick={save}><Save size={15} />{busy ? 'Saving…' : 'Save letterhead'}</button>
+      </div>
+    </section>
+    <section className="ins-panel letterhead-preview">
+      <h2 className="ins-title"><FileText size={16} /> Preview</h2>
+      <iframe title="Letterhead preview" srcDoc={preview} sandbox="" />
+    </section>
+  </div>;
+}
 
 function CompanySettings({ notify }) {
   const query = useQuery({ queryKey: ['general-settings'], queryFn: generalSettings });
@@ -92,11 +155,10 @@ function CompanySettings({ notify }) {
   const save = async () => {
     const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) => (saved[key] ?? '') !== value));
     if (!Object.keys(changed).length) { notify?.('Nothing changed.', 'info'); return; }
-    if ('company_name' in changed && !String(changed.company_name).trim()) { notify?.('Enter the company name.', 'error'); return; }
     if ('tax_rate' in changed && changed.tax_rate !== '' && !(Number(changed.tax_rate) >= 0)) { notify?.('The tax rate must be 0 or more.', 'error'); return; }
     setBusy(true);
     const labels = { ...LABELS, ...Object.fromEntries(rows.map(row => [row.key, row.setting])) };
-    try { await saveGeneralSettings(changed, labels); await query.refetch(); notify?.('Company settings saved.'); }
+    try { await saveGeneralSettings(changed, labels); await query.refetch(); notify?.('Settings saved.'); }
     catch (error) { notify?.(error.message, 'error'); }
     finally { setBusy(false); }
   };
@@ -119,7 +181,7 @@ function CompanySettings({ notify }) {
   if (query.isError) return <section className="ins-panel"><p className="ins-error">{query.error?.message}</p></section>;
   return <>
     <section className="ins-panel">
-      <h2 className="ins-title"><Building2 size={16} /> Company details</h2>
+      <h2 className="ins-title"><ListChecks size={16} /> Tax</h2>
       <div className="hr-grid">
         {COMPANY_FIELDS.map(([key, label, type, placeholder]) => <label key={key} className={`hr-field${type === 'area' ? ' settings-wide' : ''}`}>{label}
           {type === 'area'
@@ -155,7 +217,7 @@ function CompanySettings({ notify }) {
         <button className="secondary-button" disabled={busy}><Plus size={15} />Add</button>
       </form>
     </section>
-    <div className="hr-savebar">
+    <div className="hr-savebar settings-static">
       {latest && <small className="settings-updated">Last saved {new Date(latest.updated).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}{latest.last_updated_by ? ` by ${latest.last_updated_by}` : ''}</small>}
       <button className="primary-button" disabled={busy} onClick={save}><Save size={15} />{busy ? 'Saving…' : 'Save settings'}</button>
     </div>

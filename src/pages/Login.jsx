@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, Eye, EyeOff, KeyRound, ShieldCheck, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Boxes, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, Wallet, WifiOff, Wrench, X } from 'lucide-react';
 import { sendPasswordReset } from '../api/auth.js';
+import { AuthBackdrop, AuthInput } from './authParts.jsx';
 import './auth.css';
 
 // Server messages -> words people understand, with what to do next.
@@ -181,61 +182,91 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
   };
   const switchMode = next => { onClearLoginNotice(); setResetSent(false); setMode(next); };
 
+  // A soft light follows the pointer across the card.
+  const spotlight = event => {
+    const box = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--mx', `${event.clientX - box.left}px`);
+    event.currentTarget.style.setProperty('--my', `${event.clientY - box.top}px`);
+  };
+
   return (
     <div className="auth-page">
+      <AuthBackdrop />
       <aside className="auth-brand">
-        <div className="auth-brand-grid" aria-hidden="true" />
-        <div className="auth-mark-stage">
-          <span className="auth-mark-halo" aria-hidden="true" />
-          <span className="auth-mark-ring" aria-hidden="true" />
-          <img className="auth-brand-mark" src="/tsg-mark.png" alt="TSG Power Engineering" />
+        <div className="auth-brand-top">
+          <img className="auth-brand-logo" src="/tsg-mark.png" alt="" />
+          <div><b>TSG POWER</b><span>Engineering ERP</span></div>
         </div>
+
+        <div className="auth-hero">
+          <div className="auth-hero-copy">
+            <span className="auth-pill"><i aria-hidden="true" />Operations workspace</span>
+            <h1>Power every job,<br /><em>from order <span className="auth-nowrap">to invoice.</span></em></h1>
+            <p>Job orders, service reports, stock, assets and finance in one place for the whole TSG team.</p>
+            <ul className="auth-features">
+              <li style={{ '--i': 0 }}><span><Wrench size={18} /></span><div><b>Job orders &amp; service</b><small>Plan, assign and report every job</small></div></li>
+              <li style={{ '--i': 1 }}><span><Boxes size={18} /></span><div><b>Stock &amp; assets</b><small>Know what is on hand, out and back</small></div></li>
+              <li style={{ '--i': 2 }}><span><Wallet size={18} /></span><div><b>Finance &amp; payroll</b><small>Invoices, cash, advances and salary</small></div></li>
+            </ul>
+          </div>
+
+          <div className="auth-orbit" aria-hidden="true">
+            <span className="auth-orbit-glow" />
+            <span className="auth-orbit-ring auth-orbit-ring-1"><i /></span>
+            <span className="auth-orbit-ring auth-orbit-ring-2"><i /></span>
+            <span className="auth-orbit-ring auth-orbit-ring-3"><i /></span>
+            <img className="auth-orbit-mark" src="/tsg-mark.png" alt="" />
+          </div>
+        </div>
+
+        <footer className="auth-brand-foot"><ShieldCheck size={15} />Encrypted sign-in · © {new Date().getFullYear()} TSG Power Engineering</footer>
       </aside>
 
       <main className="auth-main">
-        <div className="auth-card">
-          <img className="auth-mobile-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
+        <div className="auth-card" onPointerMove={spotlight}>
+          <div className="auth-mobile-brand">
+            <img className="auth-mobile-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
+            <div><b>TSG POWER</b><span>Engineering ERP</span></div>
+          </div>
 
           {mode === 'signin' ? <>
             <header className="auth-head">
+              <span className="auth-hello">Welcome back <span aria-hidden="true">👋</span></span>
               <h2>Sign in</h2>
               <p>Use the account your admin created for you.</p>
             </header>
 
             <form onSubmit={submit} key={failed} className={`auth-form${failed ? ' login-form-shake' : ''}`}>
+              <AuthInput id="login-email" label="Email" icon={Mail} type="email" required autoComplete="email" inputMode="email"
+                value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" />
               <div className="auth-field">
-                <label htmlFor="login-email">Email</label>
-                <input id="login-email" type="email" required autoComplete="email" inputMode="email"
-                  value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" />
-              </div>
-              <div className="auth-field">
-                <div className="auth-label-row">
-                  <label htmlFor="login-password">Password</label>
-                  <button type="button" className="auth-link" onClick={() => switchMode('forgot')}>Forgot password?</button>
-                </div>
-                <span className={`password-field${wrongCredentials ? ' is-invalid' : ''}`}>
-                  <input
-                    ref={passwordRef}
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    aria-invalid={wrongCredentials || undefined}
-                    aria-describedby={capsLock ? 'login-caps' : undefined}
-                    onChange={e => { setPassword(e.target.value); if (notice) onClearLoginNotice(); }}
-                    onKeyUp={e => setCapsLock(Boolean(e.getModifierState?.('CapsLock')))}
-                    onBlur={() => setCapsLock(false)}
-                    placeholder="Enter your password"
-                  />
+                <AuthInput
+                  ref={passwordRef}
+                  id="login-password"
+                  label="Password"
+                  icon={LockKeyhole}
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  invalid={wrongCredentials}
+                  aria-describedby={capsLock ? 'login-caps' : undefined}
+                  onChange={e => { setPassword(e.target.value); if (notice) onClearLoginNotice(); }}
+                  onKeyUp={e => setCapsLock(Boolean(e.getModifierState?.('CapsLock')))}
+                  onBlur={() => setCapsLock(false)}
+                  placeholder="Enter your password"
+                >
                   <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide characters' : 'Show characters'} aria-pressed={showPassword} title={showPassword ? 'Hide password' : 'Show password'}>
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
-                </span>
-                {capsLock && <small id="login-caps" className="login-hint"><AlertTriangle size={13} />Caps Lock is on</small>}
+                </AuthInput>
+                <div className="auth-field-row">
+                  {capsLock ? <small id="login-caps" className="login-hint"><AlertTriangle size={13} />Caps Lock is on</small> : <span />}
+                  <button type="button" className="auth-link" onClick={() => switchMode('forgot')}>Forgot password?</button>
+                </div>
               </div>
               <button className="auth-primary" disabled={busy} aria-busy={busy}>
-                {busy ? <><span className="login-spinner" aria-hidden="true" />Signing in…</> : <>Sign in<ArrowRight size={17} /></>}
+                {busy ? <><span className="login-spinner" aria-hidden="true" />Signing in…</> : <><span>Sign in</span><ArrowRight size={17} /></>}
               </button>
             </form>
 
@@ -257,15 +288,12 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
             {resetSent ? (
               <div className="auth-success" role="status">
                 <CheckCircle2 size={20} />
-                <span><b>Check your email</b>If <strong>{email.trim()}</strong> has an account, a reset link is on its way. It can take a few minutes; also look in spam.</span>
+                <span className="auth-success-copy"><b>Check your email</b>If <strong>{email.trim()}</strong> has an account, a reset link is on its way. It can take a few minutes; also look in spam.</span>
               </div>
             ) : (
               <form onSubmit={requestReset} className="auth-form">
-                <div className="auth-field">
-                  <label htmlFor="reset-email">Email</label>
-                  <input id="reset-email" type="email" required autoComplete="email" inputMode="email"
-                    value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" />
-                </div>
+                <AuthInput id="reset-email" label="Email" icon={Mail} type="email" required autoComplete="email" inputMode="email"
+                  value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" />
                 <button className="auth-primary" disabled={busy} aria-busy={busy}>
                   {busy ? <><span className="login-spinner" aria-hidden="true" />Sending…</> : <>Send reset link<ArrowRight size={17} /></>}
                 </button>
