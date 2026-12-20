@@ -1,7 +1,7 @@
 // Company details printed on every PDF (letterhead, signatory, bank details,
 // footers, ID cards). The admin edits them in Settings > Company & lists; the
-// app loads them after sign-in and updates COMPANY in place, so printing can
-// stay synchronous (a print window must open straight from the click).
+// app loads them after sign-in and again before every document (refreshCompany),
+// so a change made on one computer is printed everywhere straight away.
 
 export const COMPANY_DEFAULTS = {
   name: 'TSG POWER',
@@ -89,5 +89,38 @@ export function companyToSettings(company) {
 /** Puts the saved details into COMPANY (used by every PDF). */
 export function applyCompany(details) {
   Object.assign(COMPANY, clone(details));
+  loaded = true;
+  return COMPANY;
+}
+
+let loader = null;
+let loaded = false;
+let pending = null;
+const WAIT_MS = 6000;
+
+/** load: reads the saved details and applies them (api companyDetails). */
+export function setCompanyLoader(load) {
+  loader = load;
+  loaded = false;
+  pending = null;
+}
+
+/**
+ * Reads the latest saved details; await it before building a document. Without a
+ * connection the last details read are used, but never the built-in ones: an
+ * invoice must not show an old bank account.
+ */
+export async function refreshCompany() {
+  if (!loader) return COMPANY;
+  if (!pending) {
+    const current = Promise.resolve().then(loader).finally(() => { if (pending === current) pending = null; });
+    pending = current;
+  }
+  let timer;
+  try {
+    await Promise.race([pending, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Timed out')), WAIT_MS); })]);
+  } catch {
+    if (!loaded) throw new Error('Could not load the company and bank details. Check your connection and try again.');
+  } finally { clearTimeout(timer); }
   return COMPANY;
 }

@@ -1,11 +1,13 @@
 // Statement of account: every invoice and payment for one customer, with a
 // running balance, on the company letterhead.
 import * as pdf from '../pdfTemplate.js';
+import { refreshCompany } from './company.js';
 import { alertDialog } from '../components/AskDialog.jsx';
 
 const amount = value => (Number(value) ? Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 
-export function printStatement(data) {
+export async function printStatement(data) {
+  await refreshCompany();
   const customer = data?.customer || {};
   let balance = 0;
   const rows = (data?.lines || []).map(line => {

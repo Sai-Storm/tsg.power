@@ -144,7 +144,7 @@ function LetterheadSettings({ notify }) {
 
   const save = async () => {
     setBusy(true);
-    try { setForm(toForm(await saveCompanyDetails(form))); await query.refetch(); notify?.('Letterhead saved. New PDFs use it straight away.'); }
+    try { setForm(toForm(await saveCompanyDetails(form))); await query.refetch(); notify?.('Letterhead and bank accounts saved. Every PDF uses them from now on.'); }
     catch (error) { notify?.(error.message, 'error'); }
     finally { setBusy(false); }
   };
@@ -164,7 +164,8 @@ function LetterheadSettings({ notify }) {
         <label className="hr-field">Signed by (invoices and quotations)<input value={form.signatory.name ?? ''} placeholder="Name" onChange={e => setSign('name', e.target.value)} /></label>
         <label className="hr-field">Signatory's position<input value={form.signatory.title ?? ''} placeholder="e.g. Service Manager" onChange={e => setSign('title', e.target.value)} /></label>
       </div>
-      <h2 className="ins-title"><Landmark size={16} /> Bank accounts printed on invoices</h2>
+      <h2 className="ins-title"><Landmark size={16} /> Bank accounts printed on PDFs</h2>
+      <p className="ins-hint">Shown as “Banking Payment” at the bottom of every invoice, quotation and customer statement. Press Save letterhead after a change.</p>
       <div className="letterhead-banks">
         {form.bankAccounts.map((item, index) => <div key={index} className="letterhead-bank" data-no-float>
           <input aria-label="Bank" placeholder="Bank, e.g. KBZ" value={item.bank} onChange={e => setBank(index, 'bank', e.target.value)} />
@@ -173,7 +174,7 @@ function LetterheadSettings({ notify }) {
           <input aria-label="Account name" placeholder="Account name" value={item.name} onChange={e => setBank(index, 'name', e.target.value)} />
           <button type="button" className="ins-btn" aria-label="Remove this bank account" title="Remove" onClick={() => set('bankAccounts', form.bankAccounts.filter((_, i) => i !== index))}><Trash2 size={14} /></button>
         </div>)}
-        {!form.bankAccounts.length && <p className="ins-hint">No bank accounts: invoices are printed without bank details.</p>}
+        {!form.bankAccounts.length && <p className="ins-hint">No bank accounts: documents are printed without bank details.</p>}
         <button type="button" className="secondary-button letterhead-add" onClick={() => set('bankAccounts', [...form.bankAccounts, { bank: '', type: '', account: '', name: '' }])}><Plus size={15} />Add bank account</button>
       </div>
       <div className="hr-savebar">
@@ -339,7 +340,7 @@ function Banks({ notify }) {
   const banks = query.data || [];
   return <section className="ins-panel">
     <h2 className="ins-title"><Landmark size={16} /> Banks</h2>
-    <p className="ins-hint">Staff pick from the active banks when they record cash, bank and customer receipts. A deactivated bank stays on old records.</p>
+    <p className="ins-hint">Staff pick from the active banks when they record cash, bank and customer receipts. A deactivated bank stays on old records. These are not printed: the bank accounts on PDFs are in Company &amp; lists.</p>
     <form className="hr-inline" onSubmit={async e => { e.preventDefault(); if (await run(draft, `${draft.name} added.`)) setDraft({ name: '', account_number: '' }); }}>
       <input required value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="Bank name, e.g. KBZ Bank" />
       <input value={draft.account_number} onChange={e => setDraft({ ...draft, account_number: e.target.value })} placeholder="Account number (optional)" />

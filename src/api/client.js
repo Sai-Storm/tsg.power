@@ -1,7 +1,7 @@
 import { supabase, requireSupabase } from './supabase.js';
 import { signInWithPassword } from './auth.js';
 import { BIRTHDAY_SETTING_KEYS, birthdaySettingsFrom, birthdaySettingsToValues } from '../lib/birthdaySettings.js';
-import { COMPANY_SETTING_KEYS, applyCompany, companyFromSettings, companyToSettings } from '../lib/company.js';
+import { COMPANY_SETTING_KEYS, applyCompany, companyFromSettings, companyToSettings, refreshCompany } from '../lib/company.js';
 // PDF and Excel builders are loaded only when an export is requested.
 
 const READ_VIEW = {
@@ -883,6 +883,7 @@ function printableValue(value) {
 
 async function printRows(rows, title, resource) {
   const { openTableReport } = await import('../pdfTemplate.js');
+  await refreshCompany();
   const keys = printKeys(rows, resource);
   openTableReport({
     title: String(title || 'report'),
@@ -1292,7 +1293,7 @@ const COMPANY_LABELS = {
   company_header_name: 'Letterhead: company name', company_header_subtitle: 'Letterhead: second line',
   company_name: 'Company legal name', company_address: 'Company address', company_phone: 'Company phone numbers',
   company_email: 'Company email', company_signatory_name: 'Signatory name', company_signatory_title: 'Signatory title',
-  company_bank_accounts: 'Bank accounts on invoices',
+  company_bank_accounts: 'Bank accounts on invoices, quotations and statements',
 };
 export async function saveCompanyDetails(company) {
   const values = companyToSettings(company);

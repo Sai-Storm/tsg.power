@@ -1,5 +1,6 @@
 // Printable documents (invoice, quotation, job order, …) and list reports.
 import * as pdf from '../pdfTemplate.js';
+import { refreshCompany } from './company.js';
 import { salarySlipLines } from './salarySlip.js';
 import { alertDialog } from '../components/AskDialog.jsx';
 
@@ -80,7 +81,22 @@ export function printableValue(value) {
   }
   return String(value);
 }
-export function printRecordDocument(module, row, columns) {
+// The latest letterhead and bank details are read before every document.
+async function withCompany(build) {
+  try {
+    await refreshCompany();
+  } catch (error) {
+    alertDialog(error.message, { title: 'Could not open the document' });
+    return;
+  }
+  build();
+}
+
+export const printRecordDocument = (...args) => withCompany(() => buildRecordDocument(...args));
+export const printRecordDetails = (...args) => withCompany(() => buildRecordDetails(...args));
+export const printReport = (...args) => withCompany(() => buildReport(...args));
+
+function buildRecordDocument(module, row, columns) {
   if (module === 'income') module = 'invoices';
   const record = row?._record || {};
   const normalize = key =>
@@ -207,7 +223,7 @@ export function printRecordDocument(module, row, columns) {
             `${pdf.COMPANY.signatory.name}
 ${pdf.COMPANY.signatory.title}`,
             'Customer Acceptance',
-          )}`);
+          )}${pdf.bankDetails()}`);
   } else if (module === 'jobs') {
     title = 'JOB ORDER';
     const machine =
@@ -444,7 +460,7 @@ const readable = value => {
 
 // One record as a portrait "label: value" sheet: the fields shown on screen
 // first, then any other readable field of the record (never ids or audit data).
-export function printRecordDetails(title, columns, values, record = {}) {
+function buildRecordDetails(title, columns, values, record = {}) {
   const pairs = [];
   const labels = new Set();
   const shown = new Set();
@@ -472,7 +488,7 @@ export function printRecordDetails(title, columns, values, record = {}) {
   }
 }
 
-export function printReport(title, columns, rows, filters) {
+function buildReport(title, columns, rows, filters) {
   try {
     pdf.openTableReport({
       title,

@@ -9,6 +9,7 @@ import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword
 import { isSupabaseConfigured } from './api/supabase.js';
 import { navigation } from './data.js';
 import { AskHost } from './components/AskDialog.jsx';
+import { refreshCompany, setCompanyLoader } from './lib/company.js';
 import { setPreviewHost } from './lib/filePreview.js';
 import NavMenu from './components/NavMenu.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
@@ -184,7 +185,7 @@ export default function App() {
     return () => window.removeEventListener('online', sync);
   }, [user?.id]);
   // Letterhead, phone numbers, bank details... for printed documents (Settings > Company & lists).
-  useEffect(() => { if (user?.id) companyDetails().catch(() => {}); }, [user?.id]);
+  useEffect(() => { if (user?.id) { setCompanyLoader(companyDetails); refreshCompany().catch(() => {}); } }, [user?.id]);
   const unread = useUnreadCount(user);
   const bellRinging = useBellRing(unread);
   useEffect(() => startFloatLabels(document.body), []);

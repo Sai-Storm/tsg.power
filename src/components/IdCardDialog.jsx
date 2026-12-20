@@ -4,6 +4,7 @@ import { Printer, X } from 'lucide-react';
 import { issueIdCard, myIdCard, staffIdCards } from '../api/client.js';
 import { idCardsPreview, idCardValidUntil, previewIdCards } from '../lib/idCard.js';
 import { CardPreview, PageFrame, PreviewWindow } from './FilePreview.jsx';
+import { refreshCompany } from '../lib/company.js';
 import { FieldProblem, MissingSummary, useMissingFields } from './MissingFields.jsx';
 import '../hr.css';
 
@@ -15,7 +16,7 @@ const Preview = ({ card }) => <div className="idcard-preview"><PageFrame title="
 // detail on the card and its dates; the photo is the account's profile picture.
 export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ['staff-id-card', staffId], queryFn: () => staffIdCards([staffId]).then(list => list[0] || null) });
+  const query = useQuery({ queryKey: ['staff-id-card', staffId], queryFn: async () => { await refreshCompany(); return (await staffIdCards([staffId]))[0] || null; } });
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
@@ -92,7 +93,7 @@ export default function IdCardDialog({ staffId, staffName, notify, onClose }) {
 
 // Staff sidebar button → their own card, exactly as the admin issued it. Download only.
 export function MyIdCardDialog({ notify, onClose }) {
-  const query = useQuery({ queryKey: ['my-id-card'], queryFn: myIdCard });
+  const query = useQuery({ queryKey: ['my-id-card'], queryFn: async () => { await refreshCompany(); return myIdCard(); } });
   const card = query.data;
   if (card) return <CardPreview item={idCardsPreview([card])} notify={notify} onClose={onClose} />;
   return <PreviewWindow title="ID Card Preview" onClose={onClose}>

@@ -80,13 +80,13 @@ test('openDocument asks to allow pop-ups when blocked', () => {
   assert.throws(() => pdf.openDocument({ title: 'x', body: '' }), /Allow pop-ups/);
 });
 
-test('salary slip PDF shows OT bonus, loan deduction and net pay', () => {
+test('salary slip PDF shows OT bonus, loan deduction and net pay', async () => {
   const opened = fakeBrowser();
   const record = {
     staff_name: 'Nyein Phyo', salary_month: '2026-11', voucher_no: 'SAL-NP-Nov-001', paid_on: '2026-11-30', payment_method: 'Bank Transfer',
     basic_salary: 500000, ot_hours: 7, ot_bonus: 14000, allowances: 20000, loan_deduction: 50000, deductions: 4000, net_pay_value: 480000,
   };
-  printRecordDocument('salary', Object.assign(['SAL-NP-Nov-001', 'Nyein Phyo', '2026-11', 'MMK 480,000'], { _record: record }), ['Voucher', 'Staff', 'Month', 'Net pay']);
+  await printRecordDocument('salary', Object.assign(['SAL-NP-Nov-001', 'Nyein Phyo', '2026-11', 'MMK 480,000'], { _record: record }), ['Voucher', 'Staff', 'Month', 'Net pay']);
   assert.equal(globalThis.__alerts.length, 0, globalThis.__alerts.join());
   const page = text(opened[0].html);
   assert.match(page, /SALARY SLIP/);
@@ -101,13 +101,13 @@ test('salary slip PDF shows OT bonus, loan deduction and net pay', () => {
   assert.match(page, /Net Pay 480,000/);
 });
 
-test('invoice PDF uses the invoice number, dates and amounts', () => {
+test('invoice PDF uses the invoice number, dates and amounts', async () => {
   const opened = fakeBrowser();
   const record = {
     invoice_number: 'TI-TA-Nov-001', customer_name: 'ACME Co.', invoice_date: '2026-11-05', due_date: '2026-11-19',
     job_number: 'TSG-NP-Nov-001', total: 3000000, amount: 3000000,
   };
-  printRecordDocument('invoices', Object.assign(['TI-TA-Nov-001', 'ACME Co.'], { _record: record }), ['Invoice', 'Customer']);
+  await printRecordDocument('invoices', Object.assign(['TI-TA-Nov-001', 'ACME Co.'], { _record: record }), ['Invoice', 'Customer']);
   assert.equal(globalThis.__alerts.length, 0, globalThis.__alerts.join());
   const page = text(opened[0].html);
   assert.match(page, /TI-TA-Nov-001/);
@@ -115,17 +115,41 @@ test('invoice PDF uses the invoice number, dates and amounts', () => {
   assert.match(page, /05-Nov-26/);
 });
 
-test('table report PDF lists rows with formatted dates', () => {
+test('table report PDF lists rows with formatted dates', async () => {
   const opened = fakeBrowser();
-  printReport('leave_report', ['Staff', 'From', 'Days'], [['Staff One', '2026-11-03', '2'], ['Nyein Phyo', '2026-11-10', '1']], []);
+  await printReport('leave_report', ['Staff', 'From', 'Days'], [['Staff One', '2026-11-03', '2'], ['Nyein Phyo', '2026-11-10', '1']], []);
   const page = text(opened[0].html);
   assert.match(page, /LEAVE REPORT/);
   assert.match(page, /Records: 2/);
   assert.match(page, /Staff One 03-Nov-26 2/);
 });
 
-test('blocked pop-up shows a message instead of crashing', () => {
+test('blocked pop-up shows a message instead of crashing', async () => {
   fakeBrowser({ blockPopups: true });
-  printRecordDocument('salary', Object.assign([], { _record: { basic_salary: 1 } }), []);
+  await printRecordDocument('salary', Object.assign([], { _record: { basic_salary: 1 } }), []);
   assert.match(globalThis.__alerts[0], /Allow pop-ups/);
+});
+
+test('bank accounts print on invoices and quotations, always the latest saved ones', async () => {
+  const { COMPANY_DEFAULTS, applyCompany, setCompanyLoader } = await import('../../src/lib/company.js');
+  const print = async module => {
+    const opened = fakeBrowser();
+    await printRecordDocument(module, Object.assign(['N-1', 'ACME'], { _record: { total: 100 } }), ['No', 'Customer']);
+    return opened[0] && text(opened[0].html);
+  };
+  const account = number => ({ ...COMPANY_DEFAULTS, bankAccounts: [{ bank: 'KBZ', type: 'Special', account: number, name: 'TSG' }] });
+  let saved = '111';
+  let online = true;
+  setCompanyLoader(async () => { if (!online) throw new Error('offline'); return applyCompany(account(saved)); });
+  assert.match(await print('invoices'), /Banking Payment.*111/);
+  saved = '222';   // changed on another computer
+  for (const module of ['invoices', 'income', 'quotations']) assert.match(await print(module), /Banking Payment.*222/, module);
+  online = false;
+  assert.match(await print('invoices'), /222/, 'without a connection the last details read are used');
+  setCompanyLoader(async () => { throw new Error('offline'); });
+  globalThis.__alerts.length = 0;
+  assert.equal(await print('invoices'), undefined, 'never prints the built-in accounts');
+  assert.match(globalThis.__alerts[0], /bank details/);
+  setCompanyLoader(null);
+  applyCompany(COMPANY_DEFAULTS);
 });
