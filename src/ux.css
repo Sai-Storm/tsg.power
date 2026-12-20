@@ -197,8 +197,9 @@ small.field-error { font-weight: 600; }
 /* ---- Floating labels (see src/lib/floatLabels.js) ------------------------------- */
 /* The label text sits inside the empty box and floats above it on focus or
    once there is a value. The original text is hidden (font-size 0) and drawn
-   again by ::before from data-fl-text. */
-label[data-fl]{position:relative;display:flex;flex-direction:column;gap:0;padding-top:19px;font-size:0;line-height:0;min-width:0}
+   again by ::before from data-fl-text. The !important rules keep page styles
+   such as ".some-form label{font-size:14px}" from showing the text twice. */
+label[data-fl]{position:relative!important;display:flex!important;flex-direction:column!important;gap:0!important;padding-top:19px!important;font-size:0!important;line-height:0!important;min-width:0}
 label[data-fl]>:has(~ :is(input,select,textarea)){display:none}
 label[data-fl]>:is(input,select,textarea){font-size:15px;line-height:1.35;min-height:46px;margin:0}
 label[data-fl]>:is(input,select,textarea)~*{font-size:12.5px;line-height:1.45;margin-top:5px}
@@ -207,7 +208,7 @@ label[data-fl]::before{content:attr(data-fl-text);position:absolute;left:13px;to
   transition:top .18s ease,left .18s ease,font-size .18s ease,color .18s ease,line-height .18s ease}
 label[data-fl]:is([data-fl-up],:focus-within,:has(>:is(input,textarea):not(:placeholder-shown)))::before{top:0;left:2px;font-size:12px;line-height:16px;font-weight:650;letter-spacing:.01em}
 label[data-fl]:focus-within::before{color:var(--ui-accent,#2f6fe4)}
-label[data-fl]:not(:focus-within)>:is(input,textarea)::placeholder{color:transparent}
+label[data-fl]:not(:focus-within)>:is(input,textarea)::placeholder{color:transparent!important}
 label[data-fl]>:is(input,textarea)::placeholder{transition:color .18s ease}
 label[data-fl]>:is(input,select,textarea):focus{outline:none;border-color:var(--ui-accent,#2f6fe4)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent,#2f6fe4) 18%,transparent)!important}
 @media (max-width:720px){label[data-fl]>:is(input,select,textarea){font-size:16px}}   /* 16px: phones do not zoom in */
