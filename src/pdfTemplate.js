@@ -6,6 +6,7 @@
 
 // Company details come from Settings > Company & lists (see lib/company.js).
 import { COMPANY } from './lib/company.js';
+import { printInWindow, showPreview } from './lib/filePreview.js';
 export { COMPANY };
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -89,6 +90,7 @@ const BASE_CSS = `
   .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2mm 8mm;margin:0 0 4mm}
   .footnote{margin-top:3mm;break-inside:avoid;font-size:10.5px;color:#5b6573;display:flex;justify-content:space-between}
   @media print{
+    html{zoom:1!important}
     body{background:#fff}
     .toolbar{display:none}
     .sheet{margin:0;box-shadow:none;padding:0!important;width:auto!important}
@@ -162,27 +164,13 @@ export function gridTable(columns, rows, emptyText = 'No records.') {
   return `<table class="grid"><thead><tr>${columns.map((column, index) => `<th class="${numeric[index] ? 'num' : ''}">${esc(column)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(row => `<tr>${row.map((cell, index) => `<td class="${cls(index)}">${escLines(cell ?? '') || '—'}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${columns.length || 1}">${esc(emptyText)}</td></tr>`}</tbody></table>`;
 }
 
-function schedulePrint(win) {
-  let printed = false;
-  const run = () => { if (printed) return; printed = true; try { win.focus(); win.print(); } catch { /* the toolbar still offers printing */ } };
-  const pending = Array.from(win.document.images || []).filter(image => !image.complete);
-  if (!pending.length) { setTimeout(run, 300); return; }
-  let remaining = pending.length;
-  const settle = () => { remaining -= 1; if (remaining <= 0) setTimeout(run, 200); };
-  pending.forEach(image => { image.addEventListener('load', settle, { once: true }); image.addEventListener('error', settle, { once: true }); });
-  setTimeout(run, 3000);
-}
-
-// Opens the document in a new window and starts printing (Save as PDF).
+// Shows the document in the preview window, where Download saves it as PDF.
+// Without a preview window it opens on its own and starts printing.
 export function openDocument({ title, body, landscape = false, flow = false }) {
-  const win = window.open('', '_blank', `width=${landscape ? 1200 : 920},height=900`);
-  if (!win) throw new Error('Allow pop-ups for this site to save the PDF.');
   const page = landscape ? '@page{size:A4 landscape;margin:10mm 12mm}' : '@page{size:A4 portrait;margin:12mm 15mm}';
-  win.document.open();
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${page}${BASE_CSS}</style></head><body><div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div><main class="sheet ${landscape ? 'landscape' : 'portrait'}${flow ? ' flow' : ''}">${letterhead()}${body}</main></body></html>`);
-  win.document.close();
-  schedulePrint(win);
-  return win;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${page}${BASE_CSS}</style></head><body><main class="sheet ${landscape ? 'landscape' : 'portrait'}${flow ? ' flow' : ''}">${letterhead()}${body}</main></body></html>`;
+  if (showPreview({ kind: 'page', title, html, pageWidth: landscape ? 1150 : 820 })) return null;
+  return printInWindow(html, { width: landscape ? 1200 : 920 });
 }
 
 // Table report (module exports and Reports page) in the same letterhead.

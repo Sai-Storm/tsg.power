@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { unzip, sheetNames, cells, fakeBrowser } from './helpers.mjs';
 import { buildXlsx } from '../../src/excel.js';
 import { bonusSheet, leaveSheet, loansSheet, otStatus, overtimeSheet } from '../../src/lib/hrSheets.js';
-import { code39Svg, idCardHtml, idCardsDocument, idCardValidUntil, printIdCards } from '../../src/lib/idCard.js';
+import { ID_CARD_SIZE, code39Svg, idCardHtml, idCardsDocument, idCardValidUntil, previewIdCards } from '../../src/lib/idCard.js';
 
 const staff = { name: 'Staff One', short_name: 'SO' };
 const overtime = [
@@ -71,13 +71,13 @@ test('Code 39 barcode', () => {
 test('ID card shows the official details and escapes text', () => {
   const html = idCardHtml({ name: 'Ko <Aung>', short_name: 'KA', employee_id: 'EMP-007', designation: 'Technician', phone: '09 111', blood_group: 'O+', emergency_contact: 'Daw Mya · 09 222', join_date: '2025-03-01' },
     { logoUrl: 'https://erp.example.test/tsg-mark.png', issued: '2026-12-16', validUntil: '2027-12-15' });
-  for (const text of ['TSG POWER', 'STAFF ID CARD', 'Ko &lt;Aung&gt;', 'Technician', 'EMP-007', 'O+', 'Daw Mya · 09 222', '16-Dec-26', '15-Dec-27', '01-Mar-25', 'TSG Power Engineering Co.,Ltd.', 'Authorized signature']) {
+  for (const text of ['TSG POWER', 'STAFF ID CARD', 'Ko &lt;Aung&gt;', 'Technician', 'EMP-007', 'O+', 'Daw Mya · 09 222', '16-Dec-26', '15-Dec-27', '01-Mar-25', 'TSG Power Engineering Co.,Ltd.', 'ISSUED BY', 'If found please return to']) {
     assert.ok(html.includes(text), `missing ${text}`);
   }
   assert.match(html, /<svg class="barcode"/);
   assert.doesNotMatch(html, /Tin San|Service Manager/, 'no personal name on the card');
   assert.match(html, /class="photo">KA</, 'initials when there is no photo');
-  assert.doesNotMatch(html, /Blood group<\/dt><dd><\/dd>/);
+  assert.doesNotMatch(idCardHtml({ name: 'A' }), /Blood Group|Emergency Contact/, 'empty details are left out');
 });
 
 test('ID card document: one pair per staff member, default validity one year', () => {
@@ -86,18 +86,19 @@ test('ID card document: one pair per staff member, default validity one year', (
   assert.match(doc, /<title>Staff ID cards \(2\)<\/title>/);
   assert.match(doc, /15-Dec-27/);
   assert.match(doc, /<img src="data:image\/png;base64,AAAA"/);
-  assert.match(doc, /width:54mm;height:85.6mm/, 'credit-card size');
+  assert.deepEqual(ID_CARD_SIZE, { width: 85.6 * 2, height: 54 }, 'two credit-card halves');
+  assert.match(doc, /width:171.2mm;height:54mm/);
   assert.equal(idCardValidUntil('2024-02-29'), '2025-02-28');
 });
 
 test('printing opens a window, and asks to allow pop-ups when blocked', () => {
   const opened = fakeBrowser();
-  printIdCards([{ name: 'A One', employee_id: 'A1' }], { issued: '2026-12-16' });
+  previewIdCards([{ name: 'A One', employee_id: 'A1' }], { issued: '2026-12-16' });
   assert.match(opened[0].html, /A One/);
   assert.match(opened[0].html, /https:\/\/erp\.example\.test\/tsg-mark\.png/);
-  assert.throws(() => printIdCards([]), /at least one/);
+  assert.throws(() => previewIdCards([]), /at least one/);
   fakeBrowser({ blockPopups: true });
-  assert.throws(() => printIdCards([{ name: 'A' }]), /Allow pop-ups/);
+  assert.throws(() => previewIdCards([{ name: 'A' }]), /Allow pop-ups/);
 });
 
 test('an issued card keeps the dates the admin set', () => {

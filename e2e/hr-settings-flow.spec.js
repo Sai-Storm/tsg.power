@@ -80,13 +80,15 @@ test('cash board Excel month and year include master data and advance sheets', a
   await page.goto('/cash-board');
   const monthButton = page.getByRole('button', { name: 'Excel · month' });
   await expect(monthButton).toBeEnabled();
-  const [monthFile] = await Promise.all([page.waitForEvent('download'), monthButton.click()]);
+  const [monthFile] = await Promise.all([page.waitForEvent('download'), monthButton.click().then(() => page.getByRole('button', { name: 'Download', exact: true }).click())]);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   expect(monthFile.suggestedFilename()).toMatch(/^TSG-income-expense-\d{4}-\d{2}\.xlsx$/);
   expect(await sheetNamesOf(monthFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'Advance sheet', 'Receivables']);
   // payment method is a column, not its own sheet
   expect((await readFile(await monthFile.path())).toString('utf8')).toContain('Payment method');
   const yearButton = page.getByRole('button', { name: /^Excel · \d{4}$/ });
-  const [yearFile] = await Promise.all([page.waitForEvent('download'), yearButton.click()]);
+  const [yearFile] = await Promise.all([page.waitForEvent('download'), yearButton.click().then(() => page.getByRole('button', { name: 'Download', exact: true }).click())]);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   expect(await sheetNamesOf(yearFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'Advance summary', 'Advances by staff', 'Advance sheet', 'Receivables']);
   // no separate export panel any more
   await expect(page.getByText(/Master data & advance/i)).toHaveCount(0);
@@ -254,8 +256,11 @@ test('admin generates a staff ID card from Staff management', async ({ browser }
   await modal.getByLabel('Blood group').selectOption('O+');
   await modal.getByLabel('Emergency contact').fill('Daw Test · 09 000');
   await expect(modal.frameLocator('iframe[title="ID card preview"]').getByText('Daw Test · 09 000')).toBeVisible();
-  const [popup] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: 'Save & download ID card' }).click()]);
-  await expect(popup.getByText('STAFF ID CARD').first()).toBeVisible();
+  await modal.getByRole('button', { name: 'Save & preview ID card' }).click();
+  const preview = page.getByRole('dialog', { name: 'ID Card Preview' });
+  await expect(preview.frameLocator('iframe').getByText('STAFF ID CARD')).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), preview.getByRole('button', { name: 'Download' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^ID card - .*\.pdf$/);
   await expect(page.getByText(/ID card for .* saved/)).toBeVisible();
   await close();
 });
@@ -287,13 +292,13 @@ test('staff can register leave, and see their salary', async ({ browser }) => {
   await expect(page.getByRole('tab', { name: 'Bonus' })).toHaveCount(0);
   // sidebar button above the module search: own card, download only
   await page.getByRole('button', { name: 'Download ID card' }).click();
-  const dialog = page.getByRole('dialog', { name: 'My staff ID card' });
-  await expect(dialog.getByRole('heading', { name: 'My staff ID card' })).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'ID Card Preview' });
+  await expect(dialog).toBeVisible();
   await expect(dialog.locator('input, select, textarea')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   // the card is only in the sidebar, not on My profile
   await page.goto('/profile');
-  await expect(page.getByRole('heading', { name: 'My staff ID card' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'ID Card Preview' })).toHaveCount(0);
   await page.goto('/my-salary');
   await expect(page.getByRole('heading', { name: 'My salary' })).toBeVisible();
   await expect(page.getByText(/Read only/)).toBeVisible();

@@ -9,6 +9,8 @@
 //   totals?: { label, columns: [columnIndex, ...] }   // SUM rows for those columns
 // }
 
+import { saveBlob, showPreview } from './lib/filePreview.js';
+
 const encoder = new TextEncoder();
 
 const CRC_TABLE = (() => {
@@ -238,16 +240,39 @@ export function buildXlsx(sheets) {
   return zip(files);
 }
 
+/** Saves the workbook. */
+export function saveXlsx(filename, sheets) {
+  saveBlob(buildXlsx(sheets), filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`);
+}
+
+/** Shows the workbook in the preview window (Download / Close); saves it directly when there is none. */
 export function downloadXlsx(filename, sheets) {
-  const blob = buildXlsx(sheets);
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const name = filename.replace(/\.xlsx$/, '');
+  if (!showPreview({ kind: 'excel', title: `${name}.xlsx`, filename, sheets })) saveXlsx(filename, sheets);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The first rows of a sheet as the text Excel shows, plus the total row over all rows. */
+export function previewRows(sheet, limit = 200) {
+  const decimals = sheet.columns.map((column, index) => column.type === 'number' && hasDecimals(sheet.rows, index));
+  const number = (value, index) => value.toLocaleString('en-US', decimals[index] ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
+  const show = (value, index) => {
+    if (value == null || value === '' || value === '—') return '';
+    const { type } = sheet.columns[index];
+    if (type === 'number' && toNumber(value) != null) return number(toNumber(value), index);
+    if (type === 'date' && excelDate(value) != null) {
+      const date = new Date(Date.UTC(1899, 11, 30) + excelDate(value) * 86400000);
+      return `${String(date.getUTCDate()).padStart(2, '0')}-${MONTHS[date.getUTCMonth()]}-${date.getUTCFullYear()}`;
+    }
+    return String(value);
+  };
+  const rows = sheet.rows.slice(0, limit).map(row => sheet.columns.map((_, index) => show(row[index], index)));
+  const totals = sheet.totals && sheet.rows.length ? sheet.columns.map((_, index) => {
+    if (index === 0) return sheet.totals.label || 'Total';
+    return sheet.totals.columns.includes(index) ? number(sheet.rows.reduce((sum, row) => sum + (toNumber(row[index]) || 0), 0), index) : '';
+  }) : null;
+  return { rows, totals };
 }
 
 // Guess a column type from header + values (used for generic module exports).

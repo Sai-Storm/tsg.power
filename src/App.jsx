@@ -9,6 +9,7 @@ import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword
 import { isSupabaseConfigured } from './api/supabase.js';
 import { navigation } from './data.js';
 import { AskHost } from './components/AskDialog.jsx';
+import { setPreviewHost } from './lib/filePreview.js';
 import NavMenu from './components/NavMenu.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
@@ -43,7 +44,16 @@ const NewsMoments = lazy(() => import('./pages/NewsMoments.jsx'));
 const BirthdayHost = lazy(() => import('./components/BirthdayCard.jsx').then(module => ({ default: module.BirthdayHost })));
 const MySalary = lazy(() => import('./pages/MySalary.jsx'));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
+const FilePreview = lazy(() => import('./components/FilePreview.jsx'));
 const MyIdCardDialog = lazy(() => import('./components/IdCardDialog.jsx').then(module => ({ default: module.MyIdCardDialog })));
+
+// PDF and Excel exports open here first, with Download and Close.
+function FilePreviewHost({ notify }) {
+  const [item, setItem] = useState(null);
+  const close = useCallback(() => setItem(null), []);
+  useEffect(() => setPreviewHost(setItem), []);
+  return item && <Suspense fallback={null}><FilePreview item={item} notify={notify} onClose={close} /></Suspense>;
+}
 
 const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/advance-overview': 'Advance overview', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
 
@@ -318,6 +328,7 @@ export default function App() {
       </div>
     </main>
     <SignInSuccess welcome={welcome} onDone={closeWelcome} />
+    <FilePreviewHost notify={notify} />
     <AskHost />
     {idCardOpen && <Suspense fallback={null}><MyIdCardDialog notify={notify} onClose={() => setIdCardOpen(false)} /></Suspense>}
     {toast && createPortal(<div key={toast.id} className={`toast toast-${toast.tone}`} role={toast.tone === 'error' ? 'alert' : 'status'} aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}>
