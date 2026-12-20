@@ -6,3 +6,7 @@ dist/
 playwright-report/
 test-results/
 .wrangler/
+
+# Netlify CLI link (site id)
+.netlify
+tsg-netlify.zip

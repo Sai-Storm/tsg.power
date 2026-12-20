@@ -262,3 +262,14 @@ html[data-theme="dark"] .voice-switch:not(.on){background:rgba(160,190,240,.25)}
 .voice-switch-row b{font-size:15px}
 .voice-switch-row small{font-size:13px;opacity:.7}
 .voice-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+/* ---- Hide / show the side menu (computers; phones use the slide-out menu) ---- */
+.app-shell .side-toggle{display:none}
+@media screen and (min-width:901px){
+  .app-shell .side-toggle{display:grid;flex:none;margin:0 12px 0 -8px}
+  .app-shell .sidebar{transition:transform .24s ease,visibility 0s}
+  .app-shell .main-panel{transition:margin-left .24s ease}
+  .app-shell.side-hidden .sidebar{transform:translateX(-100%);visibility:hidden;box-shadow:none;transition:transform .24s ease,visibility 0s .24s}
+  .app-shell.side-hidden .main-panel{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){.app-shell .sidebar,.app-shell.side-hidden .sidebar,.app-shell .main-panel{transition:none}}

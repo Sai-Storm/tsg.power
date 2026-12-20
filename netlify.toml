@@ -1,0 +1,35 @@
+# Netlify deployment for the TSG app (the same build as Cloudflare: Vite -> dist/).
+#
+# Set these in Netlify -> Site configuration -> Environment variables
+# (they are read at BUILD time, the same values as in .env):
+#   VITE_SUPABASE_URL        https://<project>.supabase.co
+#   VITE_SUPABASE_ANON_KEY   the sb_publishable_... key
+#   VITE_SUPABASE_PROXY      true   (optional: only for places that block supabase.co)
+#
+# Then also add the Netlify address to Supabase -> Authentication -> URL Configuration
+# (Site URL / Redirect URLs), or sign-in links and password reset will not come back here.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Same job as worker/index.js on Cloudflare: /supabase/* goes to the Supabase project,
+# so browsers only talk to this site. Used when VITE_SUPABASE_PROXY=true.
+# (Live updates over WebSocket do not pass through Netlify; the app still works,
+# lists refresh when you reload or act.)
+[[redirects]]
+  from = "/supabase/*"
+  to = "https://zvovtwehjwxxjwvvorrb.supabase.co/:splat"
+  status = 200
+  force = true
+
+# Any address that is not a file (e.g. /my-claims) opens the app, which then shows the right page.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Cache and security headers come from public/_headers (Netlify reads the same file).

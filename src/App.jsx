@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import './shell.css';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, Sun, X } from 'lucide-react';
 import { apiRequest, companyDetails, welcomeVoiceSettings } from './api/client.js';
 import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword, signOut as endSession } from './api/auth.js';
 import { isSupabaseConfigured } from './api/supabase.js';
@@ -62,6 +62,8 @@ export default function App() {
   // While Supabase restores the session (reload, new tab, Google redirect) show a splash instead of flashing the login page.
   const [authChecking, setAuthChecking] = useState(() => isSupabaseConfigured && !initialUser());
   const [menuOpen, setMenuOpen] = useState(false);
+  // Computers: the side menu can be hidden for a wider page. Remembered on this device.
+  const [sideHidden, setSideHidden] = useState(() => { try { return localStorage.getItem('tsg-side-hidden') === '1'; } catch { return false; } });
   const [toast, setToast] = useState(null);
   const [loginNotice, setLoginNotice] = useState(null);
   const [welcome, setWelcome] = useState(null);
@@ -77,6 +79,9 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#c6d9fb' : '#0a2353');
     try { localStorage.setItem('tsg-theme', theme); } catch { /* Theme preference is session-only when storage is unavailable. */ }
   }, [theme]);
+  useEffect(() => {
+    try { localStorage.setItem('tsg-side-hidden', sideHidden ? '1' : '0'); } catch { /* private mode: this visit only */ }
+  }, [sideHidden]);
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -221,8 +226,8 @@ export default function App() {
   const adminOnly = element => (isAdmin ? element : <Navigate to="/" replace />);
   const unreadLabel = unread > 99 ? '99+' : String(unread);
 
-  return <div className="app-shell">
-    <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
+  return <div className={`app-shell${sideHidden ? ' side-hidden' : ''}`}>
+    <aside id="side-menu" className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
       <div className="brand">
         <img className="brand-logo" src="/tsg-logo.png" alt="TSG Power Engineering Co., Ltd." />
         <button className="icon-button close-menu" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18} /></button>
@@ -255,6 +260,8 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-left">
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={19} /></button>
+          <button type="button" className="top-icon side-toggle" onClick={() => setSideHidden(hidden => !hidden)} aria-expanded={!sideHidden} aria-controls="side-menu"
+            aria-label={sideHidden ? 'Show menu' : 'Hide menu'} title={sideHidden ? 'Show menu' : 'Hide menu'}>{sideHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button>
           <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} /><b>{currentPage}</b></div>
         </div>
         <div className="topbar-right">
