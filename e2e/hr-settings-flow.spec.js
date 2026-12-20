@@ -1,6 +1,6 @@
 // New features through the real screens:
-//   settings tabs (company & lists / numbering & rules / banks, no duplicates),
-//   adding a bank, the cash board Excel downloads (master data + advance sheets
+//   settings tabs (company & lists / numbering & rules, no duplicates),
+//   the cash board Excel downloads (master data + advance sheets
 //   inside "Excel · month" and "Excel · year"), recording leave and overtime as
 //   admin and seeing them on the team schedule, removing them again, the
 //   short name field when creating an account, editing an existing account,
@@ -20,7 +20,6 @@ const ready = accounts.admin.email && accounts.admin.password;
 const stamp = Date.now();
 const reason = `E2E leave ${stamp}`;
 const otReason = `E2E overtime ${stamp}`;
-const bank = `E2E Bank ${stamp}`;
 const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const today = iso(new Date());
 
@@ -48,7 +47,7 @@ test('settings has one place for each thing', async ({ browser }) => {
   const { page, close } = await signIn(browser, 'admin');
   await page.goto('/settings');
   const tabs = page.getByRole('tablist', { name: 'Settings sections' });
-  await expect(tabs.getByRole('tab')).toHaveText(['Company & lists', 'Numbering & rules', 'Banks']);
+  await expect(tabs.getByRole('tab')).toHaveText(['Company & lists', 'Numbering & rules', 'Birthday card', 'Sign-in voice', 'Email']);
   await tabs.getByRole('tab', { name: 'Numbering & rules' }).click();
   await expect(page.getByRole('heading', { name: 'Document numbering' })).toBeVisible();
   await expect(page.getByText(/-NP-[A-Z][a-z]{2}-001/).first()).toBeVisible();
@@ -56,22 +55,6 @@ test('settings has one place for each thing', async ({ browser }) => {
   // the old page redirects here
   await page.goto('/company-setup');
   await expect(page).toHaveURL(/\/settings$/);
-  await close();
-});
-
-test('admin adds a bank once; a duplicate is refused', async ({ browser }) => {
-  const { page, close } = await signIn(browser, 'admin');
-  await page.goto('/settings');
-  await page.getByRole('tab', { name: 'Banks' }).click();
-  await page.getByPlaceholder(/^Bank name/).fill(bank);
-  await page.getByRole('button', { name: 'Add bank' }).click();
-  await expect(page.getByText(`${bank} added.`)).toBeVisible();
-  await expect(page.locator('tr', { hasText: bank })).toBeVisible();
-  await page.getByPlaceholder(/^Bank name/).fill(bank.toUpperCase());
-  await page.getByRole('button', { name: 'Add bank' }).click();
-  await expect(page.getByText('That bank is already in the list.')).toBeVisible();
-  await page.locator('tr', { hasText: bank }).getByRole('button', { name: 'Deactivate' }).click();
-  await expect(page.locator('tr', { hasText: bank }).getByRole('button', { name: 'Reactivate' })).toBeVisible();
   await close();
 });
 

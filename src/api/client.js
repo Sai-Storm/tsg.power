@@ -1303,7 +1303,22 @@ export async function saveCompanyDetails(company) {
   const me = await currentUserId();
   const rows = Object.entries(values).map(([key, value]) => ({ key, label: COMPANY_LABELS[key] || key, value, updated_by: me }));
   await must(requireSupabase().from('settings').upsert(rows, { onConflict: 'key' }));
-  return applyCompany(companyFromSettings(values));
+  const saved = applyCompany(companyFromSettings(values));
+  await addCompanyBanks(saved.bankAccounts, me);
+  return saved;
+}
+
+// The "Bank name" choices (payments, loans, cash) follow the bank accounts in
+// Settings: a new bank there is added to the list. Old banks stay on old records.
+async function addCompanyBanks(accounts, me) {
+  const known = new Set((await listBanks()).map(bank => bank.name.trim().toLowerCase()));
+  const rows = [];
+  for (const name of accounts.map(item => String(item.bank || '').trim())) {
+    if (!name || known.has(name.toLowerCase())) continue;
+    known.add(name.toLowerCase());
+    rows.push({ name, is_active: true, created_by: me });
+  }
+  if (rows.length) await must(requireSupabase().from('banks').insert(rows));
 }
 
 /** Settings > Company & lists: every setting that has no screen of its own. */
@@ -1329,12 +1344,6 @@ export async function saveSettingValues(values) {
 }
 
 export const listBanks = () => must(requireSupabase().from('banks').select('id,name,account_number,is_active').order('name'));
-export async function saveBank(bank) {
-  const row = { name: String(bank.name || '').trim(), account_number: String(bank.account_number || '').trim() || null, is_active: bank.is_active !== false };
-  if (!row.name) throw new Error('Enter the bank name.');
-  if (bank.id) return must(requireSupabase().from('banks').update(row).eq('id', bank.id).select().single());
-  return must(requireSupabase().from('banks').insert({ ...row, created_by: await currentUserId() }).select().single());
-}
 
 export const listStaffShortNames = () => must(requireSupabase().from('v_staff').select('id,name,employee_id,designation,status,short_name').order('name'));
 export async function saveShortName(id, shortName) {

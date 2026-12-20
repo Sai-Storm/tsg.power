@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Mail, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
-import { WELCOME_VOICE_DEFAULT, companyDetails, generalSettings, listBanks, saveBank, saveCompanyDetails, saveGeneralSettings, saveSettingValues, saveWelcomeVoiceSettings, settingValues, welcomeVoiceSettings } from '../api/client.js';
+import { WELCOME_VOICE_DEFAULT, companyDetails, generalSettings, saveCompanyDetails, saveGeneralSettings, saveSettingValues, saveWelcomeVoiceSettings, settingValues, welcomeVoiceSettings } from '../api/client.js';
 import { previewWelcome, rememberVoiceSetting } from '../lib/welcomeVoice.js';
 import { letterheadPreview } from '../pdfTemplate.js';
 import { COMPANY_DEFAULTS } from '../lib/company.js';
@@ -11,7 +11,7 @@ import '../insights.css';
 import '../hr.css';
 
 // Settings: company details and lists (the general settings list), numbering
-// and business rules, banks, and the birthday card. Admin only (the database refuses anyone else).
+// and business rules, and the birthday card. Admin only (the database refuses anyone else).
 
 const month = () => new Date().toLocaleString('en-US', { month: 'short' });
 const example = prefix => `${String(prefix || '').replace(/-+$/, '')}-NP-${month()}-001`;
@@ -42,7 +42,6 @@ const KEYS = [...PREFIXES.map(p => p[0]), ...RULES.map(r => r[0]), ...LISTS.map(
 const HEADINGS = {
   company: ['Company & lists', 'The letterhead and company details on every printed document, the default tax rate and the dropdown lists.'],
   numbering: ['Numbering & rules', 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'],
-  banks: ['Banks', 'Bank names staff choose from when they record cash, bank and customer receipts.'],
   birthday: ['Birthday card', 'The wishes, colours and layout of the card each staff member gets on their birthday.'],
   voice: ['Sign-in voice', 'The spoken greeting everyone hears right after they sign in.'],
   email: ['Email', 'Send every notification by email as well as in the app.'],
@@ -52,7 +51,7 @@ export default function SettingsPage({ user, notify }) {
   const [tab, setTab] = useState('company');
   return <>
     <div className="cb-toggle hr-tabs settings-tabs" role="tablist" aria-label="Settings sections">
-      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['birthday', 'Birthday card', Cake], ['voice', 'Sign-in voice', Volume2], ['email', 'Email', Mail]].map(([key, label, Icon]) =>
+      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['birthday', 'Birthday card', Cake], ['voice', 'Sign-in voice', Volume2], ['email', 'Email', Mail]].map(([key, label, Icon]) =>
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
     <div className="ins-root">
@@ -61,7 +60,6 @@ export default function SettingsPage({ user, notify }) {
       </div>
       {tab === 'company' && <><LetterheadSettings notify={notify} /><CompanySettings notify={notify} /></>}
       {tab === 'numbering' && <NumberingRules notify={notify} />}
-      {tab === 'banks' && <Banks notify={notify} />}
       {tab === 'birthday' && <BirthdayCardSettings user={user} notify={notify} />}
       {tab === 'voice' && <WelcomeVoiceSettings notify={notify} />}
       {tab === 'email' && <EmailSettings notify={notify} />}
@@ -165,7 +163,7 @@ function LetterheadSettings({ notify }) {
         <label className="hr-field">Signatory's position<input value={form.signatory.title ?? ''} placeholder="e.g. Service Manager" onChange={e => setSign('title', e.target.value)} /></label>
       </div>
       <h2 className="ins-title"><Landmark size={16} /> Bank accounts printed on PDFs</h2>
-      <p className="ins-hint">Shown as “Banking Payment” at the bottom of every invoice, quotation and customer statement. Press Save letterhead after a change.</p>
+      <p className="ins-hint">Shown as “Banking Payment” at the bottom of every invoice, quotation and customer statement. Staff also choose from these banks when they record a bank payment. Press Save letterhead after a change.</p>
       <div className="letterhead-banks">
         {form.bankAccounts.map((item, index) => <div key={index} className="letterhead-bank" data-no-float>
           <input aria-label="Bank" placeholder="Bank, e.g. KBZ" value={item.bank} onChange={e => setBank(index, 'bank', e.target.value)} />
@@ -323,49 +321,4 @@ function NumberingRules({ notify }) {
     </section>
     <div className="hr-savebar"><button className="primary-button" disabled={busy} onClick={save}><Save size={15} />{busy ? 'Saving…' : 'Save settings'}</button></div>
   </>;
-}
-
-function Banks({ notify }) {
-  const client = useQueryClient();
-  const query = useQuery({ queryKey: ['banks'], queryFn: listBanks });
-  const [draft, setDraft] = useState({ name: '', account_number: '' });
-  const [editing, setEditing] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const run = async (bank, message) => {
-    setBusy(true);
-    try { await saveBank(bank); await client.invalidateQueries({ queryKey: ['banks'] }); notify?.(message); return true; }
-    catch (error) { notify?.(/banks_name_uq|duplicate/i.test(error.message) ? 'That bank is already in the list.' : error.message, 'error'); return false; }
-    finally { setBusy(false); }
-  };
-  const banks = query.data || [];
-  return <section className="ins-panel">
-    <h2 className="ins-title"><Landmark size={16} /> Banks</h2>
-    <p className="ins-hint">Staff pick from the active banks when they record cash, bank and customer receipts. A deactivated bank stays on old records. These are not printed: the bank accounts on PDFs are in Company &amp; lists.</p>
-    <form className="hr-inline" onSubmit={async e => { e.preventDefault(); if (await run(draft, `${draft.name} added.`)) setDraft({ name: '', account_number: '' }); }}>
-      <input required value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="Bank name, e.g. KBZ Bank" />
-      <input value={draft.account_number} onChange={e => setDraft({ ...draft, account_number: e.target.value })} placeholder="Account number (optional)" />
-      <button className="primary-button" disabled={busy}>Add bank</button>
-    </form>
-    {query.isError && <p className="ins-error">{query.error?.message}</p>}
-    {!query.isLoading && !banks.length && <p className="ins-empty">No banks yet.</p>}
-    {banks.length > 0 && <div className="ins-table-wrap"><table className="ins-table">
-      <thead><tr><th>Bank</th><th>Account number</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>{banks.map(bank => editing?.id === bank.id
-        ? <tr key={bank.id}>
-          <td><input value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} /></td>
-          <td><input value={editing.account_number || ''} onChange={e => setEditing({ ...editing, account_number: e.target.value })} /></td>
-          <td>{bank.is_active ? 'Active' : 'Inactive'}</td>
-          <td><div className="ins-actions"><button className="ins-btn" disabled={busy} onClick={async () => { if (await run(editing, 'Bank updated.')) setEditing(null); }}>Save</button><button className="ins-btn" onClick={() => setEditing(null)}>Cancel</button></div></td>
-        </tr>
-        : <tr key={bank.id} className={bank.is_active ? '' : 'hr-muted'}>
-          <td data-label="Bank"><b>{bank.name}</b></td>
-          <td data-label="Account">{bank.account_number || '—'}</td>
-          <td data-label="Status"><span className={`hr-pill ${bank.is_active ? 'ok' : 'off'}`}>{bank.is_active ? 'Active' : 'Inactive'}</span></td>
-          <td data-label="Actions"><div className="ins-actions">
-            <button className="ins-btn" onClick={() => setEditing(bank)}>Edit</button>
-            <button className="ins-btn" disabled={busy} onClick={() => run({ ...bank, is_active: !bank.is_active }, `${bank.name} ${bank.is_active ? 'deactivated' : 'reactivated'}.`)}>{bank.is_active ? 'Deactivate' : 'Reactivate'}</button>
-          </div></td>
-        </tr>)}</tbody>
-    </table></div>}
-  </section>;
 }

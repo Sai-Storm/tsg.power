@@ -18,7 +18,13 @@ export function jumpToField(root, key) {
   const control = target.matches('input, select, textarea, button')
     ? target
     : target.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
-  window.setTimeout(() => control?.focus({ preventScroll: true }), 250);
+  // Wait for the scroll, but never take the cursor from a field the person has
+  // already moved to: their typing would land in the wrong one.
+  const before = document.activeElement;
+  window.setTimeout(() => {
+    const now = document.activeElement;
+    if (now === before || now === document.body) control?.focus({ preventScroll: true });
+  }, 250);
 }
 
 export function useMissingFields(problems) {

@@ -1085,3 +1085,7 @@ html[data-theme="light"] .signin-success-tick{background:#e3f6ee;box-shadow:0 0 
   .sidebar .brand .brand-logo{max-width:100%;height:auto}
   .sidebar .close-menu{top:14px;right:10px;transform:none;width:40px;height:40px}
 }
+/* Invoice totals: wrap on small screens, outstanding stands out */
+.schema-fields .total-preview{flex-wrap:wrap;gap:8px 18px;font-size:12px}
+/* Priced lines: description on its own row, so nothing is cut off in the dialog */
+@media(min-width:651px){.schema-fields .priced-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) auto;margin-bottom:10px}.schema-fields .priced-line>input:first-child{grid-column:1/-1}}

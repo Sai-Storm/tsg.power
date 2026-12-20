@@ -1,10 +1,10 @@
 import { statusOf } from './shared.js';
 import { isEmployeeRole } from '../../lib/roles.js';
 
-export function invoiceActions(row, columns, role) {
+export function invoiceActions(row, columns) {
   const status = statusOf(row, columns);
   if (['unpaid', 'partially paid', 'issued'].includes(status)) return [{ label: 'Record payment', action: 'record-payment' }];
-  if (isEmployeeRole(role) && ['draft', 'pending approval', 'approved'].includes(status)) return [{ label: 'Issue invoice', action: 'status', status: 'Issued' }];
+  if (['draft', 'pending approval', 'approved'].includes(status)) return [{ label: 'Issue invoice', action: 'status', status: 'Issued' }];
   return [];
 }
 

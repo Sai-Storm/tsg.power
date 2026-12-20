@@ -20,6 +20,7 @@ const byModule = {
   salary: salaryActions,
   'cash-claims': cashClaimActions,
   invoices: invoiceActions,
+  income: invoiceActions,
   jobs: jobActions,
   quotations: quotationActions,
   'service-reports': serviceReportActions,

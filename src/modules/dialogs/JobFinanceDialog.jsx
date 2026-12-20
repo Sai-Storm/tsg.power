@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { amountNumber } from '../../lib/records.js';
 import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 
 export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
   const isInvoice = dialog.type === 'job-invoice';
   const isCancel = dialog.type === 'job-cancel';
   const [reason, setReason] = useState('');
-  const [subtotal, setSubtotal] = useState('');
-  const [charges, setCharges] = useState('0');
+  const [subtotal, setSubtotal] = useState(() => (isInvoice && amountNumber(dialog.row?._record?.job_amount)) || '');
+  const [charges, setCharges] = useState(() => (isInvoice && amountNumber(dialog.row?._record?.additional_charges)) || '0');
   const [discount, setDiscount] = useState('0');
   const [amountPaid, setAmountPaid] = useState('0');
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
@@ -18,9 +19,13 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
   const total = Math.max(0, Number(subtotal || 0) + Number(charges || 0) - Number(discount || 0));
   const problems = isCancel
     ? (reason.trim() ? [] : [{ key: 'reason', label: 'Reason for cancellation', message: 'Required' }])
-    : (isInvoice || paymentStatus === 'Pending Payment') && !dueDate
-      ? [{ key: 'due', label: isInvoice ? 'Due date' : 'Payment due date', message: 'Required' }]
-      : [];
+    : [
+        ...(isInvoice && !(Number(subtotal) > 0) ? [{ key: 'amount', label: 'Invoice amount', message: 'Enter the invoice amount.' }] : []),
+        ...((isInvoice || paymentStatus === 'Pending Payment') && !dueDate
+          ? [{ key: 'due', label: isInvoice ? 'Due date' : 'Payment due date', message: 'Required' }]
+          : []),
+        ...(isInvoice && (Number(amountPaid) > total || Number(amountPaid) < 0) ? [{ key: 'paid', label: 'Amount received', message: 'Must be between 0 and the invoice total.' }] : []),
+      ];
   const missing = useMissingFields(problems);
   return (
     <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
@@ -50,9 +55,10 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
           </div>
         ) : isInvoice ? (
           <div className="record-fields special-fields">
-            <label>
-              Job value
+            <label {...missing.attrs('amount')}>
+              Invoice amount
               <input type="number" value={subtotal} onChange={e => setSubtotal(e.target.value)} placeholder="0.00" />
+              <FieldProblem message={missing.problemFor('amount')} />
             </label>
             <label>
               Additional charges
@@ -81,19 +87,17 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
                 <option>Custom</option>
               </select>
             </label>
-            <label>
-              Cash received
+            <label {...missing.attrs('paid')}>
+              Amount received (cash)
               <input type="number" value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
+              <FieldProblem message={missing.problemFor('paid')} />
             </label>
             <div className="job-total-preview">
               <span>Invoice total</span>
               <b>MMK {total.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b>
               <small>
-                {Number(amountPaid) >= total
-                  ? 'Paid in full'
-                  : Number(amountPaid) > 0
-                    ? `Balance MMK ${(total - Number(amountPaid)).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-                    : 'Payment pending'}
+                {`Outstanding MMK ${Math.max(0, total - Number(amountPaid)).toLocaleString('en-US', { maximumFractionDigits: 2 })}`}
+                {total > 0 && Number(amountPaid) >= total ? ' · Paid in full' : ''}
               </small>
             </div>
           </div>

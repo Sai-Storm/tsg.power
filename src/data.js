@@ -69,7 +69,7 @@ export const moduleInfo = {
   salary: { title: 'Salary management', description: 'Prepare monthly salaries, mark payments and issue salary vouchers.', columns: ['Voucher', 'Staff member', 'Salary month', 'Net pay', 'Paid on', 'Status'] },
   accounts: { title: 'Account management', description: 'Create and edit accounts, short names and roles; reset staff passwords.', columns: ['User', 'Username', 'Short name', 'Role', 'Last login', 'Created', 'Status'] },
   notifications: { title: 'Notifications', description: 'Stay up to date on approvals, assignments and requests.', columns: ['Notification', 'Details', 'Received', 'Related to', 'Status'] },
-  settings: { title: 'Settings', description: 'Company details, tax and operating lists. Numbering, rules and banks have their own tabs above.', columns: ['Setting', 'Current value', 'Last updated by', 'Updated'] },
+  settings: { title: 'Settings', description: 'Company details, tax and operating lists. Numbering and rules have their own tabs above.', columns: ['Setting', 'Current value', 'Last updated by', 'Updated'] },
   'recycle-bin': { title: 'Recycle bin', description: 'Restore soft-deleted records or permanently purge them.', columns: ['Module', 'Record', 'Deleted by', 'Deleted date', 'Deletion mode'] },
 };
 

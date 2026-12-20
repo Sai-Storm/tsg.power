@@ -8,6 +8,7 @@ import { FieldProblem, MissingSummary, useMissingFields } from '../../components
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
 import RecordDocuments from '../../components/RecordDocuments.jsx';
 import { ageFrom, initials, lookupOptions, lookupRecords, rowAvatar, toDisplayRow } from '../../lib/records.js';
+import { invoiceAmounts, invoiceLines, savedLines, withSingleAmount } from '../../lib/invoiceAmounts.js';
 import { canPrintDocument, documentLabel, printRecordDetails, printRecordDocument } from '../../lib/print.js';
 
 // The general-purpose record dialog: view, create, edit, delete, plus the
@@ -15,6 +16,9 @@ import { canPrintDocument, documentLabel, printRecordDetails, printRecordDocumen
 // The caller reads what the user entered from the `dialog` object on confirm.
 
 const CLAIM_MODULES = ['cash-claims'];
+const RECEIPT_DETAILS = ['received_date', 'received_method', 'received_bank_id', 'received_reference'];
+const today = () => new Date().toISOString().slice(0, 10);
+const mmk = value => `MMK ${Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const isFileValue = value => (typeof File !== 'undefined' && value instanceof File) || (Array.isArray(value) && value.length > 0);
 
 function readPhoto(file, apply, setError) {
@@ -54,13 +58,20 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
   const isSchemaForm = ((isForm && !isAccountCreate) || isAssign) && Boolean(formFields.length);
 
   const [values, setValues] = useState(dialog.row || []);
-  const [fieldValues, setFieldValues] = useState(() => readFormValues(formFields, type === 'edit' ? dialog.row : null, columns));
+  const isInvoice = isSchemaForm && dialog.module === 'invoices';
+  const [fieldValues, setFieldValues] = useState(() => {
+    const initial = readFormValues(formFields, type === 'edit' ? dialog.row : null, columns);
+    if (isInvoice) Object.assign(initial, { received_date: today() }, type === 'edit' ? { items: invoiceLines(dialog.row?._record || initial) } : {});
+    return initial;
+  });
   const setField = (key, value) => setFieldValues(old => ({ ...old, [key]: value }));
 
   // Quotation / invoice totals
   const itemRows = fieldValues.items || [];
-  const subtotal = itemRows.reduce((sum, item) => sum + Math.max(0, Number(item.qty || 0) * Number(item.unit_price || 0) - Number(item.discount || 0)), 0);
-  const tax = (subtotal * Number(fieldValues.tax_rate || 0)) / 100;
+  const bill = invoiceAmounts(isInvoice ? fieldValues : { items: itemRows, tax_rate: fieldValues.tax_rate });
+  const { subtotal, tax, total } = bill;
+  // One line: the amount can be typed. Several lines: it is added up from them.
+  const amountFromLines = isInvoice && itemRows.length > 1;
 
   // Account forms
   const [account, setAccount] = useState({ name: '', username: '', role: 'Staff', password: '', email: '', photo: '', short_name: '', shortTouched: false });
@@ -71,8 +82,10 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
 
   // Payment
   const invoiceDue = isPayment ? Number(dialog.row?._record?.outstanding_value ?? String(dialog.row?.[columns ? columns.indexOf('Outstanding') : -1] ?? '').replace(/[^0-9.]/g, '')) || 0 : 0;
-  const [payment, setPayment] = useState({ amount: invoiceDue ? String(invoiceDue) : '', method: 'Bank Transfer', date: new Date().toISOString().slice(0, 10), bank_id: '', reference: '', remarks: '' });
+  const [payment, setPayment] = useState({ amount: invoiceDue ? String(invoiceDue) : '', method: 'Bank Transfer', date: today(), bank_id: '', reference: '', remarks: '' });
+  const paymentLeft = Math.max(0, invoiceDue - (Number(payment.amount) || 0));
   const paymentBanks = useQuery({ queryKey: ['banks'], queryFn: listBanks, enabled: isPayment, staleTime: 60_000 });
+  const activeBanks = (paymentBanks.data || []).filter(bank => bank.is_active);
 
   // Completion report
   const [report, setReport] = useState({
@@ -161,13 +174,30 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     if (Object.keys(updates).length) setFieldValues(old => ({ ...old, ...updates, ...(customer?.address && !old.site_location ? { site_location: customer.address } : {}) }));
   }, [dialog.module, fieldValues.customer_id, fieldValues.quotation_id, lookupsQuery.data]);
 
-  const hiddenField = field => CLAIM_MODULES.includes(dialog.module) && (
+  const hiddenInvoiceField = field => (RECEIPT_DETAILS.includes(field.key) && !(bill.now > 0))
+    || (['received_bank_id', 'received_reference'].includes(field.key) && fieldValues.received_method === 'Cash')
+    || (field.key === 'received_bank_id' && !lookupOptions('banks', lookupsQuery.data?.banks).length)
+    || (field.key === 'amount_received' && !bill.already);
+  const hiddenField = field => (isInvoice && hiddenInvoiceField(field)) || CLAIM_MODULES.includes(dialog.module) && (
     (field.key === 'job_id' && fieldValues.category === 'Office')
     || (field.key === 'office_type' && fieldValues.category !== 'Office')
     || (field.key === 'advance_id' && fieldValues.payment_source !== 'From advance'));
 
   // What is wrong with one field (empty string when it is fine).
+  const invoiceProblem = field => {
+    const value = Number(fieldValues[field.key] || 0);
+    if (field.key === 'invoice_amount' && !(subtotal > 0)) return 'Enter the invoice amount.';
+    if (['additional_charges', 'discount', 'received_now'].includes(field.key) && value < 0) return 'Must be 0 or more.';
+    if (field.key === 'discount' && bill.discount > bill.subtotal + bill.charges) return 'More than the invoice amount.';
+    if (field.key === 'invoice_amount' && total < bill.already) return `The total cannot be less than the ${mmk(bill.already)} already received.`;
+    if (field.key === 'received_now' && bill.now > bill.left) return `More than the outstanding ${mmk(Math.max(0, bill.left))}.`;
+    if (field.key === 'received_date' && bill.now > 0 && !fieldValues.received_date) return 'Required';
+    if (field.key === 'status' && bill.now > 0 && ['Cancelled', 'Void'].includes(fieldValues.status)) return 'A cancelled invoice cannot receive money.';
+    return '';
+  };
   const fieldProblem = field => {
+    const wrongAmount = isInvoice ? invoiceProblem(field) : '';
+    if (wrongAmount || (isInvoice && field.key === 'invoice_amount')) return wrongAmount;
     const value = fieldValues[field.key];
     const empty = field.type === 'file' ? !isFileValue(value)
       : field.type === 'lookup-multiple' ? !Array.isArray(value) || !value.length
@@ -217,6 +247,9 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       ...need(mine.password !== '' && mine.password !== mine.confirm, 'mine-confirm', 'Confirm new password', 'Type the same password again.'),
       ...need(Boolean(photoError), 'mine-photo', 'Profile picture', photoError),
     ] : []),
+    ...need(isPayment && !(Number(payment.amount) > 0), 'pay-amount', 'Amount', 'Enter an amount above 0.'),
+    ...need(isPayment && invoiceDue > 0 && Number(payment.amount) > invoiceDue, 'pay-amount', 'Amount', `More than the outstanding ${mmk(invoiceDue)}.`),
+    ...need(isPayment && !payment.date, 'pay-date', 'Payment date'),
     ...need(isReset && password.length < 10, 'reset-password', 'New temporary password', 'At least 10 characters.'),
     ...need(isJobNote && !jobNote.trim(), 'job-note', 'Work note'),
     ...(isServiceReport ? [
@@ -253,7 +286,18 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     if (isSchemaForm) {
       dialog.displayPayload = { ...fieldValues };
       const payload = Object.fromEntries(formFields.filter(field => field.type !== 'section' && field.type !== 'readonly').map(field => [field.key, fieldValues[field.key]]));
-      if (dialog.module === 'quotations' || dialog.module === 'invoices') Object.assign(payload, { subtotal, tax, total: subtotal + tax });
+      if (dialog.module === 'quotations' || dialog.module === 'invoices') Object.assign(payload, { subtotal, tax, total });
+      if (isInvoice) {
+        ['invoice_amount', 'received_now', ...RECEIPT_DETAILS].forEach(key => delete payload[key]);
+        Object.assign(payload, { items: savedLines(itemRows), additional_charges: bill.charges, discount: bill.discount, tax_rate: Number(fieldValues.tax_rate) || 0 });
+        // Money in means the invoice is issued. The money itself is saved as a payment, after the invoice.
+        if (bill.now > 0 && payload.status === 'Draft') payload.status = 'Issued';
+        const cash = fieldValues.received_method === 'Cash';
+        dialog.receipt = bill.now > 0 ? {
+          amount: bill.now, date: fieldValues.received_date, method: fieldValues.received_method,
+          bank_id: (!cash && fieldValues.received_bank_id) || null, reference: (!cash && String(fieldValues.received_reference || '').trim()) || null,
+        } : null;
+      }
       dialog.payload = payload;
       dialog.values = toDisplayRow(columns, { ...dialog.displayPayload, ...payload });
     }
@@ -327,13 +371,13 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       {isPayment && dialog.row?._record && <div className="payment-summary">
         <span>Invoice <b>{dialog.row._record.invoice_amount || '—'}</b></span>
         <span>Received <b>{dialog.row._record.received || '—'}</b></span>
-        <span>Outstanding <b>{dialog.row._record.outstanding || '—'}</b></span>
+        <span>Outstanding{Number(payment.amount) > 0 ? ' after this payment' : ''} <b>{mmk(paymentLeft)}</b></span>
       </div>}
       {isPayment && <div className="record-fields special-fields">
-        <label>Amount<input type="number" value={payment.amount} onChange={e => setPayment({ ...payment, amount: e.target.value })} placeholder="0.00" /></label>
-        <label>Payment date<input type="date" value={payment.date} onChange={e => setPayment({ ...payment, date: e.target.value })} /></label>
+        <label {...missing.attrs('pay-amount')}>Amount received<input type="number" value={payment.amount} onChange={e => setPayment({ ...payment, amount: e.target.value })} placeholder="0.00" />{say('pay-amount')}</label>
+        <label {...missing.attrs('pay-date')}>Payment date<input type="date" value={payment.date} onChange={e => setPayment({ ...payment, date: e.target.value })} />{say('pay-date')}</label>
         <label>Payment method<select value={payment.method} onChange={e => setPayment({ ...payment, method: e.target.value })}>{paymentMethods.map(method => <option key={method}>{method}</option>)}</select></label>
-        <label>Bank name<select value={payment.bank_id} onChange={e => setPayment({ ...payment, bank_id: e.target.value })}><option value="">— None (cash) —</option>{(paymentBanks.data || []).filter(bank => bank.is_active).map(bank => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label>
+        {activeBanks.length > 0 && <label>Bank name<select value={payment.bank_id} onChange={e => setPayment({ ...payment, bank_id: e.target.value })}><option value="">— None (cash) —</option>{activeBanks.map(bank => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label>}
         <label>Bank / slip reference<input value={payment.reference} onChange={e => setPayment({ ...payment, reference: e.target.value })} placeholder="e.g. transfer ID (cannot be used twice)" /></label>
         <label className="wide-field">Remarks<input value={payment.remarks} onChange={e => setPayment({ ...payment, remarks: e.target.value })} placeholder="Optional" /></label>
         <p>An official receipt number is given automatically, and the team leader is taken from the job order. Recording a payment also creates the matching cash-in entry.</p>
@@ -382,21 +426,32 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       {isSchemaForm && <div className="record-fields schema-fields">
         {formFields.filter(field => !hiddenField(field)).map(field => <FormField key={field.key}
           field={field.settingOptions ? { ...field, options: settingOptionsFor(field, fieldValues[field.key]) }
-            : field.key === 'due_option' ? { ...field, options: [defaultDueLabel, 'Manual date'] } : field}
-          value={field.key === 'net_preview' && netPreview !== null ? `MMK ${Math.max(0, netPreview).toLocaleString('en-US')}`
+            : field.key === 'due_option' ? { ...field, options: [defaultDueLabel, 'Manual date'] }
+            : field.key === 'invoice_amount' && amountFromLines ? { ...field, type: 'readonly', hint: 'Added up from the invoice lines above.' } : field}
+          value={isInvoice && field.key === 'invoice_amount' ? (amountFromLines ? mmk(subtotal) : subtotal || '')
+            : isInvoice && field.key === 'amount_received' ? mmk(bill.already)
+            : isInvoice && field.key === 'balance_due' ? mmk(bill.outstanding)
+            : field.key === 'net_preview' && netPreview !== null ? `MMK ${Math.max(0, netPreview).toLocaleString('en-US')}`
             : field.key === 'due_option' ? (fieldValues.due_option === 'Manual date' ? 'Manual date' : defaultDueLabel) : fieldValues[field.key]}
           options={['lookup', 'lookup-multiple', 'materials', 'request-items'].includes(field.type) ? lookupOptions(field.resource, lookupsQuery.data?.[field.resource], field) : []}
           problem={missing.problemFor(field.key)}
           onChange={value => {
+            if (isInvoice && field.key === 'invoice_amount') { setField('items', withSingleAmount(itemRows, value)); return; }
             setField(field.key, value);
+            // Money received means the invoice is issued.
+            if (isInvoice && field.key === 'received_now' && Number(value) > 0 && fieldValues.status === 'Draft') setField('status', 'Issued');
             // Typing a due date by hand switches to "Manual date".
             if (dueRule && field.key === 'due_date' && fieldValues.due_option !== 'Manual date') setField('due_option', 'Manual date');
           }} />)}
         {dueError && <p className="wide-field field-error" role="alert">{dueError}</p>}
         {(dialog.module === 'quotations' || dialog.module === 'invoices') && <div className="total-preview">
-          <span>Subtotal <b>MMK {subtotal.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b></span>
-          <span>Tax <b>MMK {tax.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b></span>
-          <span>Total <b>MMK {(subtotal + tax).toLocaleString('en-US', { maximumFractionDigits: 2 })}</b></span>
+          <span>Subtotal <b>{mmk(subtotal)}</b></span>
+          {bill.charges > 0 && <span>Charges <b>{mmk(bill.charges)}</b></span>}
+          {bill.discount > 0 && <span>Discount <b>−{mmk(bill.discount)}</b></span>}
+          <span>Tax <b>{mmk(tax)}</b></span>
+          <span>Total <b>{mmk(total)}</b></span>
+          {isInvoice && <span>Received <b>{mmk(bill.already + bill.now)}</b></span>}
+          {isInvoice && <span>Outstanding <b>{mmk(bill.outstanding)}</b></span>}
         </div>}
       </div>}
 
