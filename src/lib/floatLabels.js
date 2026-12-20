@@ -12,7 +12,7 @@ const CONTROL = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):n
 const ALWAYS_UP = /^(date|time|datetime-local|month|week)$/;
 const TEXT_TAGS = new Set(['SPAN', 'B', 'STRONG', 'EM', 'I', 'ABBR', 'SMALL']);
 // Compact bars and tables keep their own small labels.
-const SKIP = '.filter-panel, .list-toolbar, table, .search-box, .side-search, [data-no-float], .hr-filters, .cb-filters, .line-item-row';
+const SKIP = '.filter-panel, .list-toolbar, table, .search-box, .side-search, [data-no-float], .hr-filters, .ins-filters, .cb-filters, .line-item-row';
 
 /** Works out how one label should float, or null when it should not. Exported for tests. */
 export function floatSpec(label) {

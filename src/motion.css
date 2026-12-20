@@ -1,0 +1,78 @@
+/* ============================================================================
+   Motion: one set of speeds and curves for the whole app. Loaded last.
+   Rules: 120-480 ms, only opacity and transform (smooth on phones), nothing is
+   left on an element afterwards, and off for people who prefer reduced motion.
+   The parts that need JavaScript are in lib/motion.js.
+   ========================================================================== */
+:root{--ease-out:cubic-bezier(.22,.8,.32,1);--ease-spring:cubic-bezier(.2,1.25,.4,1)}
+
+/* Tab bars: the highlight is its own layer so it can slide between tabs. */
+html .cb-toggle{position:relative;isolation:isolate}
+html .cb-toggle>button{position:relative;transition:color .2s ease}
+html .cb-toggle>button.active{background:transparent!important}
+html .cb-toggle>button.active::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#1769e0;transform-origin:0 0}
+html[data-theme="dark"] .cb-toggle>button.active::before{background:#2f7cf0}
+
+/* Side menu groups open and close smoothly. */
+.app-shell .nav-sub-wrap{display:grid;grid-template-rows:0fr;visibility:hidden}
+.app-shell .nav-sub-wrap.open{grid-template-rows:1fr;visibility:visible}
+.app-shell .nav-sub-wrap>.nav-sub-clip{min-height:0;overflow:hidden}
+.app-shell .nav-sub-wrap .nav-sub{animation:none}
+
+@keyframes motion-up{from{opacity:0;transform:translateY(16px)}}
+@keyframes motion-row{from{opacity:0;transform:translateY(8px)}}
+@keyframes motion-fade{from{opacity:0}}
+@keyframes motion-dialog{from{opacity:0;transform:translateY(18px) scale(.96)}}
+@keyframes motion-sheet{from{opacity:0;transform:translateY(60px)}}
+@keyframes motion-pop{from{opacity:0;transform:translateY(-6px) scale(.96)}}
+@keyframes motion-grow{from{transform:scaleX(0)}}
+
+@media screen and (prefers-reduced-motion:no-preference){
+  .app-shell .nav-sub-wrap{transition:grid-template-rows .26s var(--ease-out),visibility 0s .26s}
+  .app-shell .nav-sub-wrap.open{transition:grid-template-rows .26s var(--ease-out),visibility 0s}
+  .app-shell .nav-sub-wrap .nav-sub{opacity:0;transition:opacity .2s ease}
+  .app-shell .nav-sub-wrap.open .nav-sub{opacity:1}
+
+  /* Cards rise in one after another, also when a tab or slow page brings them later. */
+  .page-transition :where(.panel,.ins-panel,.cb-panel,.ts-panel,.page-header-card,.module-panel):not(:where(.panel,.ins-panel,.cb-panel,.ts-panel,.module-panel) *){
+    animation:motion-up .42s var(--ease-out) backwards}
+  .page-transition :where(.panel,.ins-panel,.cb-panel):nth-child(2){animation-delay:.05s}
+  .page-transition :where(.panel,.ins-panel,.cb-panel):nth-child(3){animation-delay:.1s}
+  .page-transition :where(.panel,.ins-panel,.cb-panel):nth-child(n+4){animation-delay:.14s}
+
+  /* Table rows follow each other; only rows that are new on screen. */
+  .app-shell .module-table tbody>tr{animation:motion-row .3s var(--ease-out) backwards}
+  .app-shell .module-table tbody>tr:nth-child(2){animation-delay:.025s}
+  .app-shell .module-table tbody>tr:nth-child(3){animation-delay:.05s}
+  .app-shell .module-table tbody>tr:nth-child(4){animation-delay:.075s}
+  .app-shell .module-table tbody>tr:nth-child(5){animation-delay:.1s}
+  .app-shell .module-table tbody>tr:nth-child(6){animation-delay:.125s}
+  .app-shell .module-table tbody>tr:nth-child(n+7){animation-delay:.15s}
+
+  /* Dialogs: the page dims and the window springs up (a sheet on phones). */
+  html .modal-backdrop:not([data-leaving]){animation:motion-fade .2s ease-out}
+  html .modal-backdrop:not([data-leaving])>.modal{animation:motion-dialog .32s var(--ease-spring)}
+  html .row-action-popover{animation:motion-pop .16s var(--ease-out);transform-origin:top right}
+  .pending-bar-track>span{animation:motion-grow .7s .15s var(--ease-out) backwards;transform-origin:left;transition:width .5s var(--ease-out)}
+  .page-loading{animation:motion-fade .25s .15s ease-out backwards}   /* no flash when a page opens quickly */
+
+  /* Touch feedback on everything that can be pressed. */
+  html :is(.primary-button,.secondary-button,.danger-button,.icon-button,.top-icon,.ins-btn,.advx-btn,.row-action){
+    transition:background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s var(--ease-out)}
+  html :is(.primary-button,.secondary-button,.danger-button,.icon-button,.top-icon,.ins-btn,.advx-btn):active:not(:disabled){transform:scale(.96);transition-duration:.06s}
+  .app-shell .nav-item .nav-icon>svg{transition:transform .25s var(--ease-spring)}
+  .app-shell .nav-item:hover .nav-icon>svg{transform:scale(1.12)}
+  .app-shell .nav-subitem>svg{transition:transform .2s var(--ease-out)}
+  .app-shell .nav-subitem:hover>svg{transform:translateX(2px)}
+}
+@media screen and (max-width:650px) and (prefers-reduced-motion:no-preference){
+  html .modal-backdrop:not([data-leaving])>.modal{animation:motion-sheet .3s var(--ease-out)}
+}
+
+/* A dialog on its way out: already closed for the person using it. */
+[data-leaving]{pointer-events:none!important;animation:none!important}
+[data-leaving] *{animation:none!important}
+
+/* Light / dark: the new look opens as a circle (lib/motion.js). */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+.theme-switching *,.theme-switching *::before,.theme-switching *::after{transition:none!important}

@@ -544,7 +544,7 @@ function notificationSummary(result) {
   if (result.in_app) parts.push(`Sent to ${people(result.in_app)} in the app.`);
   if (result.email || result.no_email) {
     const d = result.delivery || {};
-    if (d.note === 'not-configured') parts.push(`Email is not set up yet (add the RESEND_API_KEY secret): ${result.email} email${result.email === 1 ? '' : 's'} will wait in the queue.`);
+    if (d.note === 'not-configured') parts.push(`Email is not set up yet (see Settings > Email): ${result.email} email${result.email === 1 ? '' : 's'} will wait in the queue.`);
     else if (d.note === 'unreachable') parts.push(`${result.email} email${result.email === 1 ? '' : 's'} queued, but the email service (the deliver-messages function) could not be reached. They will be sent the next time it is reached.`);
     else {
       const bits = [];

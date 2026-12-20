@@ -273,3 +273,16 @@ html[data-theme="dark"] .voice-switch:not(.on){background:rgba(160,190,240,.25)}
   .app-shell.side-hidden .main-panel{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){.app-shell .sidebar,.app-shell.side-hidden .sidebar,.app-shell .main-panel{transition:none}}
+
+/* ---- Settings > Email ---- */
+.email-state{display:flex;align-items:center;gap:12px;padding:13px 16px;margin:4px 0 14px;border-radius:14px;border:1px solid #f2b8bb;background:#fff1f2;color:#a3262d}
+.email-state>svg{flex:none}
+.email-state>span{display:flex;flex-direction:column;gap:3px}
+.email-state small{font-size:13px}
+.email-state.ok{border-color:#a9dfc4;background:#ecfaf2;color:#14653f}
+html[data-theme="dark"] .email-state{border-color:rgba(255,130,135,.4);background:rgba(229,72,77,.14);color:#ffc4c6}
+html[data-theme="dark"] .email-state.ok{border-color:rgba(80,200,140,.4);background:rgba(40,170,105,.15);color:#a8ecc9}
+.email-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
+.email-counts>div{padding:12px 14px;border-radius:12px;border:1px solid var(--ui-line,#e3e9f2)}
+.email-counts dt{font-size:13px;opacity:.75}
+.email-counts dd{margin:4px 0 0;font-size:20px;font-weight:700}

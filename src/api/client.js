@@ -394,9 +394,40 @@ async function deliverBatch(batch) {
     if (result.note) { note = 'not-configured'; break; }
     if ((result.sent || 0) + (result.failed || 0) < 50) break;
   }
-  const status = await rpc('delivery_status', { p_batch: batch }).catch(() => null);
+  // The database may already be sending the same batch: wait a moment for it.
+  let status = null;
+  for (let check = 0; check < 8; check += 1) {
+    status = await rpc('delivery_status', { p_batch: batch }).catch(() => null);
+    if (note || !status || !status.queued || status.error) break;
+    await new Promise(resolve => { setTimeout(resolve, 1500); });
+  }
   return { ...(status || {}), note };
 }
+
+/** Settings > Email: the switch, the app's address, counts, and whether the email service can send. */
+export async function emailSettings() {
+  const [values, status, service] = await Promise.all([
+    settingValues(['notification_emails', 'app_url']),
+    rpc('email_status'),
+    requireSupabase().functions.invoke('deliver-messages', { body: { check: true } })
+      .then(({ data, error }) => (error || !data ? 'unreachable' : data.provider || 'not-configured')).catch(() => 'unreachable'),
+  ]);
+  return { enabled: String(values.notification_emails ?? 'on').trim().toLowerCase() !== 'off', appUrl: String(values.app_url || '').trim(), status, service };
+}
+export async function saveEmailSettings({ enabled, appUrl }) {
+  const address = String(appUrl || '').trim().replace(/\/+$/, '');
+  if (address && !/^https:\/\/[^\s/]+/.test(address)) throw new Error('Write the full address of the app, starting with https://');
+  const me = await currentUserId();
+  await must(requireSupabase().from('settings').upsert([
+    { key: 'notification_emails', label: 'Notification emails: on or off', value: enabled ? 'on' : 'off', updated_by: me },
+    { key: 'app_url', label: 'Address of the app (button in emails)', value: address, updated_by: me },
+  ], { onConflict: 'key' }));
+}
+export async function sendTestEmail() {
+  const { batch, email } = await rpc('send_test_email');
+  return { email, delivery: await deliverBatch(batch) };
+}
+export const retryFailedEmails = async () => { const count = await rpc('retry_failed_emails'); if (count) await deliverMessages(); return count; };
 
 async function sendNotification(payload = {}) {
   const title = String(payload.title || '').trim();
@@ -579,7 +610,7 @@ export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_
   'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix',
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of',
-  ...BIRTHDAY_SETTING_KEYS, ...COMPANY_SETTING_KEYS, 'welcome_voice', 'welcome_voice_text'];
+  ...BIRTHDAY_SETTING_KEYS, ...COMPANY_SETTING_KEYS, 'welcome_voice', 'welcome_voice_text', 'notification_emails', 'app_url'];
 
 // Only columns the API roles may read from public.staff (salary, blood group,
 // emergency contact and date of birth are read through v_staff instead).
@@ -1313,14 +1344,16 @@ const HR_TABLE = { leave: 'leave_requests', overtime: 'overtime_entries' };
 export async function listHr(kind, { staffId, from, to, removed = false } = {}) {
   const dateColumn = kind === 'leave' ? 'start_date' : 'ot_date';
   let query = requireSupabase().from(HR_TABLE[kind]).select('*, staff:staff_id(name, short_name)').order(dateColumn, { ascending: false }).limit(1000);
-  // Leave: recorded only. Overtime: waiting for confirmation and confirmed.
-  if (!removed) query = kind === 'overtime' ? query.in('status', ['Pending', 'Recorded']) : query.eq('status', 'Recorded');
+  // Waiting for confirmation and confirmed.
+  if (!removed) query = query.in('status', ['Pending', 'Recorded']);
   if (staffId) query = query.eq('staff_id', staffId);
   if (from) query = query.gte(dateColumn, from);
   if (to) query = query.lte(dateColumn, to);
   return must(query);
 }
 export const recordLeave = payload => rpc('record_leave', { p_payload: payload });
+export const submitLeave = payload => rpc('submit_leave', { p_payload: payload });
+export const confirmLeave = (id, note) => rpc('confirm_leave', { p_id: id, p_note: note || null });
 export const recordOvertime = payload => rpc('record_overtime', { p_payload: payload });
 export const submitOvertime = payload => rpc('submit_overtime', { p_payload: payload });
 export const confirmOvertime = (id, payload = {}) => rpc('confirm_overtime', { p_id: id, p_payload: payload });

@@ -26,12 +26,14 @@ test('overtime sheet: only confirmed hours count', () => {
   assert.equal(otStatus({ status: 'Pending' }), 'Waiting for confirmation');
 });
 
-test('leave sheet: removed leave counts zero days', () => {
+test('leave sheet: only confirmed leave counts', () => {
   const sheet = leaveSheet([
     { number: 'LV-SO-Dec-001', staff, leave_type: 'Sick leave', start_date: '2026-12-01', end_date: '2026-12-02', days: '2.0', status: 'Recorded' },
     { number: 'LV-SO-Dec-002', staff, leave_type: 'Annual leave', start_date: '2026-12-05', end_date: '2026-12-05', days: '1.0', status: 'Removed', removed_reason: 'Wrong day' },
+    { number: 'LV-SO-Dec-003', staff, leave_type: 'Annual leave', start_date: '2026-12-08', end_date: '2026-12-08', days: '1.0', status: 'Pending' },
   ], 'December 2026');
-  assert.deepEqual(sheet.rows.map(r => r[6]), [2, 0]);
+  assert.deepEqual(sheet.rows.map(r => r[6]), [2, 0, 0]);
+  assert.deepEqual(sheet.rows.map(r => r[8]), ['Confirmed', 'Removed / not confirmed', 'Waiting for confirmation']);
   assert.equal(sheet.rows[1][9], 'Wrong day');
 });
 

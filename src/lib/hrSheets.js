@@ -4,18 +4,18 @@
 const num = value => Number(value) || 0;
 const time = value => String(value || '').slice(0, 5);
 
-// Overtime statuses as people read them (Recorded = confirmed by the admin).
+// Leave and overtime statuses as people read them (Recorded = confirmed by the admin).
 export const OT_STATUS = { Pending: 'Waiting for confirmation', Recorded: 'Confirmed', Removed: 'Removed / not confirmed' };
 export const otStatus = row => OT_STATUS[row.status] || row.status;
 
 export function leaveSheet(rows, label) {
   return {
-    name: 'Leave', title: `Leave · ${label}`, subtitle: 'Recorded by the admin. Removed records are listed with the reason and do not count.',
+    name: 'Leave', title: `Leave · ${label}`, subtitle: 'Only confirmed leave counts. Leave waiting for confirmation and removed records are listed with 0 days.',
     columns: [{ header: 'Ref.', width: 18 }, { header: 'Staff', width: 22 }, { header: 'Short name', width: 10 }, { header: 'Leave type', width: 16 },
-      { header: 'From', type: 'date' }, { header: 'To', type: 'date' }, { header: 'Days', type: 'number', width: 8 }, { header: 'Reason', width: 28 },
-      { header: 'Status', width: 12 }, { header: 'Removed because', width: 24 }],
+      { header: 'From', type: 'date' }, { header: 'To', type: 'date' }, { header: 'Confirmed days', type: 'number', width: 10 }, { header: 'Reason', width: 28 },
+      { header: 'Status', width: 22 }, { header: 'Admin note / reason', width: 26 }],
     rows: rows.map(row => [row.number, row.staff?.name || '', row.staff?.short_name || '', row.leave_type, row.start_date, row.end_date,
-      row.status === 'Removed' ? 0 : num(row.days), row.reason || '', row.status, row.removed_reason || '']),
+      row.status === 'Recorded' ? num(row.days) : 0, row.reason || '', otStatus(row), row.decision_note || row.removed_reason || '']),
     totals: { label: 'Total', columns: [6] },
   };
 }

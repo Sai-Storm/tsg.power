@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
+import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Mail, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
 import { WELCOME_VOICE_DEFAULT, companyDetails, generalSettings, listBanks, saveBank, saveCompanyDetails, saveGeneralSettings, saveSettingValues, saveWelcomeVoiceSettings, settingValues, welcomeVoiceSettings } from '../api/client.js';
 import { previewWelcome, rememberVoiceSetting } from '../lib/welcomeVoice.js';
 import { letterheadPreview } from '../pdfTemplate.js';
 import { COMPANY_DEFAULTS } from '../lib/company.js';
 import { BirthdayCardSettings } from '../components/BirthdayCard.jsx';
+import EmailSettings from '../components/EmailSettings.jsx';
 import '../insights.css';
 import '../hr.css';
 
@@ -44,13 +45,14 @@ const HEADINGS = {
   banks: ['Banks', 'Bank names staff choose from when they record cash, bank and customer receipts.'],
   birthday: ['Birthday card', 'The wishes, colours and layout of the card each staff member gets on their birthday.'],
   voice: ['Sign-in voice', 'The spoken greeting everyone hears right after they sign in.'],
+  email: ['Email', 'Send every notification by email as well as in the app.'],
 };
 
 export default function SettingsPage({ user, notify }) {
   const [tab, setTab] = useState('company');
   return <>
     <div className="cb-toggle hr-tabs settings-tabs" role="tablist" aria-label="Settings sections">
-      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['birthday', 'Birthday card', Cake], ['voice', 'Sign-in voice', Volume2]].map(([key, label, Icon]) =>
+      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['banks', 'Banks', Landmark], ['birthday', 'Birthday card', Cake], ['voice', 'Sign-in voice', Volume2], ['email', 'Email', Mail]].map(([key, label, Icon]) =>
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
     <div className="ins-root">
@@ -62,6 +64,7 @@ export default function SettingsPage({ user, notify }) {
       {tab === 'banks' && <Banks notify={notify} />}
       {tab === 'birthday' && <BirthdayCardSettings user={user} notify={notify} />}
       {tab === 'voice' && <WelcomeVoiceSettings notify={notify} />}
+      {tab === 'email' && <EmailSettings notify={notify} />}
     </div>
   </>;
 }

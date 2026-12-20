@@ -109,7 +109,7 @@ test('admin records leave; it shows on the team schedule', async ({ browser }) =
   await expect(page.getByText(/LV-[A-Z0-9]+-[A-Z][a-z]{2}-\d{3} recorded and shown on the team schedule\./)).toBeVisible();
   const row = page.locator('tr', { hasText: reason });
   await expect(row).toBeVisible();
-  await expect(page.locator('th', { hasText: /^Status$/ })).toHaveCount(0);
+  await expect(row).toContainText('Confirmed');
   // the same day again is refused
   await page.getByRole('button', { name: 'Record leave' }).click();
   await page.locator('label', { hasText: 'Staff member' }).locator('select').selectOption({ label: await staff.locator('option:checked').textContent() });
@@ -276,11 +276,14 @@ test('advance settlement date: automatic +14 days or a manual date, never before
   await close();
 });
 
-test('staff see their own leave read-only and their salary', async ({ browser }) => {
+test('staff can register leave, and see their salary', async ({ browser }) => {
   test.skip(!accounts.staff.email, 'Set E2E_STAFF_* to check the staff views.');
   const { page, close } = await signIn(browser, 'staff');
   await page.goto('/leave-overtime');
   await expect(page.getByRole('button', { name: 'Record leave' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Register leave' }).first().click();
+  await expect(page.locator('label', { hasText: 'Leave type' })).toBeVisible();
+  await expect(page.locator('label', { hasText: 'Staff member' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Bonus' })).toHaveCount(0);
   // sidebar button above the module search: own card, download only
   await page.getByRole('button', { name: 'Download ID card' }).click();

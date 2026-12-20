@@ -27,7 +27,7 @@ export default function AlertSettings({ notify }) {
 
   return <section className="panel profile-panel alert-settings">
     <h2><BellRing size={18} />Email notifications</h2>
-    <p>Approvals, overdue advances, invoices due and other notifications can also reach you by email. Messages the admin sends by email always reach you.</p>
+    <p>Approvals, overdue advances, invoices due and every other notification also reach you by email. Messages the admin sends by email always reach you.</p>
     {query.isError && <p className="form-error">{/could not find|column/i.test(query.error?.message || '') ? 'Email notifications need the latest database update.' : query.error?.message}</p>}
     <div className="record-fields special-fields">
       <label className="alert-check wide-field"><input type="checkbox" checked={email} onChange={e => setEmail(e.target.checked)} disabled={!query.data} />

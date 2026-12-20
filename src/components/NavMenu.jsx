@@ -55,7 +55,8 @@ export default function NavMenu({ navigation, role, unread = 0, unreadLabel = ''
           {hasUnread && <i className="nav-count" aria-label={`${unread} unread`}>{unreadLabel}</i>}
           <ChevronDown className="nav-chevron" size={16} aria-hidden="true" />
         </button>
-        {isOpen && (
+        {/* Always there so it can open and close smoothly; hidden (also from the keyboard) while closed. */}
+        <div className={`nav-sub-wrap${isOpen ? ' open' : ''}`}><div className="nav-sub-clip">
           <div className="nav-sub" id={id} role="group" aria-label={entry.group}>
             {entry.items.map(item => (
               <NavLink key={item.path} to={item.path} end onClick={onNavigate} className={({ isActive }) => `nav-subitem ${isActive ? 'active' : ''}`}>
@@ -63,7 +64,7 @@ export default function NavMenu({ navigation, role, unread = 0, unreadLabel = ''
               </NavLink>
             ))}
           </div>
-        )}
+        </div></div>
       </div>
     );
   });

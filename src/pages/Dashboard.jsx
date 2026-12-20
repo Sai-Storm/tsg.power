@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ClipboardCheck, Download, FileText,
+  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarOff, ClipboardCheck, Download, FileText,
   HandCoins, Landmark, LayoutDashboard, PackageCheck, ReceiptText, ShoppingCart, UsersRound, Wallet,
 } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
@@ -34,6 +34,7 @@ const STAFF_ACTIONS = [
   ['Request material', PackageCheck, '/material-requests', true],
   ['Request advance', Wallet, '/my-advances', true],
   ['Claim expenses', ReceiptText, '/my-claims', true],
+  ['Register leave', CalendarOff, '/leave-overtime', true],
 ];
 const FINANCE_ACTIONS = [
   ['Staff advances', Wallet, '/advances'],

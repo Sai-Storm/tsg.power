@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './shell.css';
+import './motion.css';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, Sun, X } from 'lucide-react';
 import { apiRequest, companyDetails, welcomeVoiceSettings } from './api/client.js';
@@ -21,6 +22,7 @@ import { flushOfflineDrafts } from './lib/offlineDrafts.js';
 import { useScrollReveal } from './lib/useScrollReveal.js';
 import { useBellRing } from './lib/bell.js';
 import { startFloatLabels } from './lib/floatLabels.js';
+import { startMotion, switchThemeFrom } from './lib/motion.js';
 
 // App shell: sign-in, sidebar, top bar and routes. Each page is loaded only
 // when it is first opened, so the first visit downloads far less code.
@@ -82,6 +84,7 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem('tsg-side-hidden', sideHidden ? '1' : '0'); } catch { /* private mode: this visit only */ }
   }, [sideHidden]);
+  useEffect(() => startMotion(), []);
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -267,7 +270,10 @@ export default function App() {
         <div className="topbar-right">
           <div className="today-label"><span className="today-dot" />System operational</div>
           <Link to="/notifications" className={`top-icon bell-icon${bellRinging ? ' ringing' : ''}${unread > 0 ? ' has-unread' : ''}`} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Bell size={19} />{unread > 0 && <i className="top-count">{unreadLabel}</i>}</Link>
-          <button className="top-icon theme-toggle" onClick={() => setTheme(current => (current === 'dark' ? 'light' : 'dark'))} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
+          <button className="top-icon theme-toggle" onClick={event => {
+            const next = theme === 'dark' ? 'light' : 'dark';
+            switchThemeFrom(event.currentTarget, () => { document.documentElement.dataset.theme = next; setTheme(next); });
+          }} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
           <div className="top-divider" />
           <ProfileMenu user={user} isAdmin={isAdmin} onLogout={logout} notify={notify} />
         </div>

@@ -157,7 +157,7 @@ The database tests (`supabase/tests`) build a fresh database from every migratio
 money logic (advances, settlements, returns, reimbursements, cash board totals, job profitability)
 and the access rules (staff only see their own advances, claims and nothing of salaries or the cash book).
 They also cover document numbers (PREFIX-SHORT NAME-Month-NNN, never reused), banks, invoice due
-dates, advance settlement dates, official receipts, leave recorded by the admin, overtime registered
+dates, advance settlement dates, official receipts, leave and overtime registered
 by staff and confirmed by the admin, the team schedule, bonus, account short names, staff ID cards,
 salary with OT bonus and staff loans, and the master cash book / advance report.
 
@@ -209,33 +209,28 @@ update runs in GitHub Actions, alongside Cloudflare's deploy of the new app.
 
 ## Email notifications
 
-Every notification can also be sent by email to people who switch it on in
-**My profile → Email notifications**, and the admin's **Send notification** can email everyone chosen. Payment reminders to customers (Receivables → Send reminder)
-go by email. Messages are queued in `outbound_messages` and sent by the `deliver-messages` edge function.
+Every notification is also sent by email. It is on for every account; each person can switch theirs off in
+**My profile → Email notifications**, and the admin can switch all of them off in **Settings → Email**.
+Payment reminders to customers (Receivables → Send reminder) go by email too. Messages are queued in
+`outbound_messages`; the database asks the `deliver-messages` edge function to send them straight away
+(`pg_net`) and retries every 5 minutes (`pg_cron`). Both are set up by the migration.
 
-1. Deploy the function: `supabase functions deploy deliver-messages`
-2. Add secrets in Supabase (**Edge Functions → Secrets**): `TSG_SECRET_KEY` = your `sb_secret_…` key
-   (Project Settings → API Keys; needed by both functions), and one way to send:
+1. Run the migration `20261231200000_notification_emails.sql`.
+2. Deploy the function: `supabase functions deploy deliver-messages`, or in the dashboard: **Edge Functions →
+   Deploy a new function → Via Editor**, name it `deliver-messages`, paste `supabase/functions/deliver-messages/index.ts`.
+   Then switch off **Enforce JWT verification** for it (the function checks the caller itself).
+3. Add one way to send in **Edge Functions → Secrets**:
    - **Gmail (no domain needed):** `GMAIL_USER` (e.g. `tsgpower.alerts@gmail.com`) and `GMAIL_APP_PASSWORD`
-     (turn on 2-Step Verification for that Google account, then create an App Password). Optional
-     `GMAIL_FROM_NAME` (default `TSG Power`). Gmail allows about 500 emails a day.
+     (turn on 2-Step Verification for that Google account, then create an App Password at
+     <https://myaccount.google.com/apppasswords>). Optional `GMAIL_FROM_NAME` (default `TSG Power`).
+     Gmail allows about 500 emails a day.
    - **Resend (needs a verified domain):** `RESEND_API_KEY` and `ALERT_EMAIL_FROM`
      (e.g. `TSG Power <alerts@yourdomain.com>`).
 
-   In Supabase, switch off **Enforce JWT verification** for `deliver-messages` (the function checks the caller itself).
-3. Send the queue every 5 minutes (SQL Editor; needs the `pg_cron` and `pg_net` extensions):
+4. In the app: **Settings → Email → Send me a test email**.
 
-```sql
-select cron.schedule('tsg-deliver-messages', '*/5 * * * *', $$
-  select net.http_post(
-    url := 'https://<project-id>.supabase.co/functions/v1/deliver-messages',
-    headers := jsonb_build_object('Authorization', 'Bearer <sb_secret_ key>', 'Content-Type', 'application/json'),
-    body := '{}'::jsonb);
-$$);
-```
-
-The app also triggers a send right after it queues a message, so step 3 only matters for alerts
-created by the daily schedule.
+Using another Supabase project? Point the database at it (SQL Editor):
+`update public.email_delivery_config set function_url = 'https://<project-id>.supabase.co/functions/v1/deliver-messages';`
 
 ## Daily alerts
 
