@@ -57,6 +57,7 @@
 
 .di-accounts{display:flex;flex-direction:column;gap:8px;margin-top:12px;max-width:720px}
 .di-account{display:grid;grid-template-columns:minmax(0,1fr) 200px auto;gap:8px}
+.di-account input{min-width:0;width:100%}
 .di-account input,.di-form input.invalid{min-height:44px;padding:8px 12px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 15px 'DM Sans',sans-serif}
 .di-account input:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
 .di-account input:disabled{opacity:.8}

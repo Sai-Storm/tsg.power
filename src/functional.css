@@ -1089,3 +1089,8 @@ html[data-theme="light"] .signin-success-tick{background:#e3f6ee;box-shadow:0 0 
 .schema-fields .total-preview{flex-wrap:wrap;gap:8px 18px;font-size:12px}
 /* Priced lines: description on its own row, so nothing is cut off in the dialog */
 @media(min-width:651px){.schema-fields .priced-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr) auto;margin-bottom:10px}.schema-fields .priced-line>input:first-child{grid-column:1/-1}}
+/* Job materials and requested items: the item on its own row, so nothing is cut off in the dialog */
+.materials-row>select,.request-line>select{min-width:0;width:100%;min-height:42px;padding:8px 10px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#23364d;font:inherit;font-size:14px}
+.materials-row input{min-width:0;width:100%}
+@media(min-width:651px){.schema-fields .materials-row{grid-template-columns:repeat(4,minmax(0,1fr))}.schema-fields .materials-row>select{grid-column:1/4}.schema-fields .materials-row>.row-action-danger{grid-area:1/4;min-height:42px}.schema-fields .request-line{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;margin-bottom:10px}.schema-fields .request-line>select{grid-column:1/-1;min-width:0}}
+html[data-theme="dark"] .request-line>select,html[data-theme="dark"] .materials-row>select{color:#edf6fc;background:#0f2438;border-color:rgba(220,239,251,.19)}

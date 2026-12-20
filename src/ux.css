@@ -209,7 +209,7 @@ label[data-fl]::before{content:attr(data-fl-text);position:absolute;left:13px;to
 label[data-fl]:is([data-fl-up],:focus-within,:has(>:is(input,textarea):not(:placeholder-shown)))::before{top:0;left:2px;font-size:12px;line-height:16px;font-weight:650;letter-spacing:.01em}
 label[data-fl]:focus-within::before{color:var(--ui-accent,#2f6fe4)}
 label[data-fl]:not(:focus-within)>:is(input,textarea)::placeholder{color:transparent!important}
-label[data-fl]>:is(input,textarea)::placeholder{transition:color .18s ease}
+label[data-fl]:focus-within>:is(input,textarea)::placeholder{transition:color .18s ease}
 label[data-fl]>:is(input,select,textarea):focus{outline:none;border-color:var(--ui-accent,#2f6fe4)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent,#2f6fe4) 18%,transparent)!important}
 @media (max-width:720px){label[data-fl]>:is(input,select,textarea){font-size:16px}}   /* 16px: phones do not zoom in */
 @media (prefers-reduced-motion:reduce){label[data-fl]::before{transition:none}}
@@ -290,3 +290,23 @@ html .modal>.modal-footer{position:sticky;bottom:calc(-1 * var(--modal-pad));z-i
   background:#f2f8ff;border-radius:0 0 inherit inherit}
 html[data-theme="dark"] .modal>.modal-footer{background:#0c2034}
 @media (max-width:650px){html .modal{--modal-pad:16px}}
+
+/* One scroll bar style everywhere: no arrow buttons, and the ends stop before
+   the rounded corners, so a corner never cuts through the bar. */
+@supports selector(::-webkit-scrollbar){
+  html *{scrollbar-width:auto!important;scrollbar-color:auto!important}
+  html ::-webkit-scrollbar{width:11px;height:11px}
+  html ::-webkit-scrollbar-button{display:none;width:0;height:0}
+  html ::-webkit-scrollbar-corner{background:transparent}
+  html ::-webkit-scrollbar-track{margin:10px;background:transparent}
+  html ::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:99px;background:rgba(92,120,150,.55) padding-box}
+  html ::-webkit-scrollbar-thumb:hover{background:rgba(70,98,130,.8) padding-box}
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:rgba(160,195,225,.45) padding-box}
+  /* the page's own bar */
+  html::-webkit-scrollbar{width:11px;height:11px}
+  html::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:99px;background:rgba(92,120,150,.55) padding-box}
+  html::-webkit-scrollbar-track,html body::-webkit-scrollbar-track{margin:0;background:#e3ebf5}
+  html[data-theme="dark"]::-webkit-scrollbar-thumb{background:rgba(160,195,225,.45) padding-box}
+  html[data-theme="dark"]::-webkit-scrollbar-track,html[data-theme="dark"] body::-webkit-scrollbar-track{background:#081624}
+  html[data-theme="dark"] .preview-sheet::-webkit-scrollbar-thumb,html[data-theme="dark"] .preview-tabs::-webkit-scrollbar-thumb{background:rgba(92,120,150,.6) padding-box}
+}
