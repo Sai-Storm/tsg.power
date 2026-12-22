@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, ChevronDown, ChevronRight, FileText, HandCoins, Mail, Search, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlarmClock, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, Search, Users } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import { printStatement } from '../lib/statement.js';
@@ -52,6 +53,7 @@ export default function Receivables({ notify }) {
   return <div className="ins-root">
     <div className="page-heading ins-heading">
       <div><div className="eyebrow">FINANCE</div><h1>Receivables</h1><p>Who owes money, how late it is, and a reminder in one click.</p></div>
+      <Link className="secondary-button" to="/historical-records/receivables"><History size={15} />Add historical records</Link>
     </div>
 
     <section className="ins-tiles">

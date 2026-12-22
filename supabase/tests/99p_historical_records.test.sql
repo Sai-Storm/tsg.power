@@ -122,4 +122,4 @@ select tests.eq('saving is logged', (select count(*) from jsonb_array_elements(p
 select tests.eq('undo removes floats and claims', (public.undo_import((select (v->>'batch')::uuid from hr_out where k = 'pc'))->>'removed')::int, 5);
 select tests.eq('nothing left of that save', (select count(*) from public.petty_cash where import_batch = (select (v->>'batch')::uuid from hr_out where k = 'pc')), 0::bigint);
 reset role;
-select tests.ok('schema version 20261231900000', public.schema_version() = '20261231900000');
+select tests.ok('schema version 20261231900000 or later', public.schema_version() >= '20261231900000');

@@ -312,7 +312,7 @@ export default function App() {
             <Route path="/management-report" element={financeOnly(<ManagementReport />)} />
             <Route path="/data-import" element={financeOnly(<DataImport user={user} notify={notify} />)} />
             <Route path="/historical-records" element={<Navigate to="/historical-records/income" replace />} />
-            <Route path="/historical-records/:module" element={financeOnly(<HistoricalRecords notify={notify} />)} />
+            <Route path="/historical-records/:module" element={financeOnly(<HistoricalRecords user={user} notify={notify} />)} />
             <Route path="/settings" element={adminOnly(<SettingsPage user={user} notify={notify} />)} />
             <Route path="/company-setup" element={<Navigate to="/settings" replace />} />
             <Route path="/leave-overtime" element={<LeaveOvertime user={user} notify={notify} />} />

@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, ClipboardPaste, History, ListChecks, PencilLine, Plus, Save, Search, Trash2, Undo2, X } from 'lucide-react';
 import {
   deleteHistoricalRecord, historicalAudit, historicalChoices, historicalRecords, saveHistoricalRecords, undoImport, updateHistoricalRecord,
 } from '../api/client.js';
 import { confirmDialog, promptDialog } from '../components/AskDialog.jsx';
-import { autoMap, toIsoDate, toNumber } from '../lib/importSchemas.js';
+import { IMPORT_TARGETS, toIsoDate, toNumber } from '../lib/importSchemas.js';
+import { fillRows, parseGrid } from '../lib/gridPaste.js';
+import { isAdminRole } from '../lib/roles.js';
+import RecordsEditor, { RecordsSaved } from './historical/RecordsEditor.jsx';
 import { money, shortDate } from './dataImport/shared.js';
 import '../insights.css';
 import '../dataimport.css';
@@ -67,7 +70,29 @@ export const HISTORY_MODULES = {
       f('voucher', 'Voucher', 'text', { synonyms: ['voucher no', 'ref', 'reference', 'bill no'] }), DESCRIPTION],
   },
 };
-const MODULE_KEYS = Object.keys(HISTORY_MODULES);
+// The other modules use the field lists of importSchemas.js and are saved in the browser.
+const SCHEMA_MODULES = {
+  receivables: ['Unpaid invoices', '/receivables', 'Receivables', 'Invoices customers still owe from the old books. Each row links to its customer and job order.'],
+  jobs: ['Job orders', '/jobs', 'Job orders', 'Old job orders with their old numbers. Each row links to its customer, machine and staff by name.'],
+  'service-reports': ['Service reports', '/service-reports', 'Service reports', 'Old service reports. Each row links to its job order by number and to the technician by name.'],
+  machines: ['Machines', '/machines', 'Machines', 'Customer machines. Each row links to its customer by name.'],
+  customers: ['Customers', '/customers', 'Customers', 'Customers from the old books.'],
+  suppliers: ['Suppliers', '/suppliers', 'Suppliers', 'Suppliers from the old books.'],
+  staff: ['Staff', '/staff', 'Staff management', 'Staff members from the old records.'],
+  inventory: ['Inventory items', '/inventory', 'Inventory', 'Stock items with their opening quantity. Each row links to its supplier by name.'],
+  'opening-stock': ['Opening stock', '/inventory', 'Inventory', 'Opening quantities for items already in the ERP, linked by item code or name.'],
+  'fixed-assets': ['Fixed assets', '/fixed-assets', 'Fixed assets', 'Company assets. Each row links to its supplier and custodian by name.'],
+};
+for (const [key, [label, back, backLabel, help]] of Object.entries(SCHEMA_MODULES)) {
+  HISTORY_MODULES[key] = { label, back, backLabel, help, schema: IMPORT_TARGETS[key], adminOnly: Boolean(IMPORT_TARGETS[key].adminOnly) };
+}
+export const MODULE_GROUPS = [
+  ['Money', ['income', 'cash-bank', 'expenses', 'petty-cash', 'receivables']],
+  ['Work', ['jobs', 'service-reports', 'machines']],
+  ['People & partners', ['customers', 'suppliers', 'staff']],
+  ['Stock & assets', ['inventory', 'opening-stock', 'fixed-assets']],
+];
+export const canUseModule = (key, admin) => Boolean(HISTORY_MODULES[key]) && (admin || !HISTORY_MODULES[key].adminOnly);
 const PETTY_EDITABLE = ['description', 'expense_type', 'job'];
 
 const blankRow = () => ({ id: Math.random().toString(36).slice(2) });
@@ -156,28 +181,35 @@ function localProblems(module, row, period) {
   return problems;
 }
 
-export default function HistoricalRecords({ notify }) {
+export default function HistoricalRecords({ user, notify }) {
   const { module } = useParams();
+  const admin = isAdminRole(user?.role);
   const config = HISTORY_MODULES[module];
   const [view, setView] = useState('add');
-  const choices = useQuery({ queryKey: ['historical-choices'], queryFn: historicalChoices, staleTime: 5 * 60_000 });
-  if (!config) return <Navigate to="/historical-records/income" replace />;
+  const choices = useQuery({ queryKey: ['historical-choices'], queryFn: historicalChoices, staleTime: 5 * 60_000, enabled: Boolean(config && !config.schema) });
+  if (!config || !canUseModule(module, admin)) return <Navigate to="/historical-records/income" replace />;
   return <div className="ins-root hist-root">
     <div className="page-heading ins-heading">
       <div><div className="eyebrow">OLD DATA</div><h1>Historical records · {config.label}</h1>
-        <p>{config.help} Choose the period, type the rows or paste them from Excel, check them, then save. They then show in search, the cash board and reports, marked as historical.</p></div>
+        <p>{config.help} {config.schema ? 'Type the rows or paste them from Excel, check them, then save. They are stored in this module and linked to the records they name.' : 'Choose the period, type the rows or paste them from Excel, check them, then save. They then show in search, the cash board and reports, marked as historical.'}</p></div>
       <Link className="secondary-button" to={config.back}><ArrowLeft size={15} />Back to {config.backLabel}</Link>
     </div>
     <nav className="hist-modules" aria-label="Module">
-      {MODULE_KEYS.map(key => <Link key={key} to={`/historical-records/${key}`} className={key === module ? 'active' : ''} aria-current={key === module ? 'page' : undefined}>{HISTORY_MODULES[key].label}</Link>)}
+      {MODULE_GROUPS.map(([group, keys]) => <div key={group} className="hist-group"><span>{group}</span>
+        {keys.filter(key => canUseModule(key, admin)).map(key => <Link key={key} to={`/historical-records/${key}`} className={key === module ? 'active' : ''} aria-current={key === module ? 'page' : undefined}>{HISTORY_MODULES[key].label}</Link>)}
+      </div>)}
     </nav>
     <div className="di-tabs" role="tablist">
       {[['add', Plus, 'Add historical records'], ['saved', ListChecks, 'Saved records'], ['history', History, 'Change history']].map(([key, Icon, label]) =>
         <button key={key} role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}><Icon size={17} />{label}</button>)}
     </div>
     <Lists choices={choices.data} />
-    {view === 'add' && <Editor key={module} module={module} config={config} notify={notify} onSaved={() => setView('saved')} />}
-    {view === 'saved' && <Saved key={module} module={module} config={config} notify={notify} />}
+    {view === 'add' && (config.schema
+      ? <RecordsEditor key={module} module={module} config={config} notify={notify} onSaved={() => setView('saved')} />
+      : <Editor key={module} module={module} config={config} notify={notify} onSaved={() => setView('saved')} />)}
+    {view === 'saved' && (config.schema
+      ? <RecordsSaved key={module} module={module} config={config} notify={notify} />
+      : <Saved key={module} module={module} config={config} notify={notify} />)}
     {view === 'history' && <AuditHistory key={module} module={module} />}
   </div>;
 }
@@ -201,7 +233,11 @@ function Editor({ module, config, notify, onSaved }) {
   const [period, setPeriod] = useState({ from: '', to: '' });
   const [opening, setOpening] = useState('');
   const [note, setNote] = useState('');
-  const [rows, setRows] = useState(() => Array.from({ length: 5 }, blankRow));
+  const { state } = useLocation();
+  const [rows, setRows] = useState(() => {
+    const blank = Array.from({ length: 5 }, blankRow);
+    return state?.paste ? fillRows(blank, parseGrid(state.paste, fields), 0, cellValue, blankRow, filled) : blank;
+  });
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState('');
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -237,34 +273,10 @@ function Editor({ module, config, notify, onSaved }) {
 
   // Excel copies cells as tab-separated lines. A first line of column names is matched to the fields.
   const pasteGrid = (text, startRow = null, startCol = 0) => {
-    const lines = String(text).replace(/\r/g, '').split('\n');
-    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-    if (!lines.length) return 0;
-    const unquote = value => { const text = String(value).trim(); return /^".*"$/s.test(text) ? text.slice(1, -1).replace(/""/g, '"') : text; };
-    const cells = lines.map(line => line.split('\t').map(unquote));
-    let columns = fields.map((_, i) => fields[startCol + i]).filter(Boolean);
-    let body = cells;
-    const mapping = autoMap(cells[0], fields, cells.slice(1, 21));
-    const mapped = Object.keys(mapping).length;
-    if (cells.length > 1 && mapped >= 2 && cells[0].every(value => toNumber(value) == null || !String(value).trim())) {
-      columns = cells[0].map((_, column) => fields.find(field => field.key === mapping[column]) || null);
-      body = cells.slice(1);
-    }
-    setRows(old => {
-      const next = [...old];
-      let at = startRow ?? next.findIndex(row => !filled(row));
-      if (at < 0) at = next.length;
-      body.forEach((line, offset) => {
-        const index = at + offset;
-        while (next.length <= index) next.push(blankRow());
-        const row = { ...next[index] };
-        line.forEach((raw, column) => { const field = columns[column]; if (field) row[field.key] = cellValue(field, raw); });
-        next[index] = row;
-      });
-      if (!next.some(row => !filled(row))) next.push(blankRow());
-      return next;
-    });
-    return body.length;
+    const parsed = parseGrid(text, fields, startCol);
+    if (!parsed.body.length) return 0;
+    setRows(old => fillRows(old, parsed, startRow, cellValue, blankRow, filled));
+    return parsed.body.length;
   };
   const onCellPaste = (index, column) => event => {
     const text = event.clipboardData?.getData('text/plain') || '';
@@ -330,6 +342,7 @@ function Editor({ module, config, notify, onSaved }) {
 
     <section className="ins-panel" id="hist-step-3">
       <StepTitle n={3} extra={<small>{used.length} row(s)</small>}>Enter the old transactions</StepTitle>
+      {state?.from && <p className="ins-banner">Rows from {state.from}. Check them below: columns were matched by their names.</p>}
       <p className="ins-hint">Type in the table, or copy cells in Excel and paste them into any cell (Ctrl+V). If you copy the header row too, the columns are matched by name.</p>
       <div className="ins-actions hist-tools">
         <button className="ins-btn" onClick={() => setPasteOpen(open => !open)}><ClipboardPaste size={15} />Paste from Excel</button>

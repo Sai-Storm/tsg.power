@@ -107,3 +107,8 @@
 .hist-card small{font-size:14px;color:var(--in-muted)}
 .hist-redirect a{color:var(--in-blue);font-weight:700}
 @media (max-width:720px){.di-tabs{width:auto;flex-wrap:wrap}.di-tabs button{flex:1 1 auto;justify-content:center}}
+/* Historical records hub groups and Excel files */
+.di-hist-group{margin-top:16px}
+.di-hist-group h3{margin:0;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--in-muted)}
+.di-hist-group .di-hist-cards{margin-top:8px}
+.di-enter{min-height:38px;padding:0 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:600 14px 'DM Sans',sans-serif;max-width:200px}

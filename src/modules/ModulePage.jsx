@@ -31,6 +31,10 @@ const LONG_TEXT = /^(purpose|description|items|details|notification|title|custom
 const MONEY = /amount|total|claimed|outstanding|cost|salary/i;
 // On phones a record card shows its first fields and the first amount; the
 // rest open with "Details".
+// Module pages with an "Add historical records" button, and the module it opens.
+const HISTORY_FOR = { income: 'income', 'cash-claims': 'expenses', customers: 'customers', jobs: 'jobs', 'service-reports': 'service-reports', machines: 'machines', inventory: 'inventory', suppliers: 'suppliers', 'fixed-assets': 'fixed-assets', staff: 'staff' };
+const HISTORY_ADMIN_ONLY = ['jobs', 'service-reports', 'machines', 'inventory', 'suppliers', 'fixed-assets', 'staff'];
+
 function cardKeyColumns(columns) {
   const keep = new Set();
   let shown = 0;
@@ -466,7 +470,7 @@ ${{ Admin: 'Admins can approve, pay and manage everything.', Finance: 'Finance c
       {canCreate && slug === 'cash-claims' && <>
         <button className="secondary-button" onClick={() => create('cash-entry')}><Plus size={15} />Cash movement</button>
       </>}
-      {manages && ['income', 'cash-claims'].includes(slug) && <Link className="secondary-button" to={`/historical-records/${slug === 'income' ? 'income' : 'expenses'}`}><History size={15} />Add historical records</Link>}
+      {HISTORY_FOR[slug] && (isAdmin || (user.role === 'Finance' && !HISTORY_ADMIN_ONLY.includes(slug))) && <Link className="secondary-button" to={`/historical-records/${HISTORY_FOR[slug]}`}><History size={15} />Add historical records</Link>}
 
     </PageHeader>
 

@@ -164,6 +164,8 @@ function ExcelPreview({ item, notify, onClose }) {
   const view = useMemo(() => previewRows(sheet, MAX_ROWS), [sheet]);
   const openSheet = i => { setIndex(i); setPicked({}); };
   const download = () => {
+    // A stored file downloads as it is; a made one is built from its sheets.
+    if (item.download) { item.download(); return; }
     try { saveXlsx(item.filename, item.sheets); notify?.('Excel file downloaded.'); } catch (error) { notify?.(error.message, 'error'); }
   };
   const kind = i => (sheet.columns[i].type === 'number' ? 'num' : sheet.columns[i].type === 'date' ? 'date' : undefined);

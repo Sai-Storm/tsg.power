@@ -1026,6 +1026,29 @@ export const historicalRecords = module => rpc('historical_records', { p_module:
 export const updateHistoricalRecord = (module, id, row, reason) => rpc('update_historical_record', { p_module: module, p_id: id, p_row: row, p_reason: reason });
 export const deleteHistoricalRecord = (module, id, reason) => rpc('delete_historical_record', { p_module: module, p_id: id, p_reason: reason });
 export const historicalAudit = (module, limit = 200) => rpc('historical_audit', { p_module: module, p_limit: limit });
+// Historical records of the other modules (job orders, customers…): their saves and rows.
+export async function historicalBatches(target) {
+  requireSupabase();
+  const { data, error } = await supabase.from('import_batches')
+    .select('id, target, period_from, period_to, note, total_rows, imported, failed, status, created_at, undone_at, by:profiles!import_batches_created_by_fkey(name)')
+    .eq('source', 'Historical entry').eq('target', target).order('created_at', { ascending: false }).limit(100);
+  if (error) throw new Error(errorMessage(error));
+  return data || [];
+}
+export async function historicalBatchRows(target, batchId) {
+  const table = IMPORT_TABLE[target];
+  if (!table || target === 'opening-stock') return [];
+  return fetchAllRows(table, '*', query => query.eq('import_batch', batchId));
+}
+// Names to choose from when a column links to another module.
+const LOOKUP_NAME_COLUMNS = { customers: 'name', suppliers: 'name', staff: 'name', jobs: 'number', machines: 'serial_no', inventory: 'sku', banks: 'name' };
+export async function lookupNames(lookup) {
+  const source = LOOKUP_SOURCES_FOR_NAMES[lookup];
+  if (!source) return [];
+  const rows = await fetchAllRows(source, LOOKUP_NAME_COLUMNS[lookup]);
+  return [...new Set(rows.map(row => row[LOOKUP_NAME_COLUMNS[lookup]]).filter(Boolean))].sort();
+}
+const LOOKUP_SOURCES_FOR_NAMES = { customers: 'customers', suppliers: 'suppliers', staff: 'staff', jobs: 'jobs', machines: 'machines', inventory: 'inventory_items', banks: 'banks' };
 export const historicalChoices = async () => {
   const db = requireSupabase();
   const [jobs, staff, banks] = await Promise.all([

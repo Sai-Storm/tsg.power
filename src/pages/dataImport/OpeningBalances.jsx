@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Boxes, Download, HandCoins, Landmark, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { Boxes, HandCoins, History, Landmark, Plus, Save, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { getOpeningCash, setOpeningCash } from '../../api/client.js';
 import { confirmDialog } from '../../components/AskDialog.jsx';
 import { toNumber } from '../../lib/importSchemas.js';
-import { downloadTemplate, money, shortDate } from './shared.js';
+import { money, shortDate } from './shared.js';
 
 // Starting figures for the day the ERP takes over from the old books.
-export default function OpeningBalances({ isAdmin, notify, onImport }) {
+export default function OpeningBalances({ isAdmin, notify }) {
+  const navigate = useNavigate();
+  const onImport = module => navigate(`/historical-records/${module}`);
   const queryClient = useQueryClient();
   const cash = useQuery({ queryKey: ['opening-cash'], queryFn: getOpeningCash, staleTime: 30_000 });
   const [accounts, setAccounts] = useState([{ account: 'Cash in hand', amount: '' }]);
@@ -68,17 +71,15 @@ export default function OpeningBalances({ isAdmin, notify, onImport }) {
         <h2 className="ins-title"><HandCoins size={18} />Customer receivables</h2>
         <p className="ins-hint" style={{ marginTop: 0 }}>Invoices customers had not fully paid when you started. Each one becomes an issued invoice for the unpaid amount, so Receivables, reminders and customer statements are right from day one.</p>
         <div className="ins-actions" style={{ marginTop: 12 }}>
-          <button type="button" className="ins-btn primary" onClick={() => onImport('receivables')}><Upload size={16} />Import unpaid invoices</button>
-          <button type="button" className="ins-btn" onClick={() => downloadTemplate('receivables')}><Download size={16} />Template</button>
+          <button type="button" className="ins-btn primary" onClick={() => onImport('receivables')}><History size={16} />Enter unpaid invoices</button>
         </div>
       </section>
       <section className="ins-panel">
         <h2 className="ins-title"><Boxes size={18} />Opening stock</h2>
-        <p className="ins-hint" style={{ marginTop: 0 }}>Quantities on the shelf when you started. New items can carry an opening quantity in the inventory import; for items already in the ERP import their quantities here.</p>
+        <p className="ins-hint" style={{ marginTop: 0 }}>Quantities on the shelf when you started. New items can carry an opening quantity in Inventory items; for items already in the ERP enter their quantities here.</p>
         {isAdmin
           ? <div className="ins-actions" style={{ marginTop: 12 }}>
-            <button type="button" className="ins-btn primary" onClick={() => onImport('opening-stock')}><Upload size={16} />Import opening stock</button>
-            <button type="button" className="ins-btn" onClick={() => downloadTemplate('opening-stock')}><Download size={16} />Template</button>
+            <button type="button" className="ins-btn primary" onClick={() => onImport('opening-stock')}><History size={16} />Enter opening stock</button>
           </div>
           : <p className="ins-hint">Only an admin can add stock.</p>}
       </section>

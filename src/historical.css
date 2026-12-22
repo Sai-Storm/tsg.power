@@ -1,7 +1,9 @@
 /* Historical records ---------------------------------------------------------- */
 .hist-root .page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
-.hist-modules{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.hist-modules a{display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:999px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-muted);font-weight:700;text-decoration:none}
+.hist-modules{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:14px}
+.hist-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.hist-group>span{width:100%;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--in-muted)}
+.hist-modules a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-muted);font-weight:700;text-decoration:none}
 .hist-modules a:hover{border-color:var(--in-blue);color:var(--in-blue)}
 .hist-modules a.active{background:var(--in-blue);border-color:var(--in-blue);color:#fff}
 
@@ -58,3 +60,16 @@ html[data-theme="dark"] .hist-act-added{background:#173523;color:#7fdc9b}
   .hist-saved td input{max-width:60%}
   .hist-root .page-heading .secondary-button{width:100%;justify-content:center}
 }
+
+/* Linking and row status (other modules) */
+.hist-grid input.hist-linked{border-color:#2e9e57;background:#eefaf2}
+.hist-grid input.hist-missing{border-color:#d08a00;background:#fff7e6}
+html[data-theme="dark"] .hist-grid input.hist-linked{border-color:#4fc27c;background:#12301f}
+html[data-theme="dark"] .hist-grid input.hist-missing{border-color:#e0a23a;background:#3a2c12}
+.hist-link-icon{margin-left:4px;vertical-align:-1px;color:var(--in-blue)}
+.hist-inline-icon{vertical-align:-2px}
+.hist-st-ready{background:#e3f4e8;color:#1d7a3b}
+.hist-st-skip{background:var(--in-soft);color:var(--in-muted)}
+.hist-st-error{background:var(--in-loss-bg);color:var(--in-loss)}
+html[data-theme="dark"] .hist-st-ready{background:#173523;color:#7fdc9b}
+.hist-saved-hint{margin:14px 0 0}
