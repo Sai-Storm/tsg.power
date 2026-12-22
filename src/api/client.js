@@ -956,6 +956,8 @@ const IMPORT_TABLE = {
   customers: 'customers', suppliers: 'suppliers', machines: 'machines', inventory: 'inventory_items',
   'fixed-assets': 'fixed_assets', staff: 'staff', expenses: 'expenses', 'cash-entries': 'cash_entries',
   receivables: 'invoices', jobs: 'jobs', 'service-reports': 'service_reports',
+  // Old income and old petty cash are saved as cash / bank lines.
+  income: 'cash_entries', 'petty-cash': 'cash_entries',
 };
 // Columns an import keeps although the normal forms never write them (old document numbers).
 const IMPORT_KEEP = { jobs: ['number'], 'service-reports': ['number'] };
@@ -1029,7 +1031,7 @@ export async function undoImport(id) {
 export async function importRecords(target, records, batchId, onProgress) {
   requireSupabase();
   const table = IMPORT_TABLE[target];
-  const resource = target === 'receivables' ? 'invoices' : target;
+  const resource = { receivables: 'invoices', income: 'cash-entries', 'petty-cash': 'cash-entries' }[target] || target;
   const failed = [];
   const keep = row => Object.fromEntries((IMPORT_KEEP[target] || []).filter(key => row[key] != null && row[key] !== '').map(key => [key, row[key]]));
   const insert = rows => supabase.from(table).insert(rows.map(row => ({ ...preparePayload(resource, row), ...keep(row), import_batch: batchId })));

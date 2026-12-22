@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Archive, CheckCircle2, Download, FileSpreadsheet, History, Landmark, PencilLine, Undo2, Upload, X } from 'lucide-react';
+import { AlertTriangle, Archive, Check, CheckCircle2, Download, FileSpreadsheet, History, Landmark, PencilLine, Undo2, Upload, X } from 'lucide-react';
 import {
   createArchivedDocument, createImportBatch, finishImportBatch, importExistingRows, importLookupIndex, importOpeningStock,
   importRecords, importUpdates, importedItemsBySku, listImportBatches, undoImport, uploadArchiveFile,
@@ -26,14 +26,14 @@ const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' 
 export default function DataImport({ user, notify }) {
   const isAdmin = isAdminRole(user?.role);
   const [tab, setTab] = useState('excel');
-  // "Import Excel" on the Cash board opens the cash / bank import directly.
+  // Opening balances can open the Excel import with a module already chosen.
   const { state } = useLocation();
   const [preset, setPreset] = useState({ target: state?.target || null, n: 0 });
   const startImport = target => { setPreset(old => ({ target, n: old.n + 1 })); setTab('excel'); };
   const tabs = [['excel', FileSpreadsheet, 'Excel import'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
   return <div className="ins-root di-root">
     <div className="page-heading ins-heading">
-      <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Bring records from old Excel sheets into the ERP, set opening balances, and keep scanned PDFs of past documents in one private archive.</p></div>
+      <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Bring records from old Excel sheets into the ERP in 7 steps, set opening balances, and keep scanned PDFs of past documents in one private archive.</p></div>
     </div>
     <div className="di-tabs" role="tablist">
       {tabs.map(([key, Icon, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={17} />{label}</button>)}
@@ -109,7 +109,8 @@ function guessTarget(fileName, sheetName, headers, allowed) {
     ['service-reports', /service report|service sheet|\bsr\b/], ['jobs', /job order|job register|\bjobs?\b|work order/],
     ['customers', /customer|client/], ['suppliers', /supplier|vendor/], ['machines', /machine|generator|equipment/],
     ['inventory', /inventory|stock|item|parts/], ['fixed-assets', /asset/], ['staff', /staff|employee|hr/],
-    ['expenses', /expense|voucher|petty/], ['cash-entries', /cash|bank|transaction|ledger/],
+    ['petty-cash', /petty/], ['income', /income|receipt|collection|sales|revenue/],
+    ['expenses', /expense|voucher/], ['cash-entries', /cash|bank|transaction|ledger/],
   ].find(([key, pattern]) => allowed.includes(key) && pattern.test(text));
   if (byName) return byName[0];
   let best = allowed[0];
@@ -143,7 +144,36 @@ function FillGuide({ target }) {
 }
 
 // ---------------------------------------------------------------------------
-// Excel import
+// Excel import, in 7 steps
+
+const STEPS = [
+  ['Select Excel file', 'Upload .xlsx or .csv'],
+  ['Select import module', 'Petty cash, Income, Expenses…'],
+  ['Preview Excel data', 'The rows as they are in the file'],
+  ['Map columns', 'Excel columns to ERP fields'],
+  ['Validate records', 'Dates, amounts, duplicates, missing values'],
+  ['Confirm import', 'Save the valid records'],
+  ['Import report', 'Saved, failed and why'],
+];
+
+/** The 7 steps; done steps are ticked, and a step on this page can be clicked to go to it. */
+function StepBar({ current, reachable }) {
+  const go = index => document.getElementById(`di-step-${index + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return <ol className="di-steps" aria-label="Import steps">
+    {STEPS.map(([title, hint], index) => {
+      const state = index < current ? 'done' : index === current ? 'current' : 'next';
+      const canGo = reachable.includes(index);
+      return <li key={title} className={`di-step ${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+        <button type="button" disabled={!canGo} onClick={() => go(index)}>
+          <span className="di-step-no">{state === 'done' ? <Check size={14} /> : index + 1}</span>
+          <span className="di-step-text"><b>{title}</b><small>{hint}</small></span>
+        </button>
+      </li>;
+    })}
+  </ol>;
+}
+
+const StepTitle = ({ n, children, extra }) => <h2 className="ins-title di-step-title"><span className="di-step-no">{n}</span>{children}{extra}</h2>;
 
 function ExcelImport({ initialTarget, isAdmin, notify }) {
   const queryClient = useQueryClient();
@@ -154,6 +184,9 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
   const [sheetIndex, setSheetIndex] = useState(0);
   const [headerRow, setHeaderRow] = useState(0);
   const [target, setTarget] = useState(initialTarget && allowedTargets.includes(initialTarget) ? initialTarget : allowedTargets[0]);
+  // Step 2 can be chosen before the file; empty = find it from the file.
+  const [chosenTarget, setChosenTarget] = useState(initialTarget && allowedTargets.includes(initialTarget) ? initialTarget : '');
+  const [show, setShow] = useState('all');
   const [mapping, setMapping] = useState({});
   const [remembered, setRemembered] = useState(0);
   const [existingMode, setExistingMode] = useState('skip');
@@ -214,7 +247,7 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
       const book = await readSpreadsheet(picked);
       const first = Math.max(0, book.findIndex(sheet => sheet.rows.length > 1));
       const header = guessHeaderRow(book[first].rows);
-      const guessed = initialTarget && allowedTargets.includes(initialTarget) ? initialTarget : guessTarget(picked.name, book[first].name, headersFor(book[first].rows, header), allowedTargets);
+      const guessed = chosenTarget || guessTarget(picked.name, book[first].name, headersFor(book[first].rows, header), allowedTargets);
       setFile(picked); setSheets(book); setSheetIndex(first); setHeaderRow(header); setTarget(guessed);
       applyMapping(book[first].rows, header, guessed);
     } catch (error) {
@@ -397,10 +430,11 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
 
       const notImported = [
         ...prepared.filter(row => row.action === 'error').map(row => ({ line: row.line, error: row.errors.join('; ') })),
-        ...prepared.filter(row => row.action === 'skip').map(row => ({ line: row.line, error: `Skipped: ${row.note}` })),
+        ...prepared.filter(row => row.action === 'skip').map(row => ({ line: row.line, error: row.note, skipped: true })),
         ...failed,
       ].sort((a, b) => a.line - b.line);
-      setResult({ batchId, imported, updated: updateLog.length, stockAdded, notImported, archived: Boolean(archivedId), undone: false });
+      const skipped = notImported.filter(row => row.skipped).length;
+      setResult({ batchId, imported, updated: updateLog.length, stockAdded, notImported, skipped, failed: notImported.length - skipped, archived: Boolean(archivedId), undone: false });
       notify?.(imported || updateLog.length
         ? `${schema.label}: ${imported} added${updateLog.length ? `, ${updateLog.length} updated` : ''}.`
         : 'Nothing was imported.', imported || updateLog.length ? 'success' : 'error');
@@ -428,62 +462,92 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
     downloadXlsx(`${file.name.replace(/\.[^.]+$/, '')}-not-imported`, [{
       name: 'Not imported', title: `Rows not imported from ${file.name}`, subtitle: 'Fix these rows and import this file again.',
       columns: [{ header: 'Row', type: 'number', width: 8 }, { header: 'Reason', width: 50 }, ...headers.map(header => ({ header }))],
-      rows: result.notImported.map(({ line, error }) => [line, error, ...headers.map((_, i) => byLine.get(line)?.[i] ?? '')]),
+      rows: result.notImported.map(({ line, error, skipped }) => [line, skipped ? `Skipped: ${error}` : error, ...headers.map((_, i) => byLine.get(line)?.[i] ?? '')]),
     }]);
   };
 
-  if (result) return <section className="ins-panel">
-    <h2 className="ins-title"><CheckCircle2 size={18} />{result.undone ? 'Import undone' : 'Import finished'}</h2>
+  if (result) return <>
+    <StepBar current={result.undone ? 7 : 6} reachable={[6]} />
+    <section className="ins-panel" id="di-step-7">
+    <StepTitle n={7} extra={<small>{file.name} → {schema.label}</small>}>{result.undone ? 'Import report · undone' : 'Import report'}</StepTitle>
     <div className="ins-tiles">
-      <div className="ins-tile profit"><span>Added</span><b>{result.imported.toLocaleString('en-US')}</b><small>{target === 'opening-stock' ? 'items given opening stock' : `new ${schema.label.toLowerCase()}`}</small></div>
+      <div className="ins-tile profit"><span>Saved</span><b>{result.imported.toLocaleString('en-US')}</b><small>{target === 'opening-stock' ? 'items given opening stock' : `new ${schema.label.toLowerCase()}`}</small></div>
       {result.updated > 0 && <div className="ins-tile profit"><span>Updated</span><b>{result.updated.toLocaleString('en-US')}</b><small>existing records</small></div>}
       {target === 'inventory' && result.stockAdded > 0 && <div className="ins-tile"><span>Opening stock</span><b>{result.stockAdded.toLocaleString('en-US')}</b><small>items with a quantity</small></div>}
-      <div className={`ins-tile ${result.notImported.length ? 'warn' : ''}`}><span>Not imported</span><b>{result.notImported.length.toLocaleString('en-US')}</b><small>problems or skipped</small></div>
+      <div className={`ins-tile ${result.failed ? 'loss' : ''}`}><span>Failed</span><b>{result.failed.toLocaleString('en-US')}</b><small>problems in the row</small></div>
+      <div className={`ins-tile ${result.skipped ? 'warn' : ''}`}><span>Skipped</span><b>{result.skipped.toLocaleString('en-US')}</b><small>already in the ERP or repeated</small></div>
     </div>
     {result.undone && <p className="ins-banner">Everything this import did has been reversed. Removed records are in the recycle bin.</p>}
     {!result.undone && result.archived && <p className="ins-banner">The original file is saved in the Document archive.</p>}
-    {result.notImported.length > 0 && <div className="di-problems">
-      <ul>{result.notImported.slice(0, 8).map(row => <li key={`${row.line}-${row.error}`}><b>Row {row.line}</b> {row.error}</li>)}</ul>
-      {result.notImported.length > 8 && <p className="ins-hint">…and {result.notImported.length - 8} more in the download.</p>}
-    </div>}
+    {result.notImported.length > 0 && <div className="ins-table-wrap di-report" style={{ marginTop: 12 }}><table className="ins-table">
+      <thead><tr><th>Excel row</th><th>Result</th><th>Error message</th></tr></thead>
+      <tbody>{result.notImported.slice(0, PREVIEW_LIMIT).map(row => <tr key={`${row.line}-${row.error}`} className={row.skipped ? 'di-row-dup' : 'di-row-error'}>
+        <td data-label="Excel row">{row.line}</td>
+        <td data-label="Result"><span className={`di-msg di-msg-${row.skipped ? 'dup' : 'error'}`}><AlertTriangle size={14} />{row.skipped ? 'Skipped' : 'Failed'}</span></td>
+        <td data-label="Error message">{row.error}</td>
+      </tr>)}</tbody>
+    </table></div>}
+    {result.notImported.length > PREVIEW_LIMIT && <p className="ins-hint">Showing {PREVIEW_LIMIT} of {result.notImported.length.toLocaleString('en-US')}. The download has all of them.</p>}
+    {!result.notImported.length && <p className="ins-banner">Every row was saved.</p>}
     <div className="ins-actions" style={{ marginTop: 16 }}>
       {result.notImported.length > 0 && <button className="ins-btn" onClick={downloadProblems}><Download size={16} />Download rows not imported</button>}
       {!result.undone && (result.imported > 0 || result.updated > 0) && <button className="ins-btn" onClick={undo}><Undo2 size={16} />Undo this import</button>}
       <button className="ins-btn primary" onClick={reset}><Upload size={16} />Import another file</button>
     </div>
-  </section>;
+  </section>
+  </>;
 
+  const templateTarget = chosenTarget || target;
   if (!file) return <>
-    <section className="ins-panel">
-      <h2 className="ins-title"><FileSpreadsheet size={18} />Upload an Excel sheet</h2>
+    <StepBar current={0} reachable={[0, 1]} />
+    <section className="ins-panel" id="di-step-1">
+      <StepTitle n={1}>Select Excel file</StepTitle>
       <label className={`di-drop ${dragging ? 'dragging' : ''}`}
         onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
         onDrop={event => { event.preventDefault(); setDragging(false); loadFile(event.dataTransfer.files?.[0]); }}>
         <input ref={inputRef} type="file" accept=".xlsx,.xlsm,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={event => loadFile(event.target.files?.[0])} />
         <Upload size={30} />
-        <b>{reading ? 'Reading the file…' : initialTarget ? `Choose the ${IMPORT_TARGETS[initialTarget].label.toLowerCase()} sheet` : 'Choose an Excel file or drop it here'}</b>
+        <b>{reading ? 'Reading the file…' : chosenTarget ? `Choose the ${IMPORT_TARGETS[chosenTarget].label.toLowerCase()} file` : 'Choose an Excel file or drop it here'}</b>
         <small>.xlsx or .csv, up to {MAX_FILE_MB} MB. Columns are matched to ERP fields automatically; you check everything before it is saved, and you can undo the import later.</small>
       </label>
       {readError && <p className="ins-error">{readError}</p>}
-      <div className="di-help">
-        <p><b>What can be imported:</b> {allowedTargets.map(key => IMPORT_TARGETS[key].label).join(', ')}.</p>
-        <p>Dates like 31/01/2024, 31-Jan-2024 or Excel dates, and amounts like "MMK 1,250,000" are converted automatically. Customer, supplier, staff, job and item names are matched to records already in the ERP.</p>
-        <div className="ins-filters">
-          <label data-no-float>Template for
-            <select value={target} onChange={event => setTarget(event.target.value)}>{allowedTargets.map(key => <option key={key} value={key}>{IMPORT_TARGETS[key].label}</option>)}</select>
-          </label>
-          <button className="ins-btn" onClick={() => downloadTemplate(target)}><Download size={16} />Download template</button>
-        </div>
-        <FillGuide target={target} />
+      <p className="ins-hint">Dates like 31/01/2024, 31-Jan-2024 or Excel dates, and amounts like "MMK 1,250,000" are converted automatically. Customer, supplier, staff, job and item names are matched to records already in the ERP.</p>
+    </section>
+    <section className="ins-panel" id="di-step-2">
+      <StepTitle n={2}>Select import module</StepTitle>
+      <div className="ins-filters">
+        <label data-no-float className="ins-grow">Import into
+          <select value={chosenTarget} onChange={event => setChosenTarget(event.target.value)} aria-label="Import into">
+            <option value="">Find it from the file</option>
+            {allowedTargets.map(key => <option key={key} value={key}>{IMPORT_TARGETS[key].label}</option>)}
+          </select>
+        </label>
+        <button className="ins-btn" onClick={() => downloadTemplate(templateTarget)}><Download size={16} />Download template{chosenTarget ? '' : ` (${IMPORT_TARGETS[templateTarget].label})`}</button>
       </div>
+      <p className="ins-hint">You can also change the module after choosing the file. Not sure how to fill the sheet? Download the template.</p>
+      {chosenTarget && IMPORT_TARGETS[chosenTarget].note && <p className="ins-banner">{IMPORT_TARGETS[chosenTarget].note}</p>}
+      <FillGuide target={templateTarget} />
     </section>
     <RecentImports isAdmin={isAdmin} notify={notify} onChanged={refreshAfterChange} />
   </>;
 
-  const preview = prepared.slice(0, PREVIEW_LIMIT);
+  const shownRows = prepared.filter(row => show === 'all'
+    || (show === 'ready' && (row.action === 'create' || row.action === 'update'))
+    || (show === 'problems' && row.action === 'error')
+    || (show === 'skipped' && row.action === 'skip'));
+  const preview = shownRows.slice(0, PREVIEW_LIMIT);
+  const rawPreview = dataRows.slice(0, 15);
+  const usedColumns = headers.map((_, i) => i).filter(i => rows.slice(headerRow, headerRow + 60).some(row => row?.[i] != null && row[i] !== ''));
+  const current = missingRequired.length ? 3 : work ? 5 : 4;
   return <>
-    <section className="ins-panel">
-      <h2 className="ins-title"><FileSpreadsheet size={18} />{file.name} <small>{fileSize(file.size)} · {plural(counts.create + counts.update + counts.skip + counts.errors, 'row')} to check{ignoredRows ? ` · ${ignoredRows} empty, heading or total row${ignoredRows === 1 ? '' : 's'} ignored` : ''}</small></h2>
+    <StepBar current={current} reachable={[1, 2, 3, 4, 5]} />
+    <section className="ins-panel" id="di-step-1">
+      <StepTitle n={1} extra={<small>{fileSize(file.size)}{sheets.length > 1 ? ` · ${sheets.length} sheets` : ''}</small>}><FileSpreadsheet size={18} />{file.name}</StepTitle>
+      <button className="ins-btn" onClick={reset}><X size={16} />Choose another file</button>
+    </section>
+
+    <section className="ins-panel" id="di-step-2">
+      <StepTitle n={2}>Select import module</StepTitle>
       <div className="ins-filters">
         {sheets.length > 1 && <label>Sheet
           <select value={sheetIndex} onChange={event => { const i = Number(event.target.value); const header = guessHeaderRow(sheets[i].rows); setSheetIndex(i); setHeaderRow(header); applyMapping(sheets[i].rows, header, target); }}>
@@ -495,17 +559,27 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
             onChange={event => { const header = Math.min(Math.max(0, Number(event.target.value) - 1), Math.max(0, rows.length - 1)); setHeaderRow(header); applyMapping(rows, header, target); }} />
         </label>
         <label className="ins-grow">Import into
-          <select value={target} onChange={event => { setTarget(event.target.value); setExistingMode('skip'); setFallbackDate(''); applyMapping(rows, headerRow, event.target.value); }}>
+          <select value={target} onChange={event => { setTarget(event.target.value); setChosenTarget(event.target.value); setExistingMode('skip'); setFallbackDate(''); applyMapping(rows, headerRow, event.target.value); }} aria-label="Import into">
             {allowedTargets.map(key => <option key={key} value={key}>{IMPORT_TARGETS[key].label}</option>)}
           </select>
         </label>
-        <button className="ins-btn" onClick={reset}><X size={16} />Choose another file</button>
       </div>
       {schema.note && <p className="ins-banner">{schema.note}</p>}
     </section>
 
-    <section className="ins-panel">
-      <h2 className="ins-title">Match columns <small>{mappedFields.length} of {headers.length} columns matched{remembered ? ` · ${remembered} remembered from your last import` : ''}</small></h2>
+    <section className="ins-panel" id="di-step-3">
+      <StepTitle n={3} extra={<small>{plural(dataRows.length, 'row')} under the header row{ignoredRows ? ` · ${ignoredRows} empty, heading or total row${ignoredRows === 1 ? '' : 's'} left out` : ''}</small>}>Preview Excel data</StepTitle>
+      <div className="ins-table-wrap di-raw"><table className="ins-table">
+        <thead><tr><th>Row</th>{usedColumns.map(i => <th key={i}>{headers[i]}</th>)}</tr></thead>
+        <tbody>{rawPreview.map(({ row, line }) => <tr key={line}><td data-label="Row">{line}</td>{usedColumns.map(i => <td key={i} data-label={headers[i]}>{display(row[i])}</td>)}</tr>)}
+          {!rawPreview.length && <tr><td colSpan={usedColumns.length + 1}>No rows under the header row. Check the sheet and the header row.</td></tr>}</tbody>
+      </table></div>
+      {dataRows.length > rawPreview.length && <p className="ins-hint">The first {rawPreview.length} rows, exactly as they are in the file. Step 5 checks every row.</p>}
+    </section>
+
+    <section className="ins-panel" id="di-step-4">
+      <StepTitle n={4} extra={<small>{mappedFields.length} of {headers.length} columns matched{remembered ? ` · ${remembered} remembered from your last import` : ''}</small>}>Map columns</StepTitle>
+      <p className="ins-hint">Each box is a column of your Excel sheet. Choose the ERP field it goes into, or “Don't import”.</p>
       <div className="di-map">
         {headers.map((header, column) => {
           const sample = dataRows.slice(0, 3).map(({ row }) => display(row[column])).filter(Boolean).join(' · ');
@@ -532,25 +606,19 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
       <p className="ins-hint">Fields marked * are required. Your column choices are remembered for the next file with the same headings.</p>
     </section>
 
-    <section className="ins-panel">
-      <h2 className="ins-title">Check before saving {checking && <small>checking against ERP records…</small>}</h2>
+    <section className="ins-panel" id="di-step-5">
+      <StepTitle n={5} extra={checking && <small>checking against ERP records…</small>}>Validate records</StepTitle>
+      <p className="ins-hint">Every row is checked: dates, amounts, required values, names that must exist in the ERP, and records that are already in the ERP or repeated in the sheet.</p>
       <div className="ins-tiles">
         <div className="ins-tile profit"><span>New records</span><b>{counts.create.toLocaleString('en-US')}</b><small>{counts.warnings ? `${counts.warnings} with notes` : 'all clean'}</small></div>
         {updatable && existingMode !== 'skip' && <div className="ins-tile profit"><span>Updates</span><b>{counts.update.toLocaleString('en-US')}</b><small>existing records</small></div>}
         <div className={`ins-tile ${counts.errors ? 'loss' : ''}`}><span>Problems</span><b>{counts.errors.toLocaleString('en-US')}</b><small>left out</small></div>
         {schema.unique?.length > 0 && <div className={`ins-tile ${counts.skip ? 'warn' : ''}`}><span>Skipped</span><b>{counts.skip.toLocaleString('en-US')}</b><small>already in the ERP or repeated</small></div>}
       </div>
-      <div className="ins-filters" style={{ marginTop: 12 }}>
-        {updatable && <label>When a record already exists
-          <select value={existingMode} onChange={event => setExistingMode(event.target.value)}>
-            <option value="skip">Skip it</option>
-            <option value="fill">Fill in its empty fields</option>
-            <option value="overwrite">Replace with the sheet's values</option>
-          </select>
-        </label>}
-        <label className="ins-check"><input type="checkbox" checked={keepOriginal} onChange={event => setKeepOriginal(event.target.checked)} />Keep the original file in the Document archive</label>
+      <div className="ins-filters di-show" style={{ marginTop: 12 }} role="group" aria-label="Show rows">
+        {[['all', 'All rows', prepared.length], ['ready', 'Ready', counts.create + counts.update], ['problems', 'Problems', counts.errors], ['skipped', 'Skipped', counts.skip]].map(([key, label, n]) =>
+          <button key={key} type="button" className={`ins-btn ${show === key ? 'primary' : ''}`} aria-pressed={show === key} onClick={() => setShow(key)}>{label} · {n.toLocaleString('en-US')}</button>)}
       </div>
-      {updatable && existingMode !== 'skip' && <p className="ins-hint">Existing records are matched by {schema.fields.find(field => field.key === schema.unique[0])?.label.toLowerCase()}. Only columns you matched are changed; undo puts the old values back.</p>}
       {mappedFields.length > 0 && <div className="ins-table-wrap di-preview" style={{ marginTop: 12 }}><table className="ins-table">
         <thead><tr><th>Row</th><th>Check</th>{mappedFields.map(field => <th key={field.key}>{field.label}</th>)}</tr></thead>
         <tbody>{preview.map(row => {
@@ -569,8 +637,28 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
           </tr>;
         })}</tbody>
       </table></div>}
-      {prepared.length > PREVIEW_LIMIT && <p className="ins-hint">Showing the first {PREVIEW_LIMIT} of {prepared.length.toLocaleString('en-US')} rows. Every row is checked.</p>}
+      {mappedFields.length > 0 && !preview.length && <p className="ins-hint">No rows here.</p>}
+      {shownRows.length > PREVIEW_LIMIT && <p className="ins-hint">Showing the first {PREVIEW_LIMIT} of {shownRows.length.toLocaleString('en-US')} rows. Every row is checked.</p>}
       {(lookups.isError || existing.isError) && <p className="ins-error">{(lookups.error || existing.error)?.message}</p>}
+    </section>
+
+    <section className="ins-panel" id="di-step-6">
+      <StepTitle n={6}>Confirm import</StepTitle>
+      <p className="ins-hint">{work
+        ? `${[counts.create && `${plural(counts.create, 'new record')} will be saved into ${schema.label}`, counts.update && `${plural(counts.update, 'existing record')} updated`].filter(Boolean).join(', ')}.${counts.errors ? ` ${plural(counts.errors, 'row')} with problems will be left out.` : ''}${counts.skip ? ` ${plural(counts.skip, 'row')} will be skipped.` : ''} You can undo the whole import afterwards.`
+        : missingRequired.length ? 'Finish step 4 first.' : 'There is nothing valid to save yet. Check the problems in step 5.'}</p>
+
+      <div className="ins-filters" style={{ marginTop: 12 }}>
+        {updatable && <label>When a record already exists
+          <select value={existingMode} onChange={event => setExistingMode(event.target.value)}>
+            <option value="skip">Skip it</option>
+            <option value="fill">Fill in its empty fields</option>
+            <option value="overwrite">Replace with the sheet's values</option>
+          </select>
+        </label>}
+        <label className="ins-check"><input type="checkbox" checked={keepOriginal} onChange={event => setKeepOriginal(event.target.checked)} />Keep the original file in the Document archive</label>
+      </div>
+      {updatable && existingMode !== 'skip' && <p className="ins-hint">Existing records are matched by {schema.fields.find(field => field.key === schema.unique[0])?.label.toLowerCase()}. Only columns you matched are changed; undo puts the old values back.</p>}
       <div className="ins-actions" style={{ marginTop: 16 }}>
         <button className="ins-btn primary" disabled={!work || missingRequired.length > 0 || checking || Boolean(progress)} onClick={runImport}>
           <Upload size={16} />{progress ? `${progress.label} ${progress.done} / ${progress.total}…` : [counts.create && `Add ${plural(counts.create, 'record')}`, counts.update && `update ${counts.update}`].filter(Boolean).join(', ') || 'Nothing to import'}

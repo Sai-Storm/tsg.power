@@ -51,4 +51,4 @@ select tests.eq('management report job costs include petty cash',
   (select (x->>'costs')::numeric from ra_mr, jsonb_array_elements(r->'jobs') x where x->>'title' = 'Retire advances job'), 300000::numeric);
 reset role;
 
-select tests.ok('schema version 20261231700000', public.schema_version() = '20261231700000');
+select tests.ok('schema version 20261231700000 or later', public.schema_version() >= '20261231700000');

@@ -52,3 +52,25 @@ test('old job sheets with their own headings map to job order fields', () => {
   const mapping = autoMap(['JO No', 'Date', 'Customer Name', 'Job Title', 'Serial No', 'Engineer', 'Amount', 'Remarks'], IMPORT_TARGETS.jobs.fields);
   assert.deepEqual(Object.values(mapping).sort(), ['assigned_to', 'customer_id', 'job_amount', 'job_date', 'machine_id', 'note', 'number', 'title'].sort());
 });
+
+test('old income becomes a cash / bank receipt', () => {
+  const income = IMPORT_TARGETS.income;
+  assert.equal(income.resource, 'cash-entries');
+  assert.ok(isJobLinked(income));
+  assert.deepEqual(income.fields.filter(field => field.required).map(field => field.key), ['date', 'amount']);
+  assert.deepEqual(income.transform({ date: '2025-01-05', amount: 500, counterparty: 'ACME', reference_type: 'Customer receipt', bank_id: 'b1' }),
+    { date: '2025-01-05', amount: 500, counterparty: 'ACME', reference_type: 'Customer receipt', bank_id: 'b1', type: 'Receipt', account: 'Bank' });
+  const map = autoMap(['Date', 'Customer', 'Amount Received', 'Bank', 'Receipt No'], income.fields);
+  assert.deepEqual(Object.values(map).sort(), ['amount', 'bank_id', 'counterparty', 'date', 'source_id']);
+});
+
+test('old petty cash: given, returned and spent keep their meaning on the cash board', () => {
+  const pc = IMPORT_TARGETS['petty-cash'];
+  assert.equal(pc.resource, 'cash-entries');
+  const row = { date: '2025-02-01', counterparty: 'Ko Aung', amount: 100 };
+  assert.deepEqual(pc.transform({ ...row, movement: 'Given to staff' }), { ...row, type: 'Payment', reference_type: 'Petty cash given (old data)', account: 'Cash' });
+  assert.deepEqual(pc.transform({ ...row, movement: 'Returned by staff' }), { ...row, type: 'Receipt', reference_type: 'Petty cash returned (old data)', account: 'Cash' });
+  assert.equal(pc.transform({ ...row, movement: 'Spent (voucher repaid)', expense_type: 'Fuel' }).reference_type, 'Petty cash · Fuel');
+  assert.equal(pc.transform({ ...row, movement: 'Spent (voucher repaid)' }).reference_type, 'Petty cash · Other');
+  assert.ok(!('movement' in pc.transform({ ...row, movement: 'Given to staff' })), 'helper columns are not saved');
+});

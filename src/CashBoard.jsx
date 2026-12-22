@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, FileDown, FileUp, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
 import { apiRequest, listBanks, listPettyCash, listPettyCashClaims, masterCashBook } from './api/client.js';
 import { downloadXlsx } from './excel.js';
 import { cashBookSheets, masterDataSheets, pettyCashSheets, summarySheet } from './lib/financeSheets.js';
@@ -170,7 +170,6 @@ export default function CashBoard({ notify }) {
       <div><div className="eyebrow">FINANCE</div><h1>Cash board</h1><p>Monthly opening and closing cash, income, expense and receivables.</p></div>
       <div className="heading-actions cb-actions">
         <label className="cb-month"><span>Month</span><input type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)} /></label>
-        <Link className="secondary-button" to="/data-import" state={{ target: 'cash-entries' }}><FileUp size={15} />Import Excel</Link>
         <button className="secondary-button" onClick={() => exportExcel('month')} disabled={!data || Boolean(exporting)}><FileDown size={15} />{exporting === 'month' ? 'Preparing…' : 'Excel · month'}</button>
         <button className="primary-button" onClick={() => exportExcel('year')} disabled={!data || Boolean(exporting)}><FileDown size={15} />{exporting === 'year' ? 'Preparing…' : `Excel · ${year}`}</button>
       </div>
