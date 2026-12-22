@@ -151,3 +151,27 @@ select tests.eq('an imported posted row shows in the cash book with its bank', (
   select count(*) from jsonb_array_elements(public.master_cash_book('2026-12-01', '2026-12-31') -> 'rows') r
   where r->>'bank' = 'Import Test Bank' and (r->>'debit')::numeric = 123456), 1::bigint);
 reset role;
+
+-- Checking your own petty cash claim: the admin may, finance may not -------------------
+select tests.login('00000000-0000-0000-0000-0000000000a1');
+set role authenticated;
+insert into pc select 'fa', (public.issue_petty_cash(jsonb_build_object('staff_id', (select id from public.staff where profile_id = '00000000-0000-0000-0000-0000000000a1' and deleted_at is null limit 1),
+  'purpose', 'Admin errands', 'approved_amount', 100000)) ->> 'id')::uuid;
+insert into pc select 'ffin', (public.issue_petty_cash(jsonb_build_object('staff_id', (select id from public.staff where profile_id = '00000000-0000-0000-0000-0000000000f1' and deleted_at is null limit 1),
+  'purpose', 'Finance errands', 'approved_amount', 100000)) ->> 'id')::uuid;
+insert into pc select 'ca', (public.submit_petty_cash_claim(jsonb_build_object('petty_cash_id', (select id from pc where k = 'fa'), 'amount', 10000,
+  'job_purpose', 'Office expense', 'expense_type', 'Parts', 'vouchers', jsonb_build_array('admin-v.jpg'))) ->> 'id')::uuid;
+select tests.eq('the admin approves their own claim', (public.review_petty_cash_claim((select id from pc where k = 'ca'), true)) ->> 'status', 'Approved');
+reset role;
+select tests.login('00000000-0000-0000-0000-0000000000f1');
+set role authenticated;
+insert into pc select 'cf', (public.submit_petty_cash_claim(jsonb_build_object('petty_cash_id', (select id from pc where k = 'ffin'), 'amount', 10000,
+  'job_purpose', 'Office expense', 'expense_type', 'Parts', 'vouchers', jsonb_build_array('fin-v.jpg'))) ->> 'id')::uuid;
+select tests.throws('finance cannot approve their own claim', format('select public.review_petty_cash_claim(%L, true)', (select id from pc where k = 'cf')), 'own claim');
+reset role;
+select tests.login('00000000-0000-0000-0000-0000000000a1');
+set role authenticated;
+select tests.eq('the admin approves the finance claim', (public.review_petty_cash_claim((select id from pc where k = 'cf'), true)) ->> 'status', 'Approved');
+reset role;
+select tests.ok('claim vouchers are private files', public.is_private_attachment('fin-v.jpg'));
+select tests.ok('schema version 20261231500000 or later', public.schema_version() >= '20261231500000');

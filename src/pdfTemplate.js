@@ -91,6 +91,9 @@ const BASE_CSS = `
   .sign-field b{flex:1;min-height:4.6mm;border-bottom:1px dotted #8a94a3;font-weight:600}
   .bank{display:grid;grid-template-columns:30mm 22mm 52mm 1fr;row-gap:.4mm;margin:8mm 0 0 3mm}
   .bank b{font-weight:700}
+  .bank-qr{display:flex;flex-wrap:wrap;gap:6mm;margin:4mm 0 0 3mm;break-inside:avoid}
+  .bank-qr figure{margin:0;display:grid;justify-items:center;gap:1mm;font-size:10px;text-align:center}
+  .bank-qr img{width:30mm;height:30mm;object-fit:contain;image-rendering:pixelated;border:1px solid #d6dde6;padding:1mm;background:#fff}
   .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2mm 8mm;margin:0 0 4mm}
   .footnote{margin-top:3mm;break-inside:avoid;font-size:10.5px;color:#5b6573;display:flex;justify-content:space-between}
   @media print{
@@ -101,7 +104,7 @@ const BASE_CSS = `
     .sheet.portrait{min-height:270mm}
     .sheet.landscape,.sheet.flow{min-height:0}
     thead{display:table-header-group}
-    table.items tr,.signatures,.bank{break-inside:avoid}
+    table.items tr,.signatures,.bank,.bank-qr{break-inside:avoid}
   }
 `;
 
@@ -136,7 +139,14 @@ export function signatures(left, right) {
 
 export function bankDetails(company = COMPANY) {
   if (!company.bankAccounts?.length) return '';
-  return `<div class="bank"><span>Banking Payment</span><span>Type</span><span>Account No.</span><span>Name</span>${company.bankAccounts.map(item => `<span>${esc(item.bank)}</span><span>${esc(item.type)}</span><b>${esc(item.account)}</b><span>${esc(item.name)}</span>`).join('')}</div>`;
+  return `<div class="bank"><span>Banking Payment</span><span>Type</span><span>Account No.</span><span>Name</span>${company.bankAccounts.map(item => `<span>${esc(item.bank)}</span><span>${esc(item.type)}</span><b>${esc(item.account)}</b><span>${esc(item.name)}</span>`).join('')}</div>${bankQrCodes(company)}`;
+}
+
+/** The payment QR codes of the bank accounts that have one: scan to pay. */
+export function bankQrCodes(company = COMPANY) {
+  const codes = (company.bankAccounts || []).filter(item => /^data:image\//i.test(item.qr || ''));
+  if (!codes.length) return '';
+  return `<div class="bank-qr">${codes.map(item => `<figure><img src="${esc(item.qr)}" alt="QR code ${esc(item.bank)}"><figcaption><b>Scan to pay · ${esc(item.bank)}${item.type ? ` ${esc(item.type)}` : ''}</b><br>${esc(item.account)}</figcaption></figure>`).join('')}</div>`;
 }
 
 // pairs: [label, value, { strong, em }] — empty values are skipped unless keep is set.

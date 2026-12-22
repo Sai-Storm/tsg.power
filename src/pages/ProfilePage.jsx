@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { apiRequest } from '../api/client.js';
+import { useQuery } from '@tanstack/react-query';
+import { apiRequest, myStaffRecord } from '../api/client.js';
+import NationalIdCard from '../components/NationalIdCard.jsx';
 import { initials } from '../lib/records.js';
 import AlertSettings from '../components/AlertSettings.jsx';
 import { confirmDialog } from '../components/AskDialog.jsx';
@@ -14,6 +16,7 @@ export default function ProfilePage({ user, notify }) {
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [busy, setBusy] = useState(false);
+  const staff = useQuery({ queryKey: ['my-staff-record'], queryFn: myStaffRecord, staleTime: 5 * 60_000 });
   useEffect(() => {
     setName(user.name || '');
     setUsername(user.username || '');
@@ -196,6 +199,7 @@ export default function ProfilePage({ user, notify }) {
           </button>
         </div>
       </section>
+      {staff.data?.id && <section className="panel profile-panel" id="national-id"><NationalIdCard staffId={staff.data.id} self notify={notify} /></section>}
       <AlertSettings notify={notify} />
     </>
   );

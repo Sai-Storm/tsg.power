@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarOff, ClipboardCheck, Download, FileText,
-  HandCoins, Landmark, LayoutDashboard, PackageCheck, ReceiptText, ShoppingCart, UsersRound, Wallet,
+  HandCoins, IdCard, Landmark, LayoutDashboard, PackageCheck, ReceiptText, ShoppingCart, UsersRound, Wallet,
 } from 'lucide-react';
-import { apiRequest } from '../api/client.js';
+import { apiRequest, myStaffRecord } from '../api/client.js';
 import PageHeader from '../components/PageHeader.jsx';
 import { moduleInfo } from '../data.js';
 import { normalizeList } from '../lib/records.js';
@@ -94,6 +94,9 @@ export default function Dashboard({ user }) {
     isAdmin && ['Expense claims', ReceiptText, '/staff-claims', metric(['pendingExpenseClaims', 'pending_expense_claims'])],
     ['Material requests', PackageCheck, '/material-requests', metric(['pendingMaterialRequests', 'pending_material_requests'])],
   ].filter(Boolean);
+  // Everyone with a staff record is asked to store their national ID card once.
+  const me = useQuery({ queryKey: ['my-staff-record'], queryFn: myStaffRecord, staleTime: 5 * 60_000 });
+  const idMissing = me.data && me.data.national_id && me.data.national_id !== 'Front & back';
   const actions = isAdmin ? ADMIN_ACTIONS : user.role === 'Finance' ? [...FINANCE_ACTIONS, ...STAFF_ACTIONS] : STAFF_ACTIONS;
 
   return (
@@ -102,6 +105,7 @@ export default function Dashboard({ user }) {
         subtitle={isAdmin ? 'A clear view of service, finance and customer activity.' : 'Your assigned work and items needing attention.'}>
         <button className="secondary-button" onClick={() => window.print()}><Download size={15} />Export overview</button>
       </PageHeader>
+      {idMissing && <div className="nid-reminder" role="status"><IdCard size={18} /><span>Please store your national ID card (front and back) in the ERP. {me.data.national_id === 'Not stored' ? 'Nothing is stored yet.' : `${me.data.national_id}.`}</span><Link to="/profile">Add it in My profile</Link></div>}
       {dashboardQuery.isError && <div className="dashboard-api-error" role="status">Live summary is temporarily unavailable. Module data remains available below.</div>}
 
       <div className="stat-grid">

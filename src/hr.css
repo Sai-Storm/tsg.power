@@ -57,9 +57,13 @@
 .letterhead-settings .ins-title + .letterhead-banks{margin-top:10px}
 .letterhead-settings .hr-grid{margin-bottom:18px}
 .letterhead-banks{display:grid;gap:8px;margin-bottom:14px}
-.letterhead-bank{display:grid;grid-template-columns:.8fr .8fr 1.3fr 1.4fr auto;gap:6px;align-items:center}
+.letterhead-bank{display:grid;grid-template-columns:.8fr .8fr 1.3fr 1.4fr auto;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--ui-line,#d6dde6)}
 .letterhead-bank input{height:40px;min-width:0;padding:0 10px;border-radius:10px;border:1px solid var(--ui-line,#d6dde6);background:var(--ui-card-2,#fff);color:inherit;font:inherit;font-size:13.5px}
 .letterhead-bank .ins-btn{height:40px}
+.letterhead-qr{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.letterhead-qr img{width:64px;height:64px;object-fit:contain;border:1px solid var(--ui-line,#d6dde6);border-radius:8px;background:#fff;padding:3px}
+.letterhead-qr .ins-btn{height:36px}
+.letterhead-bank .letterhead-qr input[type=file]{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;opacity:0;cursor:pointer}
 .letterhead-add{justify-self:start}
 .letterhead-settings .hr-savebar{position:static;background:none;gap:10px;flex-wrap:wrap;padding:4px 0 0}
 .letterhead-preview{position:sticky;top:86px}
@@ -68,7 +72,7 @@
   .letterhead-settings{grid-template-columns:1fr}
   .letterhead-preview{position:static}
   .letterhead-bank{grid-template-columns:1fr 1fr}
-  .letterhead-bank .ins-btn{grid-column:2;justify-self:end}
+  .letterhead-bank > .ins-btn{grid-column:2;justify-self:end}
 }
 .hr-savebar.settings-static{position:static;background:none}
 

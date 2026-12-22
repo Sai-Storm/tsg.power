@@ -478,7 +478,7 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     const StockDialog = stockDialogs[dialog.type];
     if (StockDialog) return <StockDialog key={`${key}-${dialog.source || ''}`} dialog={dialog} onClose={closeDialog} onDone={stockDone} />;
     if (dialog.type === 'stock-movement') return <StockMovementDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
-    return <RecordDialog key={key} dialog={limitStatusChoices(dialog, isAdmin)} columns={info.columns} typedConfirm={typedConfirm} setTypedConfirm={setTypedConfirm} onClose={closeDialog} onConfirm={confirmAction} />;
+    return <RecordDialog key={key} dialog={limitStatusChoices(dialog, isAdmin)} columns={info.columns} typedConfirm={typedConfirm} setTypedConfirm={setTypedConfirm} onClose={closeDialog} onConfirm={confirmAction} notify={notify} />;
   };
 
   return <>

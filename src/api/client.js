@@ -205,7 +205,7 @@ const EXCEL_COLUMNS = {
   'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks'],
   advances: ['advance', 'staff_name', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
   'my-advances': ['advance', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
-  staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'date_of_birth', 'age', 'blood_group', 'emergency_contact', 'active_jobs', 'status'],
+  staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'date_of_birth', 'age', 'blood_group', 'emergency_contact', 'national_id', 'active_jobs', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
   salaries: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
   accounts: ['user', 'short_name', 'username', 'email', 'phone', 'role', 'last_login', 'created', 'status'],
@@ -1468,6 +1468,45 @@ export const cancelPettyCash = (id, reason) => rpc('cancel_petty_cash', { p_id: 
 export async function myStaffRecord() {
   const me = await currentUserId();
   if (!me) return null;
-  const rows = await must(requireSupabase().from('v_staff').select('id,name,employee_id,designation').eq('profile_id', me).limit(1));
+  const read = columns => must(requireSupabase().from('v_staff').select(columns).eq('profile_id', me).limit(1));
+  // Before the ID card database update the extra columns do not exist yet.
+  const rows = await read('id,name,employee_id,designation,national_id,national_id_front,national_id_back,national_id_updated_at')
+    .catch(() => read('id,name,employee_id,designation'));
   return rows?.[0] || null;
+}
+
+// National ID card pictures (front and back). They live in the private
+// 'staff-documents' bucket, in the staff member's own folder; only the person
+// and the admin can open them (signed links that expire after 10 minutes).
+const ID_BUCKET = 'staff-documents';
+export async function staffNationalId(staffId) {
+  const rows = await must(requireSupabase().from('v_staff').select('id,name,national_id,national_id_front,national_id_back,national_id_updated_at').eq('id', staffId).limit(1));
+  return rows?.[0] || null;
+}
+export async function staffDocumentUrl(path) {
+  if (!path) return '';
+  const { data, error } = await requireSupabase().storage.from(ID_BUCKET).createSignedUrl(path, 600);
+  if (error) throw new Error(errorMessage(error));
+  return data?.signedUrl || '';
+}
+/** Upload one side of the card at full quality, save it, then delete the old picture. */
+export async function saveNationalIdSide(staffId, side, file) {
+  if (!file) throw new Error('Choose a picture.');
+  if (!/^image\//.test(file.type || '')) throw new Error('Choose a picture (JPG, PNG or WebP) of the ID card.');
+  if (file.size > 15 * 1024 * 1024) throw new Error('The picture is larger than 15 MB.');
+  const ext = (String(file.name || '').match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'jpg').toLowerCase();
+  const path = `${staffId}/national-id-${side}-${Date.now()}.${ext}`;
+  const storage = requireSupabase().storage.from(ID_BUCKET);
+  const { error } = await storage.upload(path, file, { contentType: file.type || undefined, upsert: false });
+  if (error) throw new Error(/bucket not found/i.test(errorMessage(error)) ? 'ID card storage needs the latest database update.' : errorMessage(error));
+  let saved;
+  try { saved = await rpc('set_national_id', { p_staff: staffId, p_side: side, p_path: path }); }
+  catch (failure) { await storage.remove([path]).catch(() => {}); throw failure; }
+  if (saved?.old_path) await storage.remove([saved.old_path]).catch(() => {});
+  return saved;
+}
+export async function removeNationalIdSide(staffId, side) {
+  const saved = await rpc('set_national_id', { p_staff: staffId, p_side: side, p_path: null });
+  if (saved?.old_path) await requireSupabase().storage.from(ID_BUCKET).remove([saved.old_path]).catch(() => {});
+  return saved;
 }

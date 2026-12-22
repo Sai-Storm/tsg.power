@@ -8,7 +8,7 @@ import {
 } from '../api/client.js';
 import { confirmDialog, promptDialog } from '../components/AskDialog.jsx';
 import { PhotoPicker, PhotoStrip } from '../components/Photos.jsx';
-import { isFinanceRole } from '../lib/roles.js';
+import { isAdminRole, isFinanceRole } from '../lib/roles.js';
 import { listOrDefaults } from '../lib/dropdownLists.js';
 import { lookupLabel, lookupRecords } from '../lib/records.js';
 import '../insights.css';
@@ -40,12 +40,13 @@ function useJobs() {
 
 export default function PettyCash({ user, notify }) {
   const finance = isFinanceRole(user?.role);
+  const admin = isAdminRole(user?.role);
   const [tab, setTab] = useState(finance ? 'floats' : 'mine');
   const floats = useQuery({ queryKey: ['petty-cash'], queryFn: listPettyCash });
   const claims = useQuery({ queryKey: ['petty-cash-claims'], queryFn: listPettyCashClaims });
   const me = useQuery({ queryKey: ['my-staff-record'], queryFn: myStaffRecord, staleTime: 10 * 60_000 });
   const myId = me.data?.id;
-  const waiting = (claims.data || []).filter(claim => claim.status === 'Submitted' && claim.staff_id !== myId).length;
+  const waiting = (claims.data || []).filter(claim => claim.status === 'Submitted' && (admin || claim.staff_id !== myId)).length;
   const toRepay = (claims.data || []).filter(claim => claim.status === 'Approved').length;
   const tabs = [
     ...(finance ? [['floats', 'All petty cash', Wallet], ['check', 'Check & repay claims', ReceiptText]] : []),
@@ -63,7 +64,7 @@ export default function PettyCash({ user, notify }) {
     </div>
     {error && <section className="ins-panel"><p className="ins-error">{needsUpdate(error)}</p></section>}
     {tab === 'floats' && finance && <Floats floats={floats.data || []} claims={claims.data || []} notify={notify} />}
-    {tab === 'check' && finance && <CheckClaims claims={claims.data || []} myId={myId} notify={notify} />}
+    {tab === 'check' && finance && <CheckClaims claims={claims.data || []} myId={myId} admin={admin} notify={notify} />}
     {tab === 'mine' && <Mine floats={(floats.data || []).filter(item => !finance || item.staff_id === myId)} claims={(claims.data || []).filter(item => !finance || item.staff_id === myId)} notify={notify} />}
     <p className="ins-hint">Older staff advances and expense claims are kept as history: <Link to={finance ? '/advances' : '/my-advances'}>open the old advances</Link>.</p>
   </div>;
@@ -215,7 +216,7 @@ function ClaimList({ claims, actions }) {
   </div>;
 }
 
-function CheckClaims({ claims, myId, notify }) {
+function CheckClaims({ claims, myId, admin, notify }) {
   const refresh = useRefresh();
   const banks = useQuery({ queryKey: ['banks'], queryFn: listBanks });
   const lists = useQuery({ queryKey: ['setting-lists', ['payment_methods']], queryFn: () => settingLists(['payment_methods']) });
@@ -246,11 +247,15 @@ function CheckClaims({ claims, myId, notify }) {
   return <>
     <section className="ins-panel">
       <h2 className="ins-title"><ReceiptText size={16} /> Waiting for your check ({waiting.length})</h2>
-      <p className="ins-hint">Look at the voucher, then approve or reject. You cannot approve your own claim.</p>
-      <ClaimList claims={waiting} actions={claim => <div className="ins-actions">
-        <button className="ins-btn primary" disabled={busy === claim.id || claim.staff_id === myId} onClick={() => review(claim, true)}><Check size={14} />Approve</button>
-        <button className="ins-btn" disabled={busy === claim.id || claim.staff_id === myId} onClick={() => review(claim, false)}><X size={14} />Reject</button>
-      </div>} />
+      <p className="ins-hint">Look at the voucher, then approve or reject.{admin ? ' As the administrator you can also check your own claims.' : ' Your own claims are checked by the administrator.'}</p>
+      <ClaimList claims={waiting} actions={claim => {
+        const own = !admin && claim.staff_id === myId;
+        return <div className="ins-actions">
+          <button className="ins-btn primary" disabled={busy === claim.id || own} title={own ? 'Your own claim: the administrator checks it' : ''} onClick={() => review(claim, true)}><Check size={14} />{busy === claim.id ? 'Saving…' : 'Approve'}</button>
+          <button className="ins-btn" disabled={busy === claim.id || own} title={own ? 'Your own claim: the administrator checks it' : ''} onClick={() => review(claim, false)}><X size={14} />Reject</button>
+          {own && <small className="ins-hint" style={{ margin: 0, alignSelf: 'center' }}>Your own claim: the administrator checks it.</small>}
+        </div>;
+      }} />
     </section>
     <section className="ins-panel">
       <h2 className="ins-title"><HandCoins size={16} /> Approved, to repay ({approved.length})</h2>

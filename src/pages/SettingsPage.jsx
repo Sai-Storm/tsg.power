@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Cake, FileText, Hash, Landmark, ListChecks, ListOrdered, Mail, PartyPopper, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
+import { Building2, Cake, FileText, Hash, Landmark, ListChecks, ListOrdered, Mail, PartyPopper, Play, Plus, QrCode, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2, X } from 'lucide-react';
 import { WELCOME_VOICE_DEFAULT, companyDetails, generalSettings, saveCompanyDetails, saveGeneralSettings, saveSettingValues, saveWelcomeVoiceSettings, settingValues, welcomeVoiceSettings } from '../api/client.js';
 import { previewWelcome, rememberVoiceSetting } from '../lib/welcomeVoice.js';
 import { letterheadPreview } from '../pdfTemplate.js';
@@ -129,6 +129,33 @@ const LETTERHEAD_FIELDS = [
   ['phones', 'Phone numbers (separate with commas)', '09 420164696, 09 448001713'],
   ['email', 'Email', 'office@example.com'],
 ];
+// A bank's payment QR code: read the picture and keep it as a PNG inside the
+// setting. Big photos are scaled down to 800 px (plenty for a printed QR code).
+const QR_MAX = 800;
+function readQrPicture(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) { reject(new Error('Choose a picture.')); return; }
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) { reject(new Error('Choose a PNG or JPG picture of the QR code.')); return; }
+    if (file.size > 8 * 1024 * 1024) { reject(new Error('The QR picture is larger than 8 MB.')); return; }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, QR_MAX / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('This picture could not be read.')); };
+    image.src = url;
+  });
+}
+
 const toForm = company => ({ ...company, signatory: { ...company.signatory }, bankAccounts: company.bankAccounts.map(item => ({ ...item })) });
 
 function LetterheadSettings({ notify }) {
@@ -161,7 +188,7 @@ function LetterheadSettings({ notify }) {
         <label className="hr-field settings-wide">Company legal name (page footers and ID cards)<input value={form.legalName ?? ''} placeholder={COMPANY_DEFAULTS.legalName} onChange={e => set('legalName', e.target.value)} /></label>
       </div>
       <h2 className="ins-title"><Landmark size={16} /> Bank accounts printed on PDFs</h2>
-      <p className="ins-hint">Shown as “Banking Payment” at the bottom of every invoice, quotation and customer statement. Staff also choose from these banks when they record a bank payment. Press Save letterhead after a change.</p>
+      <p className="ins-hint">Shown as “Banking Payment” at the bottom of every invoice, quotation and customer statement. Upload a bank’s payment QR code (KBZPay, AYA Pay…) and it is printed under the bank details so the customer can scan and pay. Staff also choose from these banks when they record a bank payment. Press Save letterhead after a change.</p>
       <div className="letterhead-banks">
         {form.bankAccounts.map((item, index) => <div key={index} className="letterhead-bank" data-no-float>
           <input aria-label="Bank" placeholder="Bank, e.g. KBZ" value={item.bank} onChange={e => setBank(index, 'bank', e.target.value)} />
@@ -169,9 +196,18 @@ function LetterheadSettings({ notify }) {
           <input aria-label="Account number" placeholder="Account number" value={item.account} onChange={e => setBank(index, 'account', e.target.value)} />
           <input aria-label="Account name" placeholder="Account name" value={item.name} onChange={e => setBank(index, 'name', e.target.value)} />
           <button type="button" className="ins-btn" aria-label="Remove this bank account" title="Remove" onClick={() => set('bankAccounts', form.bankAccounts.filter((_, i) => i !== index))}><Trash2 size={14} /></button>
+          <span className="letterhead-qr">
+            {item.qr && <img src={item.qr} alt={`QR code ${item.bank || ''}`} />}
+            <label className="ins-btn file-pick" title={item.qr ? 'Change the payment QR code' : 'Upload the payment QR code (printed on invoices)'}>
+              <QrCode size={14} />{item.qr ? 'Change QR' : 'Upload QR'}
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label={`QR code for ${item.bank || 'this bank'}`}
+                onChange={async e => { const file = e.target.files?.[0]; e.target.value = ''; try { setBank(index, 'qr', await readQrPicture(file)); } catch (error) { notify?.(error.message, 'error'); } }} />
+            </label>
+            {item.qr && <button type="button" className="ins-btn danger" aria-label="Remove the QR code" title="Remove the QR code" onClick={() => setBank(index, 'qr', '')}><X size={14} /></button>}
+          </span>
         </div>)}
         {!form.bankAccounts.length && <p className="ins-hint">No bank accounts: documents are printed without bank details.</p>}
-        <button type="button" className="secondary-button letterhead-add" onClick={() => set('bankAccounts', [...form.bankAccounts, { bank: '', type: '', account: '', name: '' }])}><Plus size={15} />Add bank account</button>
+        <button type="button" className="secondary-button letterhead-add" onClick={() => set('bankAccounts', [...form.bankAccounts, { bank: '', type: '', account: '', name: '', qr: '' }])}><Plus size={15} />Add bank account</button>
       </div>
       <div className="hr-savebar">
         <button type="button" className="secondary-button" onClick={() => setForm(toForm(COMPANY_DEFAULTS))}><RotateCcw size={15} />Back to the original</button>

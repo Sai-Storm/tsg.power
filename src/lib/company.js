@@ -35,7 +35,9 @@ const clone = value => JSON.parse(JSON.stringify(value));
 /** The live company details used by the PDF templates. */
 export const COMPANY = clone(COMPANY_DEFAULTS);
 
-const BANK_FIELDS = ['bank', 'type', 'account', 'name'];
+const BANK_FIELDS = ['bank', 'type', 'account', 'name', 'qr'];
+// A bank's payment QR code is kept as a picture (data:image/...) inside the
+// setting, so every PDF can print it without a download or a sign-in.
 export function parseBankAccounts(value) {
   if (Array.isArray(value)) return value;
   try {
@@ -45,6 +47,7 @@ export function parseBankAccounts(value) {
 }
 export const cleanBankAccounts = list => parseBankAccounts(list)
   .map(item => Object.fromEntries(BANK_FIELDS.map(field => [field, String(item?.[field] ?? '').trim()])))
+  .map(({ qr, ...item }) => (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(qr) ? { ...item, qr } : item))
   .filter(item => item.bank || item.account);
 
 /**

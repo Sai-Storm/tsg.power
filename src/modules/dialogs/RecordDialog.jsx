@@ -7,6 +7,7 @@ import FormField, { readFormValues } from '../../components/FormField.jsx';
 import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
 import RecordDocuments from '../../components/RecordDocuments.jsx';
+import NationalIdCard from '../../components/NationalIdCard.jsx';
 import { ageFrom, initials, lookupOptions, lookupRecords, rowAvatar, toDisplayRow } from '../../lib/records.js';
 import { listOrDefaults } from '../../lib/dropdownLists.js';
 import { invoiceAmounts, invoiceLines, savedLines, withSingleAmount } from '../../lib/invoiceAmounts.js';
@@ -42,7 +43,7 @@ const DUE_RULES = {
   'my-advance': { setting: 'advance_settlement_days', base: 'request date', noun: 'expected settlement date', label: days => `Auto (request date + ${days} days)` },
 };
 
-export default function RecordDialog({ dialog, columns, typedConfirm, setTypedConfirm, onClose, onConfirm }) {
+export default function RecordDialog({ dialog, columns, typedConfirm, setTypedConfirm, onClose, onConfirm, notify }) {
   const formFields = dialog.fields?.length ? dialog.fields : formSchemas[dialog.module] || [];
   const type = dialog.type;
   const isDelete = type === 'delete' || type === 'force';
@@ -547,6 +548,9 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
         </div>}
       </div>}
 
+      {dialog.module === 'staff' && (isView || type === 'edit') && (dialog.row?._record?.id || dialog.row?._id)
+        && <NationalIdCard staffId={dialog.row?._record?.id || dialog.row?._id} notify={notify} />}
+      {dialog.module === 'staff' && type === 'create' && <p className="ins-hint">Save the staff member first, then open the record again to add the national ID card pictures.</p>}
       <MissingSummary missing={missing} />
       <div className="modal-footer">
         <button className="secondary-button" onClick={onClose}>Cancel</button>

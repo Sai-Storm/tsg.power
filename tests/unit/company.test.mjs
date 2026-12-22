@@ -31,3 +31,20 @@ test('company details save and load back the same, and apply to the PDFs', () =>
   assert.equal(COMPANY.phones, '09 999');
   applyCompany(COMPANY_DEFAULTS);
 });
+
+test('a bank payment QR code is kept as a picture and printed under the bank details', async () => {
+  const qr = 'data:image/png;base64,iVBORw0KGgo=';
+  const saved = companyFromSettings(companyToSettings({ ...COMPANY_DEFAULTS, bankAccounts: [
+    { bank: 'KBZ', type: 'K PAY', account: '09 1', name: 'TSG', qr },
+    { bank: 'AYA', type: 'Special', account: '2', name: 'TSG', qr: 'javascript:alert(1)' },
+  ] }));
+  assert.equal(saved.bankAccounts[0].qr, qr);
+  assert.equal('qr' in saved.bankAccounts[1], false, 'only pictures are kept');
+  globalThis.window ??= { location: { href: 'http://localhost/' } };
+  const { bankDetails } = await import('../../src/pdfTemplate.js');
+  const html = bankDetails(saved);
+  assert.match(html, /class="bank-qr"/);
+  assert.match(html, /Scan to pay · KBZ K PAY/);
+  assert.equal((html.match(/<img /g) || []).length, 1);
+  assert.equal(bankDetails({ ...saved, bankAccounts: [{ bank: 'AYA', account: '2' }] }).includes('bank-qr'), false);
+});

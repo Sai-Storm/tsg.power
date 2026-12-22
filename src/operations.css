@@ -1,6 +1,6 @@
 /* Vehicles, TSG Library and Petty cash */
-.ops-search{display:flex;align-items:center;gap:8px;min-width:min(320px,100%);flex:1 1 260px;height:40px;padding:0 12px;border:1px solid var(--in-line,#dce5ef);border-radius:10px;background:var(--in-surface,#fff);color:#7b8794}
-.ops-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:inherit}
+.ops-search,.ins-filters label.ops-search{display:flex;flex-direction:row;font-weight:500;align-items:center;gap:8px;min-width:min(320px,100%);flex:1 1 260px;height:44px;padding:0 12px;border:1px solid var(--in-line,#dce5ef);border-radius:10px;background:var(--in-surface,#fff);color:#7b8794}
+.ops-search input,.ins-filters .ops-search input{flex:1;min-height:0;height:auto;padding:0;border-radius:0;box-shadow:none;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:inherit}
 .ops-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px}
 .ops-card{display:grid;gap:8px;align-content:start;padding:14px;border:1px solid var(--in-line,#e1e8ef);border-radius:14px;background:var(--in-surface,#fff);min-width:0}
 .ops-card.is-off{opacity:.7}
@@ -61,3 +61,28 @@ html[data-theme="dark"] .ops-float-numbers span{background:#0b1d2f}
 html[data-theme="dark"] .ops-float-numbers b{color:#edf6fc}
 html[data-theme="dark"] .ops-subrow td{background:#0b1d2f}
 html[data-theme="dark"] .photo-thumb-open{background:#0b1d2f}
+/* National ID card (My profile, Staff management) */
+.nid-card{margin-top:16px;padding:16px;border:1px solid var(--in-line,#dce5ef);border-radius:14px;background:var(--in-surface,#fff)}
+.nid-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nid-head h3{display:flex;align-items:center;gap:8px;margin:0;font-size:16px}
+.nid-hint{display:block;margin:6px 0 12px;font-size:13px;line-height:1.5;color:#5f7183}
+.nid-hint svg{vertical-align:-2px}
+.nid-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.nid-side{display:grid;gap:8px;min-width:0}
+.nid-side-label{font-size:13px;font-weight:700}
+.nid-picture,.nid-empty{display:grid;place-items:center;width:100%;aspect-ratio:1.586;border-radius:12px;border:1.5px dashed var(--in-line,#cfdbe7);background:#f6f9fc;overflow:hidden;padding:0;color:#8193a5}
+.nid-picture{border-style:solid;cursor:zoom-in}
+.nid-picture img{width:100%;height:100%;object-fit:contain;background:#fff}
+.nid-empty{gap:4px;align-content:center}
+.nid-empty small{font-size:12px}
+.nid-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.nid-buttons .ins-btn{height:36px}
+.nid-buttons .file-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.nid-buttons .is-disabled{opacity:.6;pointer-events:none}
+html[data-theme="dark"] .nid-card{background:#0f2236;border-color:rgba(220,239,251,.14)}
+html[data-theme="dark"] .nid-picture,html[data-theme="dark"] .nid-empty{background:#0b1d2f;border-color:rgba(220,239,251,.18);color:#9db3c7}
+html[data-theme="dark"] .nid-hint{color:#a3bacd}
+.nid-reminder{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid #f3d48a;background:#fff8e6;color:#6d4b05;font-size:14px}
+.nid-reminder a{margin-left:auto;font-weight:700;color:#1f5fd1}
+html[data-theme="dark"] .nid-reminder{background:rgba(243,212,138,.12);border-color:rgba(243,212,138,.35);color:#f3dfae}
+html[data-theme="dark"] .nid-reminder a{color:#8fb8ff}
