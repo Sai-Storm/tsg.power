@@ -7,6 +7,9 @@
 //   columns: [{ header, width?, type?: 'text' | 'number' | 'date' }],
 //   rows: [[value, ...]],
 //   totals?: { label, columns: [columnIndex, ...] }   // SUM rows for those columns
+//   table?: true     // a real Excel table: sort / filter on every column, banded
+//                    // rows, totals that follow the filter (SUBTOTAL) and a
+//                    // ready source for PivotTables (Insert > PivotTable).
 // }
 
 import { saveBlob, showPreview } from './lib/filePreview.js';
@@ -167,13 +170,49 @@ function autoWidth(column, index, rows) {
   return Math.min(Math.max(longest, min), 50);
 }
 
+// Excel tables: unique header names and a valid, unique table name.
+const isTable = sheet => Boolean(sheet.table && sheet.rows.length);
+function tableHeaders(columns) {
+  const used = new Set();
+  return columns.map((column, index) => {
+    const base = String(column.header ?? '').replace(/\s+/g, ' ').trim() || `Column ${index + 1}`;
+    let name = base; let n = 2;
+    while (used.has(name.toLowerCase())) { name = `${base} ${n}`; n += 1; }
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+const structured = name => name.replace(/['[\]#]/g, ch => `'${ch}`);
+function tableNames(sheets) {
+  const used = new Set();
+  return sheets.map(sheet => {
+    if (!isTable(sheet)) return '';
+    const base = `tbl${String(sheet.name || 'Data').replace(/[^A-Za-z0-9]+/g, '') || 'Data'}`.slice(0, 200);
+    let name = base; let n = 2;
+    while (used.has(name.toLowerCase())) { name = `${base}${n}`; n += 1; }
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+function tableXml(sheet, id, name) {
+  const { headerRow, lastData, lastColumn } = sheetLayout(sheet);
+  const headers = tableHeaders(sheet.columns);
+  const sums = new Set(sheet.totals?.columns || []);
+  const withTotals = Boolean(sheet.totals);
+  const columns = headers.map((header, index) => `<tableColumn id="${index + 1}" name="${xml(header)}"${withTotals && index === 0 ? ` totalsRowLabel="${xml(sheet.totals.label || 'Total')}"` : ''}${withTotals && index > 0 && sums.has(index) ? ' totalsRowFunction="sum"' : ''}/>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="${id}" name="${name}" displayName="${name}" ref="A${headerRow}:${lastColumn}${lastData + (withTotals ? 1 : 0)}"${withTotals ? ' totalsRowCount="1"' : ' totalsRowShown="0"'}><autoFilter ref="A${headerRow}:${lastColumn}${lastData}"/><tableColumns count="${headers.length}">${columns}</tableColumns><tableStyleInfo name="TableStyleMedium2" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`;
+}
+
 function sheetLayout(sheet) {
   const headerRow = (sheet.title ? 1 : 0) + (sheet.subtitle ? 1 : 0) + (sheet.title || sheet.subtitle ? 1 : 0) + 1;
   return { headerRow, lastData: headerRow + sheet.rows.length, lastColumn: columnName(Math.max(sheet.columns.length - 1, 0)) };
 }
 
-function sheetXml(sheet) {
+function sheetXml(sheet, tableName = '') {
   const columns = sheet.columns;
+  const table = Boolean(tableName);
+  const headers = table ? tableHeaders(columns) : columns.map(column => column.header);
   const rowsXml = [];
   let r = 0;
   if (sheet.title) { r += 1; rowsXml.push(`<row r="${r}">${cell(`A${r}`, sheet.title, 'text', S.title)}</row>`); }
@@ -181,7 +220,7 @@ function sheetXml(sheet) {
   if (sheet.title || sheet.subtitle) r += 1;
   const headerRow = r + 1;
   r = headerRow;
-  rowsXml.push(`<row r="${r}">${columns.map((column, index) => cell(`${columnName(index)}${r}`, column.header, 'text', S.header)).join('')}</row>`);
+  rowsXml.push(`<row r="${r}">${columns.map((column, index) => cell(`${columnName(index)}${r}`, headers[index], 'text', S.header)).join('')}</row>`);
   const firstData = r + 1;
   const decimals = columns.map((column, index) => column.type === 'number' && hasDecimals(sheet.rows, index));
   for (const row of sheet.rows) {
@@ -198,7 +237,9 @@ function sheetXml(sheet) {
       if (!sums.has(index)) return `<c r="${ref}" s="${S.totalBlank}"/>`;
       const total = sheet.rows.reduce((sum, row) => sum + (toNumber(row[index]) || 0), 0);
       const letter = columnName(index);
-      return `<c r="${ref}" s="${decimals[index] ? S.totalDecimal : S.totalNumber}"><f>SUM(${letter}${firstData}:${letter}${lastData})</f><v>${total}</v></c>`;
+      // In a table the total follows the filter: SUBTOTAL(109, …) adds the visible rows only.
+      const formula = table ? `SUBTOTAL(109,${tableName}[${structured(headers[index])}])` : `SUM(${letter}${firstData}:${letter}${lastData})`;
+      return `<c r="${ref}" s="${decimals[index] ? S.totalDecimal : S.totalNumber}"><f>${xml(formula)}</f><v>${total}</v></c>`;
     }).join('')}</row>`);
   }
   const lastColumn = columnName(Math.max(columns.length - 1, 0));
@@ -211,10 +252,11 @@ function sheetXml(sheet) {
 <sheetFormatPr defaultRowHeight="15"/>
 <cols>${cols}</cols>
 <sheetData>${rowsXml.join('')}</sheetData>
-${sheet.rows.length ? `<autoFilter ref="A${headerRow}:${lastColumn}${lastData}"/>` : ''}
+${sheet.rows.length && !table ? `<autoFilter ref="A${headerRow}:${lastColumn}${lastData}"/>` : ''}
 <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
 <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 <headerFooter><oddFooter>&amp;L${xml(sheet.name || '')}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter>
+${table ? '<tableParts count="1"><tablePart r:id="rId1"/></tableParts>' : ''}
 </worksheet>`;
 }
 
@@ -229,13 +271,20 @@ function safeSheetName(name, used) {
 export function buildXlsx(sheets) {
   const used = new Set();
   const names = sheets.map(sheet => safeSheetName(sheet.name, used));
+  const tables = tableNames(sheets);
+  const tableIds = [];
+  tables.forEach((name, i) => { if (name) tableIds[i] = tableIds.filter(Boolean).length + 1; });
   const files = [
-    { name: '[Content_Types].xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name: '[Content_Types].xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${tables.map((name, i) => (name ? `<Override PartName="/xl/tables/table${tableIds[i]}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>` : '')).join('')}</Types>` },
     { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
-    { name: 'xl/workbook.xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((name, i) => `<sheet name="${xml(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${sheets.map((sheet, i) => { const { headerRow, lastData, lastColumn } = sheetLayout(sheet); const ref = `'${xml(names[i].replace(/'/g, "''"))}'`; return `${sheet.rows.length ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${ref}!$A$${headerRow}:$${lastColumn}$${lastData}</definedName>` : ''}<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${ref}!$${headerRow}:$${headerRow}</definedName>`; }).join('')}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+    { name: 'xl/workbook.xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((name, i) => `<sheet name="${xml(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${sheets.map((sheet, i) => { const { headerRow, lastData, lastColumn } = sheetLayout(sheet); const ref = `'${xml(names[i].replace(/'/g, "''"))}'`; return `${sheet.rows.length && !tables[i] ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${ref}!$A$${headerRow}:$${lastColumn}$${lastData}</definedName>` : ''}<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${ref}!$${headerRow}:$${headerRow}</definedName>`; }).join('')}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
     { name: 'xl/styles.xml', content: STYLES },
-    ...sheets.map((sheet, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, content: sheetXml(sheet) })),
+    ...sheets.map((sheet, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, content: sheetXml(sheet, tables[i]) })),
+    ...sheets.flatMap((sheet, i) => (tables[i] ? [
+      { name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table${tableIds[i]}.xml"/></Relationships>` },
+      { name: `xl/tables/table${tableIds[i]}.xml`, content: tableXml(sheet, tableIds[i], tables[i]) },
+    ] : [])),
   ];
   return zip(files);
 }

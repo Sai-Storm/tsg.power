@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, FileDown, FileUp, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
-import { advanceReport, apiRequest, listBanks, masterCashBook } from './api/client.js';
+import { advanceReport, apiRequest, listBanks, listPettyCash, listPettyCashClaims, masterCashBook } from './api/client.js';
 import { downloadXlsx } from './excel.js';
-import { advanceMonthSheets, advanceYearSheets, cashBookSheets, masterDataSheets } from './lib/financeSheets.js';
+import { advanceMonthSheets, advanceYearSheets, cashBookSheets, masterDataSheets, pettyCashSheets, summarySheet } from './lib/financeSheets.js';
 import './cashboard.css';
 
 const pad = n => String(n).padStart(2, '0');
@@ -137,25 +137,33 @@ export default function CashBoard({ notify }) {
   const exportExcel = async scope => {
     if (!data) return;
     const isMonth = scope === 'month';
-    const entries = isMonth ? monthEntries : withBalance(data.ledger || [], data.opening);
     const label = isMonth ? longMonth(month) : `Year ${year}`;
-    const summaryRows = (isMonth ? months.filter(item => item.month === month) : months).map(item => [monthLabel(item.month), num(item.opening), num(item.income), num(item.expense), num(item.income) - num(item.expense), num(item.opening) + num(item.income) - num(item.expense), num(item.invoiced), num(item.collected), num(item.receivable)]);
+    const monthRows = (isMonth ? months.filter(item => item.month === month) : months).map(item => [monthLabel(item.month), num(item.opening), num(item.income), num(item.expense), num(item.income) - num(item.expense), num(item.opening) + num(item.income) - num(item.expense), num(item.invoiced), num(item.collected), num(item.receivable)]);
     const subtitle = `TSG Power Engineering · ${label} · exported ${new Date().toLocaleString()}`;
     const from = isMonth ? `${month}-01` : `${year}-01-01`;
     const to = isMonth ? `${month}-${pad(new Date(Number(year), Number(month.slice(5, 7)), 0).getDate())}` : `${year}-12-31`;
     setExporting(scope);
-    let master; let advances;
-    try { [master, advances] = await Promise.all([masterCashBook(from, to), advanceReport(from, to)]); }
-    catch (error) { setExporting(''); notify?.(`Could not prepare the Excel file: ${error.message}`, 'error'); return; }
+    let master; let advances; let floats; let claims;
+    try {
+      [master, advances, floats, claims] = await Promise.all([
+        masterCashBook(from, to),
+        advanceReport(from, to).catch(() => []),            // old advances: history only
+        listPettyCash().catch(() => []),
+        listPettyCashClaims().catch(() => []),
+      ]);
+    } catch (error) { setExporting(''); notify?.(`Could not prepare the Excel file: ${error.message}`, 'error'); return; }
     setExporting('');
-    downloadXlsx(`TSG-income-expense-${isMonth ? month : year}`, [
-      { name: 'Summary', title: `Cash summary – ${label}`, subtitle, columns: [{ header: 'Month', width: 12 }, { header: 'Opening', type: 'number' }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }, { header: 'Closing', type: 'number' }, { header: 'Invoiced', type: 'number' }, { header: 'Collected', type: 'number' }, { header: 'Receivable (AR)', type: 'number', width: 17 }], rows: summaryRows, totals: { label: 'Total', columns: [2, 3, 4, 6, 7] } },
-      // Income, Expense and Cash book list every line with its payment method and bank.
-      ...cashBookSheets(master, label, subtitle),
-      { name: 'By job order', title: `Income & expense by job order – ${label}`, subtitle, columns: [{ header: 'Job order', width: 14 }, { header: 'Income', type: 'number' }, { header: 'Expense', type: 'number' }, { header: 'Net', type: 'number' }], rows: byJob(entries).map(row => [row.job, row.cash_in, row.cash_out, row.net]), totals: { label: 'Total', columns: [1, 2, 3] } },
-      ...masterDataSheets(master, label),
-      ...(isMonth ? advanceMonthSheets(advances, label) : advanceYearSheets(advances, year)),
-      { name: 'Receivables', title: 'Accounts receivable (open invoices)', subtitle: `As of ${shortDate(data.to < new Date().toISOString().slice(0, 10) ? data.to : new Date().toISOString().slice(0, 10))}`, columns: [{ header: 'Invoice', width: 16 }, { header: 'Job order', width: 12 }, { header: 'Customer', width: 28 }, { header: 'Invoice date', type: 'date' }, { header: 'Due date', type: 'date' }, { header: 'Invoice amount', type: 'number' }, { header: 'Received', type: 'number' }, { header: 'Outstanding', type: 'number' }, { header: 'Days overdue', type: 'number', width: 13 }], rows: receivables.map(item => [item.number, item.job_number || '', item.customer || '', item.date, item.due_date, num(item.total), num(item.received), num(item.outstanding), num(item.days_overdue)]), totals: { label: 'Total', columns: [5, 6, 7] } },
+    const receivableTotal = receivables.reduce((sum, item) => sum + num(item.outstanding), 0);
+    // Old staff advances are kept as history: their sheets only when there are any.
+    const OLD = { 'Advance sheet': 'Old advances', 'Advance summary': 'Old advance summary', 'Advances by staff': 'Old advances by staff' };
+    const oldAdvances = advances?.length ? (isMonth ? advanceMonthSheets(advances, label) : advanceYearSheets(advances, year)).map(sheet => ({ ...sheet, name: OLD[sheet.name] || sheet.name, title: `${sheet.title} (old advances, kept as history)` })) : [];
+    downloadXlsx(`TSG-cash-board-${isMonth ? month : year}`, [
+      summarySheet({ book: master, label, subtitle, floats, claims, from, to, receivable: receivableTotal }),
+      { name: 'Months', title: `Month by month · ${label}`, subtitle: 'Cash in and out as shown on the cash board.', columns: [{ header: 'Month', width: 12 }, { header: 'Opening', type: 'number' }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }, { header: 'Closing', type: 'number' }, { header: 'Invoiced', type: 'number' }, { header: 'Collected', type: 'number' }, { header: 'Receivable (AR)', type: 'number', width: 17 }], rows: monthRows, totals: { label: 'Total', columns: [2, 3, 4, 6, 7] } },
+      ...(([masterSheet, ...analysis]) => [masterSheet, ...cashBookSheets(master, label, subtitle), ...analysis])(masterDataSheets(master, label)),
+      ...pettyCashSheets(floats || [], claims || [], from, to, label),
+      { name: 'Receivables', title: 'Accounts receivable (open invoices)', subtitle: `As of ${shortDate(data.to < new Date().toISOString().slice(0, 10) ? data.to : new Date().toISOString().slice(0, 10))}`, table: true, columns: [{ header: 'Invoice', width: 16 }, { header: 'Job order', width: 12 }, { header: 'Customer', width: 28 }, { header: 'Invoice date', type: 'date' }, { header: 'Due date', type: 'date' }, { header: 'Invoice amount', type: 'number' }, { header: 'Received', type: 'number' }, { header: 'Outstanding', type: 'number' }, { header: 'Days overdue', type: 'number', width: 13 }], rows: receivables.map(item => [item.number, item.job_number || '', item.customer || '', item.date, item.due_date, num(item.total), num(item.received), num(item.outstanding), num(item.days_overdue)]), totals: { label: 'Total', columns: [5, 6, 7] } },
+      ...oldAdvances,
     ]);
   };
 
