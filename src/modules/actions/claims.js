@@ -1,8 +1,7 @@
 import { adminOnly, approveReject, statusOf } from './shared.js';
 
-// "Expenses & cash" lists company expenses (and older stand-alone staff claims)
-// with cash movements; the Type column tells them apart. Staff advances and
-// staff claims are handled in their own lists.
+// "Expenses & cash" lists company expenses with cash movements; the Type column
+// tells them apart. Staff spending goes through Petty cash.
 // Admin approves; Finance pays approved claims and posts approved cash entries.
 const financeStep = (role, actions) => (role === 'Admin' || role === 'Finance' ? actions : []);
 

@@ -48,7 +48,7 @@ select tests.eq('job collected = payments received', (select (j->>'collected')::
 select tests.eq('job expenses = approved expenses only (rejected excluded)', (select (j->>'expenses')::numeric from profit), 850000::numeric);
 select tests.eq('job materials = issued minus returned at cost', (select (j->>'materials')::numeric from profit), 8000::numeric);
 select tests.eq('job margin = revenue - costs', (select (j->>'margin')::numeric from profit), -358000::numeric);
-select tests.eq('job open advances counts the unsettled advance', (select (j->>'open_advances')::numeric from profit), 50000::numeric);
+select tests.ok('the old open advances figure is gone', not (select j ? 'open_advances' from profit));
 select tests.eq('period filter excludes jobs outside the range',
   (select count(*) from jsonb_array_elements(public.job_profitability('2000-01-01', '2000-01-31'))), 0::bigint);
 

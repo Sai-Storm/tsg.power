@@ -6,6 +6,10 @@ import { previewRows, saveXlsx } from '../excel.js';
 import './filePreview.css';
 
 const MAX_ROWS = 200;
+// "2026-12" reads as "December 2026" in a choice list.
+const pickLabel = value => (/^\d{4}-\d{2}$/.test(value)
+  ? new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })
+  : value);
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 // Safari cannot print a frame on its own, nor draw a page into a picture reliably.
 const isSafari = () => /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent) || /iP(hone|ad|od)/.test(navigator.userAgent);
@@ -148,8 +152,17 @@ function PagePreview({ item, notify, onClose }) {
 
 function ExcelPreview({ item, notify, onClose }) {
   const [index, setIndex] = useState(0);
-  const sheet = item.sheets[index];
+  // A sheet with "pick" columns (e.g. Month and Bank) gets a drop-down for each:
+  // choose a value to see only its rows. The downloaded file keeps every row.
+  const [picked, setPicked] = useState({});
+  const whole = item.sheets[index];
+  const picks = useMemo(() => (whole.pick || []).map(column => ({ column, header: whole.columns[column].header,
+    options: [...new Set(whole.rows.map(row => String(row[column] ?? '')))].filter(Boolean).sort() })), [whole]);
+  const sheet = useMemo(() => (picks.length
+    ? { ...whole, rows: whole.rows.filter(row => picks.every(({ column }) => !picked[column] || String(row[column] ?? '') === picked[column])) }
+    : whole), [whole, picks, picked]);
   const view = useMemo(() => previewRows(sheet, MAX_ROWS), [sheet]);
+  const openSheet = i => { setIndex(i); setPicked({}); };
   const download = () => {
     try { saveXlsx(item.filename, item.sheets); notify?.('Excel file downloaded.'); } catch (error) { notify?.(error.message, 'error'); }
   };
@@ -159,17 +172,24 @@ function ExcelPreview({ item, notify, onClose }) {
     <div className="preview-sheet" tabIndex={0} aria-label={sheet.name}>
       {sheet.title && <h3>{sheet.title}</h3>}
       {sheet.subtitle && <p>{sheet.subtitle}</p>}
+      {picks.length > 0 && <div className="preview-picks" data-no-float role="group" aria-label="Choose what to show">
+        {picks.map(({ column, header, options }) => <label key={column}><span>{header}</span>
+          <select value={picked[column] || ''} onChange={event => setPicked(old => ({ ...old, [column]: event.target.value }))} aria-label={header}>
+            <option value="">All</option>{options.map(option => <option key={option} value={option}>{pickLabel(option)}</option>)}
+          </select></label>)}
+        <span className="preview-pick-count">{sheet.rows.length.toLocaleString('en-US')} {sheet.rows.length === 1 ? 'entry' : 'entries'}</span>
+      </div>}
       <table>
         <thead><tr>{sheet.columns.map((column, i) => <th key={i}>{column.header}</th>)}</tr></thead>
         <tbody>
-          {view.rows.map((row, r) => <tr key={r}>{row.map((value, i) => <td key={i} className={kind(i)}>{value}</td>)}</tr>)}
-          {!view.rows.length && <tr><td className="preview-empty" colSpan={sheet.columns.length}>{item.sheets.length > 1 || sheet.title ? 'No rows on this sheet.' : 'Empty sheet with the column headers.'}</td></tr>}
+          {view.rows.map((row, r) => <tr key={r}>{row.map((value, i) => <td key={i} className={kind(i) || (String(value).length <= 10 ? 'short' : undefined)}>{value}</td>)}</tr>)}
+          {!view.rows.length && <tr><td className="preview-empty" colSpan={sheet.columns.length}>{picks.length && whole.rows.length ? 'Nothing for this choice.' : item.sheets.length > 1 || sheet.title ? 'No rows on this sheet.' : 'Empty sheet with the column headers.'}</td></tr>}
         </tbody>
         {view.totals && <tfoot><tr>{view.totals.map((value, i) => <td key={i} className={i ? kind(i) : undefined}>{value}</td>)}</tr></tfoot>}
       </table>
     </div>
     {item.sheets.length > 1 && <div className="preview-tabs" role="tablist" aria-label="Sheets">
-      {item.sheets.map((each, i) => <button key={i} type="button" role="tab" aria-selected={i === index} className={i === index ? 'active' : ''} onClick={() => setIndex(i)}>{each.name}</button>)}
+      {item.sheets.map((each, i) => <button key={i} type="button" role="tab" aria-selected={i === index} className={i === index ? 'active' : ''} onClick={() => openSheet(i)}>{each.name}</button>)}
     </div>}
   </PreviewWindow>;
 }

@@ -1,6 +1,6 @@
 // Browser tests (npm run test:e2e).
 //   e2e/smoke.spec.js         always runs: the app loads and the sign-in page works.
-//   e2e/advance-flow.spec.js  the full advance workflow; runs only when test
+//   e2e/hr-settings-flow.spec.js  settings, leave/overtime and Excel; runs only when test
 //                             accounts are given (see e2e/README.md). Point it at
 //                             a TEST Supabase project, never the live one.
 import { defineConfig, devices } from '@playwright/test';

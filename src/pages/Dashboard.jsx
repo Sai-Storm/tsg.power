@@ -4,7 +4,7 @@ import {
   ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarOff, ClipboardCheck, Download, FileText,
   HandCoins, IdCard, Landmark, LayoutDashboard, PackageCheck, ReceiptText, ShoppingCart, UsersRound, Wallet,
 } from 'lucide-react';
-import { apiRequest, myStaffRecord } from '../api/client.js';
+import { apiRequest, listPettyCashClaims, myStaffRecord } from '../api/client.js';
 import PageHeader from '../components/PageHeader.jsx';
 import { moduleInfo } from '../data.js';
 import { normalizeList } from '../lib/records.js';
@@ -71,6 +71,7 @@ export default function Dashboard({ user }) {
   const dashboardQuery = useQuery({ queryKey: ['dashboard', user.role], queryFn: () => apiRequest('/dashboard'), staleTime: 30_000 });
   const dashboardData = dashboardQuery.data?.data || dashboardQuery.data || {};
   const liveCounts = dashboardData.counts || dashboardData.stats || dashboardData;
+  const pettyClaims = useQuery({ queryKey: ['dashboard-petty-claims', user.role], queryFn: () => listPettyCashClaims().catch(() => []), enabled: isAdmin, staleTime: 20_000 });
   const cashQuery = useQuery({ queryKey: ['dashboard-cash', user.role], queryFn: () => apiRequest('/cash-claims?page=1&limit=5'), enabled: isAdmin, staleTime: 20_000 });
   const cashRows = normalizeList(cashQuery.data, moduleInfo['cash-claims'].columns);
   const mine = useMyWork(user, liveCounts, isEmployee);
@@ -85,13 +86,13 @@ export default function Dashboard({ user }) {
   ] : [
     { label: 'My assigned jobs', value: mine?.assignedJobs ?? 0, target: '/jobs', icon: BriefcaseBusiness, color: 'blue' },
     { label: "Today's schedule", value: mine?.todaysJobs ?? 0, target: '/jobs', icon: ClipboardCheck, color: 'violet' },
-    { label: 'Claims awaiting payment', value: mine?.claimsAwaitingPayment ?? 0, target: '/my-claims', icon: ReceiptText, color: 'amber' },
-    { label: 'Advance to return', value: mine?.openAdvanceBalance ?? 0, target: '/my-advances', icon: Wallet, color: 'green' },
+    { label: 'Petty cash claims to be repaid', value: mine?.claimsNotRepaid ?? 0, target: '/petty-cash', icon: ReceiptText, color: 'amber' },
+    { label: 'Petty cash in hand', value: mine?.pettyInHand ?? 0, target: '/petty-cash', icon: Wallet, color: 'green' },
     { label: 'Pending quotations', value: metric(['pendingQuotations', 'pending_quotations', 'quotations.pending']) ?? '—', target: '/quotations', icon: FileText, color: 'teal' },
   ];
   const pendingItems = [
     !isAdmin && ['Quotations', FileText, '/quotations', metric(['pendingQuotations', 'pending_quotations'])],
-    isAdmin && ['Expense claims', ReceiptText, '/staff-claims', metric(['pendingExpenseClaims', 'pending_expense_claims'])],
+    isAdmin && ['Petty cash claims to check', ReceiptText, '/petty-cash', (pettyClaims.data || []).filter(claim => claim.status === 'Submitted').length],
     ['Material requests', PackageCheck, '/material-requests', metric(['pendingMaterialRequests', 'pending_material_requests'])],
   ].filter(Boolean);
   // Everyone with a staff record is asked to store their national ID card once.
@@ -111,7 +112,7 @@ export default function Dashboard({ user }) {
       <div className="stat-grid">
         {stats.map((stat, index) => (
           <MetricCard key={stat.label} stat={stat} index={index}
-            value={moneyText(stat.value, /revenue|payment|expense|cash|claim|advance/i.test(stat.label))}
+            value={moneyText(stat.value, /revenue|payment|expense|cash|claim/i.test(stat.label))}
             delta={formatDelta(stat.delta)} />
         ))}
       </div>

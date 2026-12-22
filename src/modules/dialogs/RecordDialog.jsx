@@ -39,8 +39,6 @@ const addDays = (isoDate, days) => {
 const DUE_RULES = {
   invoices: { setting: 'default_due_days', base: 'invoice date', noun: 'due date', label: days => `Default period (invoice date + ${days} days)` },
   income: { setting: 'default_due_days', base: 'invoice date', noun: 'due date', label: days => `Default period (invoice date + ${days} days)` },
-  'new-advance': { setting: 'advance_settlement_days', base: 'request date', noun: 'expected settlement date', label: days => `Auto (request date + ${days} days)` },
-  'my-advance': { setting: 'advance_settlement_days', base: 'request date', noun: 'expected settlement date', label: days => `Auto (request date + ${days} days)` },
 };
 
 export default function RecordDialog({ dialog, columns, typedConfirm, setTypedConfirm, onClose, onConfirm, notify }) {
@@ -154,8 +152,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     : null;
 
   // Due dates with two options: automatic (base date + days from Settings,
-  // 14 by default) or a manual date. Invoices: payment due date; advances:
-  // expected settlement date.
+  // 14 by default) or a manual date: the invoice payment due date.
   // Age follows the date of birth as it is typed (Staff management).
   const hasAgeField = isSchemaForm && formFields.some(field => field.key === 'age');
   useEffect(() => {
@@ -258,8 +255,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     || (field.key === 'amount_received' && !bill.already);
   const hiddenField = field => (isInvoice && hiddenInvoiceField(field)) || CLAIM_MODULES.includes(dialog.module) && (
     (field.key === 'job_id' && fieldValues.category === 'Office')
-    || (field.key === 'office_type' && fieldValues.category !== 'Office')
-    || (field.key === 'advance_id' && fieldValues.payment_source !== 'From advance'));
+    || (field.key === 'office_type' && fieldValues.category !== 'Office'));
 
   // What is wrong with one field (empty string when it is fine).
   const invoiceProblem = field => {
@@ -293,7 +289,6 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     }
     if (claim && field.key === 'job_id' && fieldValues.category === 'Job' && empty) return 'Choose the job order.';
     if (claim && field.key === 'office_type' && fieldValues.category === 'Office' && empty) return 'Choose the office expense type.';
-    if (claim && field.key === 'advance_id' && fieldValues.payment_source === 'From advance' && empty) return 'Choose the advance.';
     // A claim needs a receipt, or a written reason why there is none.
     if (claim && field.key === 'receipt_file' && !isFileValue(value) && !String(fieldValues.exception_reason || '').trim()) return 'Attach the receipt, or write why there is none.';
     if (!field.money && field.type === 'number' && value !== '' && value != null && Number(value) < Number(field.min || 0)) return `Must be ${field.min || 0} or more.`;

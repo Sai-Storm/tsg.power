@@ -7,8 +7,8 @@ import PageHeader from '../components/PageHeader.jsx';
 import '../insights.css';
 
 // Revenue minus costs for every job order.
-//   Revenue = issued invoices · Costs = approved/paid expenses (incl. approved
-//   advance expenses) + materials issued at cost price.
+//   Revenue = issued invoices · Costs = approved/paid expenses + approved petty
+//   cash claims for the job + materials issued at cost price.
 
 const money = value => `${Math.round(Number(value) || 0).toLocaleString('en-US')} MMK`;
 const pct = value => (value == null ? '—' : `${Number(value).toFixed(1)}%`);
@@ -36,11 +36,11 @@ export default function JobProfitability() {
   const all = (Array.isArray(query.data) ? query.data : []).map(job => ({
     ...job,
     revenue: Number(job.revenue) || 0, collected: Number(job.collected) || 0, expenses: Number(job.expenses) || 0,
-    materials: Number(job.materials) || 0, costs: Number(job.costs) || 0, margin: Number(job.margin) || 0, open_advances: Number(job.open_advances) || 0,
+    materials: Number(job.materials) || 0, costs: Number(job.costs) || 0, margin: Number(job.margin) || 0,
   }));
   const term = search.trim().toLowerCase();
   const jobs = all
-    .filter(job => !onlyWithActivity || job.revenue || job.costs || job.open_advances)
+    .filter(job => !onlyWithActivity || job.revenue || job.costs)
     .filter(job => !term || `${job.number} ${job.title} ${job.customer || ''}`.toLowerCase().includes(term))
     .sort(SORTS[sort].fn);
 
@@ -72,7 +72,7 @@ export default function JobProfitability() {
       {query.isError && <p className="ins-error">{query.error?.message}</p>}
       {!query.isLoading && !jobs.length && <p className="ins-empty">No jobs match these filters.</p>}
       {jobs.length > 0 && <div className="ins-table-wrap"><table className="ins-table">
-        <thead><tr><th /><th>Job</th><th>Status</th><th className="num">Revenue</th><th className="num">Costs</th><th className="ins-margin-col">Margin</th><th className="num">Margin %</th><th className="num">Open advances</th></tr></thead>
+        <thead><tr><th /><th>Job</th><th>Status</th><th className="num">Revenue</th><th className="num">Costs</th><th className="ins-margin-col">Margin</th><th className="num">Margin %</th></tr></thead>
         <tbody>
           {jobs.map(job => {
             const expanded = open === job.id;
@@ -91,9 +91,8 @@ export default function JobProfitability() {
                   </div>
                 </td>
                 <td data-label="Margin %" className="num">{pct(job.margin_pct)}</td>
-                <td data-label="Open advances" className="num">{job.open_advances ? money(job.open_advances) : '—'}</td>
               </tr>
-              {expanded && <tr className="ins-breakdown"><td /><td colSpan={7}>
+              {expanded && <tr className="ins-breakdown"><td /><td colSpan={6}>
                 <div className="ins-breakdown-grid">
                   <span>Invoiced <b>{money(job.revenue)}</b></span>
                   <span>Collected <b>{money(job.collected)}</b></span>
@@ -101,14 +100,13 @@ export default function JobProfitability() {
                   <span>Materials at cost <b>{money(job.materials)}</b></span>
                   {Object.entries(job.cost_by_category || {}).map(([category, value]) => <span key={category}>{category} <b>{money(value)}</b></span>)}
                 </div>
-                {job.open_advances > 0 && <p className="ins-hint">{money(job.open_advances)} of advances on this job are not settled yet. The margin will change once they are.</p>}
               </td></tr>}
             </Fragment>;
           })}
         </tbody>
       </table></div>}
       <details className="ins-howto"><summary><Info size={15} />How is this calculated?</summary>
-        <p>Revenue is issued invoices. Costs are approved or paid expenses (including approved advance expenses) plus materials issued to the job at cost price. Advances themselves are not counted, so money is never counted twice.</p>
+        <p>Revenue is issued invoices. Costs are approved or paid expenses, approved petty cash claims for the job, and materials issued to the job at cost price. Petty cash given to staff is not a cost until it is spent and the claim is approved, so money is never counted twice.</p>
       </details>
     </section>
   </div>;

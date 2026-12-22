@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, CircleDollarSign, FileDown, HandCoins, Plus, ReceiptText, Undo2, Wallet, X } from 'lucide-react';
 import {
@@ -66,7 +65,6 @@ export default function PettyCash({ user, notify }) {
     {tab === 'floats' && finance && <Floats floats={floats.data || []} claims={claims.data || []} notify={notify} />}
     {tab === 'check' && finance && <CheckClaims claims={claims.data || []} myId={myId} admin={admin} notify={notify} />}
     {tab === 'mine' && <Mine floats={(floats.data || []).filter(item => !finance || item.staff_id === myId)} claims={(claims.data || []).filter(item => !finance || item.staff_id === myId)} notify={notify} />}
-    <p className="ins-hint">Older staff advances and expense claims are kept as history: <Link to={finance ? '/advances' : '/my-advances'}>open the old advances</Link>.</p>
   </div>;
 }
 

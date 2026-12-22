@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, FileDown, FileUp, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
-import { advanceReport, apiRequest, listBanks, listPettyCash, listPettyCashClaims, masterCashBook } from './api/client.js';
+import { apiRequest, listBanks, listPettyCash, listPettyCashClaims, masterCashBook } from './api/client.js';
 import { downloadXlsx } from './excel.js';
-import { advanceMonthSheets, advanceYearSheets, cashBookSheets, masterDataSheets, pettyCashSheets, summarySheet } from './lib/financeSheets.js';
+import { cashBookSheets, masterDataSheets, pettyCashSheets, summarySheet } from './lib/financeSheets.js';
 import './cashboard.css';
 
 const pad = n => String(n).padStart(2, '0');
@@ -34,9 +34,11 @@ function byJob(entries) {
 
 const lastDay = key => `${key}-${pad(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0).getDate())}`;
 
-/** Cash in / out per bank for one month ("Cash" = no bank), from the cash book lines. */
-function ByBank({ month, notify }) {
+/** By month & bank: choose a month and a bank to see its money in and out ("Cash" = no bank). */
+function ByMonthBank({ month: boardMonth, notify }) {
+  const [month, setMonth] = useState(boardMonth);
   const [bank, setBank] = useState('');
+  useEffect(() => { setMonth(boardMonth); }, [boardMonth]);
   const book = useQuery({ queryKey: ['master-cash-book', month], queryFn: () => masterCashBook(`${month}-01`, lastDay(month)), staleTime: 30_000 });
   const banks = useQuery({ queryKey: ['banks'], queryFn: listBanks, staleTime: 5 * 60_000 });
   const rows = book.data?.rows || [];
@@ -51,8 +53,8 @@ function ByBank({ month, notify }) {
   const lines = bank ? rows.filter(row => (row.bank || 'Cash') === bank) : [];
   const exportBank = () => {
     try {
-      downloadXlsx(`TSG-by-bank-${month}${bank ? `-${bank}` : ''}`, [{
-        name: 'By bank', title: `Cash in and out by bank · ${longMonth(month)}`,
+      downloadXlsx(`TSG-by-month-bank-${month}${bank ? `-${bank}` : ''}`, [{
+        name: 'By month & bank', title: `Cash in and out by bank · ${longMonth(month)}`,
         columns: [{ header: 'Bank', width: 24 }, { header: 'Entries', type: 'number', width: 9 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }],
         rows: shown.map(row => [row.name, row.count, row.cashIn, row.cashOut, row.net]), totals: { label: 'Total', columns: [1, 2, 3, 4] },
       }, ...(bank ? [{
@@ -63,8 +65,9 @@ function ByBank({ month, notify }) {
     } catch (error) { notify?.(error.message, 'error'); }
   };
   return <section className="panel cb-panel">
-    <div className="panel-heading"><div><h2>By bank · {longMonth(month)}</h2><p>Choose the month above and a bank to see its money in and out. “Cash” is money without a bank.</p></div>
+    <div className="panel-heading"><div><h2>By month &amp; bank</h2><p>Choose a month and a bank to see its money in and out. “Cash” is money without a bank.</p></div>
       <div className="cb-filters">
+        <label className="cb-month"><span>Month</span><input type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)} aria-label="Choose the month" /></label>
         <label className="cb-month"><span>Bank</span><select value={bank} onChange={event => setBank(event.target.value)} aria-label="Bank"><option value="">All banks</option>{names.map(name => <option key={name}>{name}</option>)}</select></label>
         <button className="secondary-button" disabled={!shown.length} onClick={exportBank}><FileDown size={15} />Excel</button>
       </div>
@@ -143,27 +146,22 @@ export default function CashBoard({ notify }) {
     const from = isMonth ? `${month}-01` : `${year}-01-01`;
     const to = isMonth ? `${month}-${pad(new Date(Number(year), Number(month.slice(5, 7)), 0).getDate())}` : `${year}-12-31`;
     setExporting(scope);
-    let master; let advances; let floats; let claims;
+    let master; let floats; let claims;
     try {
-      [master, advances, floats, claims] = await Promise.all([
+      [master, floats, claims] = await Promise.all([
         masterCashBook(from, to),
-        advanceReport(from, to).catch(() => []),            // old advances: history only
         listPettyCash().catch(() => []),
         listPettyCashClaims().catch(() => []),
       ]);
     } catch (error) { setExporting(''); notify?.(`Could not prepare the Excel file: ${error.message}`, 'error'); return; }
     setExporting('');
     const receivableTotal = receivables.reduce((sum, item) => sum + num(item.outstanding), 0);
-    // Old staff advances are kept as history: their sheets only when there are any.
-    const OLD = { 'Advance sheet': 'Old advances', 'Advance summary': 'Old advance summary', 'Advances by staff': 'Old advances by staff' };
-    const oldAdvances = advances?.length ? (isMonth ? advanceMonthSheets(advances, label) : advanceYearSheets(advances, year)).map(sheet => ({ ...sheet, name: OLD[sheet.name] || sheet.name, title: `${sheet.title} (old advances, kept as history)` })) : [];
     downloadXlsx(`TSG-cash-board-${isMonth ? month : year}`, [
       summarySheet({ book: master, label, subtitle, floats, claims, from, to, receivable: receivableTotal }),
       { name: 'Months', title: `Month by month · ${label}`, subtitle: 'Cash in and out as shown on the cash board.', columns: [{ header: 'Month', width: 12 }, { header: 'Opening', type: 'number' }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }, { header: 'Closing', type: 'number' }, { header: 'Invoiced', type: 'number' }, { header: 'Collected', type: 'number' }, { header: 'Receivable (AR)', type: 'number', width: 17 }], rows: monthRows, totals: { label: 'Total', columns: [2, 3, 4, 6, 7] } },
       ...(([masterSheet, ...analysis]) => [masterSheet, ...cashBookSheets(master, label, subtitle), ...analysis])(masterDataSheets(master, label)),
       ...pettyCashSheets(floats || [], claims || [], from, to, label),
       { name: 'Receivables', title: 'Accounts receivable (open invoices)', subtitle: `As of ${shortDate(data.to < new Date().toISOString().slice(0, 10) ? data.to : new Date().toISOString().slice(0, 10))}`, table: true, columns: [{ header: 'Invoice', width: 16 }, { header: 'Job order', width: 12 }, { header: 'Customer', width: 28 }, { header: 'Invoice date', type: 'date' }, { header: 'Due date', type: 'date' }, { header: 'Invoice amount', type: 'number' }, { header: 'Received', type: 'number' }, { header: 'Outstanding', type: 'number' }, { header: 'Days overdue', type: 'number', width: 13 }], rows: receivables.map(item => [item.number, item.job_number || '', item.customer || '', item.date, item.due_date, num(item.total), num(item.received), num(item.outstanding), num(item.days_overdue)]), totals: { label: 'Total', columns: [5, 6, 7] } },
-      ...oldAdvances,
     ]);
   };
 
@@ -194,7 +192,7 @@ export default function CashBoard({ notify }) {
         </table></div>
       </section>
 
-      <ByBank month={month} notify={notify} />
+      <ByMonthBank month={month} notify={notify} />
 
       <section className="panel cb-panel">
         <div className="panel-heading"><div><h2>Cash book · {longMonth(month)}</h2><p>Every receipt and payment with running balance, linked to job orders.</p></div>
@@ -239,7 +237,7 @@ export default function CashBoard({ notify }) {
         </section>
       </div>
 
-      <div className="module-note"><Landmark size={15} /><span>Starting cash balance {money(data.starting_balance)} comes from <Link to="/settings">Settings → Opening cash balance</Link>. Cash in = invoice receipts and posted receipts. Cash out = paid expenses (not funded from an advance), issued advances, salaries and posted payments.</span></div>
+      <div className="module-note"><Landmark size={15} /><span>Starting cash balance {money(data.starting_balance)} comes from <Link to="/settings">Settings → Opening cash balance</Link>. Cash in = invoice receipts, posted receipts and petty cash returned. Cash out = paid expenses, petty cash given, petty cash claims repaid, staff loans and posted payments.</span></div>
     </>}
   </>;
 }

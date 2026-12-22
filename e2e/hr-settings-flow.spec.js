@@ -1,11 +1,11 @@
 // New features through the real screens:
 //   settings tabs (company & lists / numbering & rules, no duplicates),
-//   the cash board Excel downloads (master data + advance sheets
+//   the cash board Excel downloads (master data + petty cash sheets
 //   inside "Excel · month" and "Excel · year"), recording leave and overtime as
 //   admin and seeing them on the team schedule, removing them again, the
 //   short name field when creating an account, editing an existing account,
 //   staff registering overtime and the admin confirming it, the admin generating
-//   a staff ID card from Staff management (staff can only download it), the advance settlement date options, and the staff views.
+//   a staff ID card from Staff management (staff can only download it), and the staff views.
 // Runs only when the test accounts are set (see e2e/README.md). It creates real
 // records, so point it at a TEST Supabase project.
 import { readFile } from 'node:fs/promises';
@@ -58,23 +58,23 @@ test('settings has one place for each thing', async ({ browser }) => {
   await close();
 });
 
-test('cash board Excel month and year include master data and advance sheets', async ({ browser }) => {
+const SHEETS = ['Summary', 'Months', 'Master data', 'Income', 'Expense', 'Cash book', 'By category', 'By type', 'By job order', 'By job type', 'By month & bank', 'Petty cash', 'Petty cash claims', 'Petty cash by staff', 'Petty cash spending', 'Receivables'];
+test('cash board Excel month and year include master data and petty cash sheets', async ({ browser }) => {
   const { page, close } = await signIn(browser, 'admin');
   await page.goto('/cash-board');
   const monthButton = page.getByRole('button', { name: 'Excel · month' });
   await expect(monthButton).toBeEnabled();
   const [monthFile] = await Promise.all([page.waitForEvent('download'), monthButton.click().then(() => page.getByRole('button', { name: 'Download', exact: true }).click())]);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  expect(monthFile.suggestedFilename()).toMatch(/^TSG-income-expense-\d{4}-\d{2}\.xlsx$/);
-  expect(await sheetNamesOf(monthFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'By job type', 'By bank', 'By month', 'Advance sheet', 'Receivables']);
+  expect(monthFile.suggestedFilename()).toMatch(/^TSG-cash-board-\d{4}-\d{2}\.xlsx$/);
+  expect(await sheetNamesOf(monthFile)).toEqual(SHEETS);
   // payment method is a column, not its own sheet
   expect((await readFile(await monthFile.path())).toString('utf8')).toContain('Payment method');
   const yearButton = page.getByRole('button', { name: /^Excel · \d{4}$/ });
   const [yearFile] = await Promise.all([page.waitForEvent('download'), yearButton.click().then(() => page.getByRole('button', { name: 'Download', exact: true }).click())]);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  expect(await sheetNamesOf(yearFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'By job type', 'By bank', 'By month', 'Advance summary', 'Advances by staff', 'Advance sheet', 'Receivables']);
+  expect(await sheetNamesOf(yearFile)).toEqual(SHEETS);
   // no separate export panel any more
-  await expect(page.getByText(/Master data & advance/i)).toHaveCount(0);
   await close();
 });
 
@@ -245,22 +245,6 @@ test('admin generates a staff ID card from Staff management', async ({ browser }
   const [file] = await Promise.all([page.waitForEvent('download'), preview.getByRole('button', { name: 'Download' }).click()]);
   expect(file.suggestedFilename()).toMatch(/^ID card - .*\.pdf$/);
   await expect(page.getByText(/ID card for .* saved/)).toBeVisible();
-  await close();
-});
-
-test('advance settlement date: automatic +14 days or a manual date, never before the request date', async ({ browser }) => {
-  const { page, close } = await signIn(browser, 'admin');
-  await page.goto('/advances');
-  await page.getByRole('button', { name: 'New advance' }).click();
-  const modal = page.locator('.modal');
-  await modal.locator('label', { hasText: 'Request date' }).locator('input').fill('2026-12-15');
-  await expect(modal.locator('label', { hasText: 'Expected settlement date' }).locator('select')).toHaveValue(/Auto \(request date \+ \d+ days\)/);
-  await expect(modal.locator('label', { hasText: 'Settle by' }).locator('input')).toHaveValue('2026-12-29');
-  await modal.locator('label', { hasText: 'Settle by' }).locator('input').fill('2026-11-22');
-  await expect(modal.locator('label', { hasText: 'Expected settlement date' }).locator('select')).toHaveValue('Manual date');
-  await expect(modal.getByText('The expected settlement date cannot be before the request date.')).toBeVisible();
-  await expect(modal.getByRole('button', { name: 'Issue staff advance' })).toBeDisabled();
-  await page.keyboard.press('Escape');
   await close();
 });
 

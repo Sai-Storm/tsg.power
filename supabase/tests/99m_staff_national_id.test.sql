@@ -44,4 +44,4 @@ select tests.eq('the admin removes a side', public.set_national_id((select b1 fr
 select tests.eq('status after removing', (select national_id from public.v_staff where id = (select b1 from nid)), 'Back missing');
 select tests.eq('nobody stored yet', (select national_id from public.v_staff where profile_id = '00000000-0000-0000-0000-0000000000a1'), 'Not stored');
 reset role;
-select tests.ok('schema version 20261231600000', public.schema_version() = '20261231600000');
+select tests.ok('schema version 20261231600000 or later', public.schema_version() >= '20261231600000');

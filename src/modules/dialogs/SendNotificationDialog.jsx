@@ -100,7 +100,7 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
         </fieldset>
 
         <label className="wide-field" {...missing.attrs('title')}>Title
-          <input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} placeholder="e.g. Submit your advance receipts by Friday" autoFocus />
+          <input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} placeholder="e.g. Submit your petty cash vouchers by Friday" autoFocus />
           <FieldProblem message={missing.problemFor('title')} />
         </label>
         <label className="wide-field">Message
@@ -114,7 +114,7 @@ export default function SendNotificationDialog({ user, onClose, onConfirm }) {
           {pictureError && <p className="send-note-error" role="alert">{pictureError}</p>}
         </div>
         <label className="wide-field">Related to
-          <input value={relatedTo} maxLength={80} onChange={event => setRelatedTo(event.target.value)} placeholder="e.g. TSG003 or Advance ADV-2026-0002 (optional)" />
+          <input value={relatedTo} maxLength={80} onChange={event => setRelatedTo(event.target.value)} placeholder="e.g. TSG003 or Petty cash PC-NP-Dec-001 (optional)" />
         </label>
       </div>
 

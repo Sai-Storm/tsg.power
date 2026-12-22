@@ -20,7 +20,6 @@ import { initials } from './lib/records.js';
 import { initialUser, oauthErrorFromUrl } from './lib/session.js';
 import { isAdminRole, isFinanceRole } from './lib/roles.js';
 import { useSchemaCheck, useUnreadCount } from './lib/useAppStatus.js';
-import { flushOfflineDrafts } from './lib/offlineDrafts.js';
 import { useScrollReveal } from './lib/useScrollReveal.js';
 import { useBellRing } from './lib/bell.js';
 import { startFloatLabels } from './lib/floatLabels.js';
@@ -32,7 +31,6 @@ const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'));
 const JobProfitability = lazy(() => import('./pages/JobProfitability.jsx'));
-const AdvanceOverview = lazy(() => import('./pages/AdvanceOverview.jsx'));
 const TeamSchedule = lazy(() => import('./TeamSchedule.jsx'));
 const CashBoard = lazy(() => import('./CashBoard.jsx'));
 const Receivables = lazy(() => import('./pages/Receivables.jsx'));
@@ -60,7 +58,7 @@ function FilePreviewHost({ notify }) {
   return item && <Suspense fallback={null}><FilePreview item={item} notify={notify} onClose={close} /></Suspense>;
 }
 
-const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/advance-overview': 'Advance overview', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
+const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
 
 // Full-screen loading screen (same look as the one in index.html).
 export function AppSplash({ title = 'Loading TSG Power', detail = 'Getting things ready for you' }) {
@@ -177,17 +175,8 @@ export default function App() {
   // on). Each one is sent at most once a day, so calling them on login is safe.
   useEffect(() => {
     if (!isFinanceRole(user?.role)) return;
-    apiRequest('/advances/reminders', { method: 'POST' }).catch(() => {});
     apiRequest('/alerts/daily', { method: 'POST' }).catch(() => {});
   }, [user?.id, user?.role]);
-  // Expenses saved on the phone while offline upload once the connection is back.
-  useEffect(() => {
-    if (!user?.id) return undefined;
-    const sync = () => flushOfflineDrafts().then(count => { if (count) notify(`${count} expense${count === 1 ? '' : 's'} saved offline ${count === 1 ? 'was' : 'were'} uploaded.`); }).catch(() => {});
-    sync();
-    window.addEventListener('online', sync);
-    return () => window.removeEventListener('online', sync);
-  }, [user?.id]);
   // Letterhead, phone numbers, bank details... for printed documents (Settings > Company & lists).
   useEffect(() => { if (user?.id) { setCompanyLoader(companyDetails); refreshCompany().catch(() => {}); } }, [user?.id]);
   const unread = useUnreadCount(user);
@@ -315,10 +304,10 @@ export default function App() {
             <Route path="/cash-board" element={financeOnly(<CashBoard user={user} notify={notify} />)} />
             <Route path="/reports" element={financeOnly(<ReportsPage notify={notify} />)} />
             <Route path="/job-profitability" element={financeOnly(<JobProfitability notify={notify} />)} />
-            <Route path="/advance-overview" element={financeOnly(<AdvanceOverview />)} />
             <Route path="/receivables" element={financeOnly(<Receivables notify={notify} />)} />
             <Route path="/purchasing" element={financeOnly(<Purchasing notify={notify} />)} />
-            <Route path="/my-expense-claims" element={<Navigate to="/my-claims" replace />} />
+            {/* The old staff advances and expense claims were replaced by Petty cash. */}
+            {['/my-expense-claims', '/my-claims', '/staff-claims', '/my-advances', '/advances', '/advance-overview'].map(path => <Route key={path} path={path} element={<Navigate to="/petty-cash" replace />} />)}
             <Route path="/management-report" element={financeOnly(<ManagementReport />)} />
             <Route path="/data-import" element={financeOnly(<DataImport user={user} notify={notify} />)} />
             <Route path="/settings" element={adminOnly(<SettingsPage user={user} notify={notify} />)} />

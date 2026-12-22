@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench, Image as PictureIcon } from 'lucide-react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Activity, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench, Image as PictureIcon } from 'lucide-react';
 import { apiRequest, exportModule, saveCustomerMachines, setAccountShortName } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
@@ -10,13 +10,11 @@ import Status from '../components/Status.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import MoreText from '../components/MoreText.jsx';
 import { confirmDialog } from '../components/AskDialog.jsx';
-import AdvanceExpensesDialog from '../AdvanceExpenses.jsx';
 import { apiEndpoint, initials, isStatus, lookupRecords, normalizeList, requestBody, rowAvatar, toApiRecord } from '../lib/records.js';
 import { canPrintDocument, documentLabel, printRecordDocument } from '../lib/print.js';
 import { saveSessionUser, initialUser } from '../lib/session.js';
 import workflowActions from './actions/index.js';
 import RecordDialog from './dialogs/RecordDialog.jsx';
-import AdvanceIssueDialog from './dialogs/AdvanceIssueDialog.jsx';
 import SalaryPaymentDialog from './dialogs/SalaryPaymentDialog.jsx';
 import StaffProfileDialog from './dialogs/StaffProfileDialog.jsx';
 import StockMovementDialog from './dialogs/StockMovementDialog.jsx';
@@ -26,7 +24,6 @@ import SendNotificationDialog from './dialogs/SendNotificationDialog.jsx';
 import AccountEditDialog from './dialogs/AccountEditDialog.jsx';
 import IdCardDialog from '../components/IdCardDialog.jsx';
 const StaffBirthdayCard = lazy(() => import('../components/BirthdayCard.jsx').then(module => ({ default: module.StaffBirthdayCard })));
-import { isFinanceRole } from '../lib/roles.js';
 
 const PAGE_SIZE = 10;
 // Free-text columns: folded to two lines with a More/Less toggle.
@@ -46,7 +43,7 @@ function cardKeyColumns(columns) {
 const SUCCESS = {
   'reset-password': 'Password reset.', 'account-edit': 'Account updated.', 'account-photo': 'Profile picture updated.', 'my-account': 'Your account has been updated.',
   'staff-profile': 'Staff profile updated.', 'salary-payment': 'Salary marked as paid. Voucher generated in Expenses & cash.',
-  payment: 'Payment recorded.', 'advance-issue': 'Money released. The staff member can now record expenses.',
+  payment: 'Payment recorded.',
   'service-report': 'Completion report submitted for manager review.', 'assign-job': 'Job assignment saved.', 'job-invoice': 'Invoice generated.',
   'job-close': 'Job closed.', 'job-cancel': 'Job cancelled with reason recorded.', 'job-note': 'Job note saved.',
 };
@@ -130,16 +127,15 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
 
   const isAdmin = user.role === 'Admin';
   // Finance works like Admin on the money pages (the database limits which steps).
-  const manages = isAdmin || (user.role === 'Finance' && ['advances', 'staff-claims', 'cash-claims', 'income'].includes(slug));
+  const manages = isAdmin || (user.role === 'Finance' && ['cash-claims', 'income'].includes(slug));
   const canCreate = manages
-    ? !['jobs', 'quotations', 'invoices', 'notifications', 'recycle-bin', 'settings', 'staff-claims'].includes(slug)
-    : ['customers', 'quotations', 'invoices', 'jobs', 'service-reports', 'material-requests', 'my-claims', 'my-advances'].includes(slug);
+    ? !['jobs', 'quotations', 'invoices', 'notifications', 'recycle-bin', 'settings'].includes(slug)
+    : ['customers', 'quotations', 'invoices', 'jobs', 'service-reports', 'material-requests'].includes(slug);
   const canEdit = manages
-    ? !['accounts', 'notifications', 'recycle-bin', 'staff-claims'].includes(slug)
+    ? !['accounts', 'notifications', 'recycle-bin'].includes(slug)
     : ['customers', 'quotations', 'invoices', 'service-reports', 'material-requests'].includes(slug);
-  // Claims are cancelled from inside the claim, not deleted from the list.
-  const showDelete = isAdmin ? !['accounts', 'notifications', 'recycle-bin', 'settings', 'income', 'staff-claims'].includes(slug) : slug === 'customers';
-  const showForceDelete = isAdmin && !['accounts', 'notifications', 'recycle-bin', 'settings', 'income', 'staff-claims'].includes(slug);
+  const showDelete = isAdmin ? !['accounts', 'notifications', 'recycle-bin', 'settings', 'income'].includes(slug) : slug === 'customers';
+  const showForceDelete = isAdmin && !['accounts', 'notifications', 'recycle-bin', 'settings', 'income'].includes(slug);
   const activeFilters = { ...(search ? { search } : {}), ...(statusFilter ? { status: statusFilter } : {}), ...(dateFrom ? { from: dateFrom } : {}), ...(dateTo ? { to: dateTo } : {}) };
 
   const refresh = async () => {
@@ -153,18 +149,16 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
   };
 
   const create = (requestedForm = slug) => {
-    if (requestedForm === 'my-claim' || requestedForm === 'my-claims') return setDialog({ type: 'create', fields: formSchemas['my-claim'], apiResource: 'advance-claims', title: 'Claim expenses you paid', module: 'my-claim' });
-    const form = requestedForm === 'my-advances' ? 'my-advance' : requestedForm === 'advances' ? 'new-advance' : requestedForm === 'income' ? 'invoices' : typeof requestedForm === 'string' ? requestedForm : slug;
+    const form = requestedForm === 'income' ? 'invoices' : typeof requestedForm === 'string' ? requestedForm : slug;
     const accountMode = form === 'accounts';
-    const apiResource = ({ 'cash-claims': 'expenses', 'new-advance': 'advances', 'my-advance': 'advances', 'cash-entry': 'cash-entries' })[form] || apiEndpoint(form);
-    const title = ({ invoices: 'Create invoice', 'cash-claims': 'Record company expense', 'new-advance': 'Issue staff advance', 'my-advance': 'Request staff advance', 'cash-entry': 'Record cash movement' })[form] || `Create ${info.title.replace(/s$/, '').toLowerCase()}`;
+    const apiResource = ({ 'cash-claims': 'expenses', 'cash-entry': 'cash-entries' })[form] || apiEndpoint(form);
+    const title = ({ invoices: 'Create invoice', 'cash-claims': 'Record company expense', 'cash-entry': 'Record cash movement' })[form] || `Create ${info.title.replace(/s$/, '').toLowerCase()}`;
     setDialog({ type: 'create', accountMode, fields: accountMode ? null : formSchemas[form], apiResource, title, module: form });
   };
   useEffect(() => { if (initialCreateForm && canCreate) { create(initialCreateForm); onCreateHandled?.(); } }, [initialCreateForm, canCreate, slug]);
 
   const edit = row => {
     if (slug === 'settings') return setDialog({ type: 'edit', row, fields: [{ key: 'current_value', label: 'Current value', type: 'text', required: true }], apiResource: 'settings', module: 'settings', title: `Edit ${row[0]}` });
-    if (slug === 'advances') return setDialog({ type: 'edit', row, fields: formSchemas['new-advance'], apiResource: 'advances', module: 'new-advance', title: `Edit ${row[0]}` });
     if (slug === 'income') return setDialog({ type: 'edit', row, fields: formSchemas.invoices, apiResource: 'invoices', module: 'invoices', title: `Edit ${row[0]}` });
     if (slug === 'cash-claims') {
       const cash = /^cash/i.test(String(row?.[1] || ''));
@@ -267,7 +261,6 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
           break;
         }
         case 'job-close': await post(`/jobs/${recordId}/close`, { payment_status: dialog.paymentStatus, payment_amount: dialog.paymentAmount, due_date: dialog.dueDate }); break;
-        case 'advance-issue': await post(`/advances/${recordId}/issue`, dialog.issue); break;
         case 'send-notification': {
           const result = await post('/notifications/send', dialog.notification);
           dialog.done = notificationSummary(result);
@@ -283,16 +276,6 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
           if (dialog.purge) await apiRequest(`/recycle-bin/${recordId}?purge=true`, { method: 'DELETE' });
           else if (isRemoving) await apiRequest(`/${apiEndpoint(slug)}/${recordId}${dialog.type === 'force' ? '?force=true' : ''}`, { method: 'DELETE' });
           else if (dialog.accountMode) await post('/users', dialog.account);
-          else if (dialog.type === 'create' && dialog.module === 'my-claim') {
-            // Go straight into the new claim so the expenses can be added.
-            const claim = await post('/advance-claims', requestBody(dialog.payload || toApiRecord(info.columns, dialog.values)));
-            const row = [claim?.number || ''];
-            Object.defineProperty(row, '_id', { value: claim?.id, enumerable: false });
-            await refresh();
-            notify(`Claim ${claim?.number || ''} opened. Add your expenses with receipts.`);
-            setDialog({ type: 'advance-expenses', row });
-            return;
-          }
           else if (dialog.module === 'invoices' && ['create', 'edit'].includes(dialog.type)) {
             const body = requestBody(dialog.payload);
             const saved = dialog.type === 'create' ? await post('/invoices', body) : await apiRequest(`/invoices/${recordId}`, { method: 'PUT', body });
@@ -318,7 +301,7 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
       await refresh();
       notify(dialog.done || SUCCESS[dialog.type]
         || (dialog.purge ? 'Record permanently purged.' : isRemoving ? 'Record moved to the Recycle Bin.' : dialog.accountMode ? 'User account created.'
-          : dialog.module === 'my-advance' ? 'Advance request submitted for approval.' : dialog.type === 'create' ? 'Record created.' : 'Changes saved.'));
+          : dialog.type === 'create' ? 'Record created.' : 'Changes saved.'));
       setDialog(null);
       setTypedConfirm('');
     } catch (error) { notify(error.message, 'error'); }
@@ -370,8 +353,6 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
         return setDialog({ type: 'assign-job', row, title: 'Assign and schedule job', module: 'jobs', fields });
       }
       case 'mark-salary-paid': return open('salary-payment');
-      case 'advance-expenses': return open('advance-expenses');
-      case 'issue-advance': return open('advance-issue');
       case 'purge': return setDialog({ type: 'force', row, purge: true });
       case 'machine-job': {
         const machine = row._record || {};
@@ -392,7 +373,7 @@ The customer, machine and site are filled in. Assign the team in Job orders.`, {
       case 'set-role':
         if (!await confirmDialog(`Change ${row[0]} to ${details.role}?
 
-${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance: 'Finance can release money, pay claims, settle advances and see cash, invoices and reports, but cannot approve.', Staff: 'Staff see only their own work.' }[details.role] || ''}`, { title: 'Change role', confirmLabel: `Make ${details.role}` })) return;
+${{ Admin: 'Admins can approve, pay and manage everything.', Finance: 'Finance can give and sign off petty cash, repay claims and see cash, invoices and reports.', Staff: 'Staff see only their own work.' }[details.role] || ''}`, { title: 'Change role', confirmLabel: `Make ${details.role}` })) return;
         try {
           await apiRequest(`/users/${recordId}`, { method: 'PUT', body: JSON.stringify({ role: details.role }) });
           await refresh();
@@ -417,7 +398,6 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
       else if (slug === 'notifications' && action === 'mark-read') await apiRequest(`/notifications/${recordId}`, { method: 'PUT', body: JSON.stringify({ is_read: true }) });
       else if (slug === 'accounts' && ['activate', 'deactivate'].includes(action)) await apiRequest(`/users/${recordId}`, { method: 'PUT', body: JSON.stringify({ is_active: action === 'activate' }) });
       else if (slug === 'jobs') await apiRequest(`/${apiModule}/${recordId}/status`, { method: 'POST', body: JSON.stringify({ status: nextStatus }) });
-      else if (slug === 'advances' && ['approve', 'reject'].includes(action)) await apiRequest(`/advances/${recordId}/${action}`, { method: 'POST', body: JSON.stringify({ status: nextStatus }) });
       else if (slug === 'cash-claims' && /^cash/i.test(type) && ['approve', 'reject', 'post'].includes(action)) await apiRequest(`/cash-entries/${recordId}/${action}`, { method: 'POST', body: JSON.stringify({ status: nextStatus }) });
       else if (slug === 'quotations' && action === 'convert-to-job') await apiRequest(`/${apiModule}/${recordId}/convert-to-job`, { method: 'POST' });
       else if (apiModule === 'expenses') await apiRequest(`/${apiModule}/${recordId}/${action}`, { method: 'POST' });
@@ -432,12 +412,11 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
   const statusValues = [...new Set(rows.flatMap(row => row.filter(cellValue => isStatus(cellValue))))];
   const totalCount = Number(listQuery.data?.total ?? listQuery.data?.pagination?.total ?? visibleRows.length);
   const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const createLabel = { jobs: 'Create job order', invoices: 'Create invoice', income: 'Create invoice', customers: 'Create customer', 'my-advances': 'Request advance', advances: 'New advance', 'my-claims': 'Claim expenses' }[slug] || `Add ${info.title.replace(/s$/, '').toLowerCase()}`;
+  const createLabel = { jobs: 'Create job order', invoices: 'Create invoice', income: 'Create invoice', customers: 'Create customer' }[slug] || `Add ${info.title.replace(/s$/, '').toLowerCase()}`;
   const accessNote = isAdmin ? 'Admin access · Changes are recorded in the audit log.'
-    : manages ? 'Finance access · You release, pay and settle. Approvals stay with the manager.'
+    : manages ? 'Finance access · You record expenses and cash, and receive payments.'
     : { customers: 'Staff access · You can manage customer records.', quotations: 'Staff access · You can prepare, issue and convert quotations.', invoices: 'Staff access · You can issue invoices and record customer payments.' }[slug]
       || 'Staff access · You can only view and update your assigned work.';
-  const ownMoneyPage = slug === 'my-advances' || slug === 'my-claims';
   const closeDialog = () => { setDialog(null); setTypedConfirm(''); };
   const confirmWith = payload => { Object.assign(dialog, payload); confirmAction(); };
 
@@ -462,13 +441,11 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
     if (!dialog) return null;
     const key = `${dialog.type}-${dialog.row?._id || dialog.row?.[0] || dialog.title || slug}`;
     if (['job-invoice', 'job-close', 'job-cancel'].includes(dialog.type)) return <JobFinanceDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
-    if (dialog.type === 'advance-expenses') return <AdvanceExpensesDialog key={key} row={dialog.row} columns={info.columns} readOnly={!ownMoneyPage} isAdmin={isAdmin && !ownMoneyPage} isFinance={!ownMoneyPage && isFinanceRole(user.role)} notify={notify} onClose={closeDialog} onChanged={() => { queryClient.invalidateQueries({ queryKey: ['module'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }); }} />;
     if (dialog.type === 'birthday-card') return <Suspense key={key} fallback={null}><StaffBirthdayCard staffId={dialog.row?._id} notify={notify} onClose={closeDialog} /></Suspense>;
     if (dialog.type === 'id-card') return <IdCardDialog key={key} staffId={dialog.row?._id} staffName={dialog.row?.[0]} notify={notify} onClose={closeDialog} />;
     if (dialog.type === 'account-edit') return <AccountEditDialog key={key} dialog={dialog} currentUserId={user.id} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'staff-profile') return <StaffProfileDialog key={key} dialog={dialog} columns={info.columns} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'send-notification') return <SendNotificationDialog key={key} user={user} onClose={closeDialog} onConfirm={confirmWith} />;
-    if (dialog.type === 'advance-issue') return <AdvanceIssueDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
     if (dialog.type === 'salary-payment') return <SalaryPaymentDialog key={key} dialog={dialog} onClose={closeDialog} onConfirm={confirmWith} />;
     const stockDone = message => {
       ['module', 'dashboard', 'stock-choices', 'asset-checkouts', 'stock-movements', 'inventory-options'].forEach(name => queryClient.invalidateQueries({ queryKey: [name] }));
@@ -483,7 +460,6 @@ ${{ Admin: 'Admins can approve, release, settle and manage everything.', Finance
 
   return <>
     <PageHeader icon={navigation.find(item => item.path === `/${slug}`)?.icon || LayoutList} title={info.title} subtitle={info.description}>
-      {slug === 'advances' && manages && <Link className="secondary-button" to="/advance-overview"><BarChart3 size={15} />Advance overview</Link>}
       {slug === 'accounts' && isAdmin && <button className="secondary-button" onClick={() => setDialog({ type: 'my-account', user })}><ShieldCheck size={15} />My account</button>}
       {slug === 'notifications' && isAdmin && <button className="primary-button" onClick={() => setDialog({ type: 'send-notification', title: 'send' })}><Send size={16} />Send notification</button>}
       {canCreate && <button className="primary-button" onClick={() => create()}><Plus size={16} />{createLabel}</button>}

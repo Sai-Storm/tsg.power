@@ -38,7 +38,7 @@ export default function ManagementReport() {
       </section>
       <section className="ins-tiles">
         <div className={`ins-tile ${Number(r.receivables) ? 'warn' : ''}`}><span>Customers owe (today)</span><b>{money(r.receivables)}</b><small>All open invoices</small></div>
-        <div className={`ins-tile ${Number(r.open_advances) ? 'warn' : ''}`}><span>Held by staff (today)</span><b>{money(r.open_advances)}</b><small>Advances not yet settled</small></div>
+        <div className={`ins-tile ${Number(r.petty_cash_in_hand) ? 'warn' : ''}`}><span>Held by staff (today)</span><b>{money(r.petty_cash_in_hand)}</b><small>Petty cash not yet spent or returned</small></div>
       </section>
 
         <section className="ins-panel">

@@ -1,24 +1,15 @@
 // Excel: the workbook writer (src/excel.js) and the cash board sheets
-// (master data + advance sheets) that go into "Excel · month" / "Excel · year".
+// (summary, master data, cash book and petty cash sheets) that go into "Excel · month" / "Excel · year".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzip, sheetNames, cells } from './helpers.mjs';
 import { buildXlsx, guessColumnType } from '../../src/excel.js';
-import { masterDataSheets, cashBookSheets, advanceMonthSheets, advanceYearSheets, advanceYearTotals, groupSum, isSettled, classify, pettyCashInPeriod, pettyCashTotals, pettyCashSheets, summarySheet } from '../../src/lib/financeSheets.js';
+import { masterDataSheets, cashBookSheets, groupSum, classify, pettyCashInPeriod, pettyCashTotals, pettyCashSheets, summarySheet } from '../../src/lib/financeSheets.js';
 
 const serial = iso => (Date.UTC(...iso.split('-').map((v, i) => (i === 1 ? v - 1 : +v))) - Date.UTC(1899, 11, 30)) / 86400000;
 
-// Business example from the requirements: advance 1,000,000; fuel 500,000 +
-// tip 500,000 + lunch 300,000 approved = 1,300,000; company pays 300,000 extra -> balance 0.
-const advances = [
-  { staff: 'Nyein Phyo', number: 'ADV-NP-Nov-001', date: '2026-11-03', payment_method: 'Cash', job_order: 'TSG-NP-Nov-001', purpose: 'Site visit', amount: 1000000,
-    submitted: 1300000, approved: 1300000, returned: 0, company_pays: 300000, reimbursed: 300000, balance: 0, status: 'Settled' },
-  { staff: 'Nyein Phyo', number: 'ADV-NP-Nov-002', date: '2026-11-20', job_order: '', purpose: 'Parts', amount: 500000,
-    submitted: 200000, approved: 200000, returned: 0, company_pays: 0, reimbursed: 0, balance: 300000, status: 'Open' },
-  { staff: 'Staff One', number: 'ADV-SO-Dec-001', date: '2026-12-01', job_order: 'TSG-SO-Dec-001', purpose: 'Fuel', amount: 100000,
-    submitted: 150000, approved: 150000, returned: 0, company_pays: 50000, reimbursed: 0, balance: -50000, status: 'Open' },
-];
-
+// The cash book still holds advance lines paid before petty cash: they stay as
+// money moved to staff, never as income or expense.
 const book = {
   from: '2026-11-01', to: '2026-11-30', opening: 2000000,
   rows: [
@@ -81,7 +72,7 @@ test('guessColumnType keeps identifiers as text', () => {
 
 test('master data: one flat table with nature, category, month and running balance', () => {
   const sheets = masterDataSheets(book, 'November 2026');
-  assert.deepEqual(sheets.map(sheet => sheet.name), ['Master data', 'By category', 'By type', 'By job order', 'By job type', 'By bank', 'By month']);
+  assert.deepEqual(sheets.map(sheet => sheet.name), ['Master data', 'By category', 'By type', 'By job order', 'By job type', 'By month & bank']);
   const [master, byCategory, byType] = sheets;
   assert.equal(master.table, true, 'an Excel table (filters, PivotTable source)');
   assert.equal(master.rows.length, 3, 'no opening row inside the data: it is in the subtitle');
@@ -97,8 +88,16 @@ test('master data: one flat table with nature, category, month and running balan
   assert.deepEqual(master.totals.columns, [16, 17, 18]);
   assert.deepEqual(byCategory.rows, [['Income', 'Invoice payment', 1, 3000000, 0, 3000000], ['Staff advance', 'Advance reimbursement', 1, 0, 300000, -300000], ['Staff advance', 'Staff advance', 1, 0, 1000000, -1000000]]);
   assert.deepEqual(byType.rows.find(r => r[0] === 'Staff advance'), ['Staff advance', 1, 0, 1000000, -1000000]);
-  assert.deepEqual(sheets[5].rows.map(r => [r[0], r[4]]), [['Cash', -1300000], ['KBZ', 3000000]], 'by bank: empty bank = cash');
-  assert.deepEqual(sheets[6].rows, [['2026-11', 3000000, 0, 3000000, 3000000, 1300000, 1700000, 3700000]], 'profit leaves advances out; net cash does not');
+  const monthBank = sheets[5];
+  assert.equal(monthBank.table, true, 'filter buttons on Month and Bank in Excel');
+  assert.deepEqual(monthBank.pick, [0, 1], 'the preview offers a Month and a Bank choice');
+  assert.deepEqual(monthBank.columns.slice(0, 3).map(c => c.header), ['Month', 'Bank', 'Date']);
+  assert.deepEqual(monthBank.rows.map(r => [r[0], r[1], r[3], r[12], r[13], r[14]]), [
+    ['2026-11', 'Cash', 'ADV-NP-Nov-001', 0, 1000000, -1000000],
+    ['2026-11', 'Cash', 'ADV-NP-Nov-001', 0, 300000, -300000],
+    ['2026-11', 'KBZ', 'OR-TA-Nov-001', 3000000, 0, 3000000],
+  ], 'sorted by month, then bank; empty bank = cash');
+  assert.deepEqual(monthBank.totals.columns, [12, 13, 14]);
 });
 
 test('nature and category: petty cash floats are not income or expense, claims are expenses', () => {
@@ -221,48 +220,18 @@ test('an Excel table: table part, structured totals that follow the filter, uniq
   assert.ok(!files['xl/worksheets/_rels/sheet2.xml.rels']);
 });
 
-test('advance totals follow the business rules', () => {
-  assert.equal(isSettled({ status: 'Settled' }), true);
-  assert.equal(isSettled({ status: 'Open', settled_at: '2026-11-30' }), true);
-  const t = advanceYearTotals(advances);
-  assert.deepEqual(t.given, { count: 3, amount: 1600000 });
-  assert.deepEqual(t.settled, { count: 1, amount: 1000000 });
-  assert.deepEqual(t.outstanding, { count: 1, amount: 300000 }, 'staff still return 300,000');
-  assert.deepEqual(t.owedToStaff, { count: 1, amount: 50000 }, 'company still owes 50,000');
-  assert.deepEqual(t.reimbursed, { count: 1, amount: 300000 });
-  assert.equal(t.approved.amount, 1650000);
-  // the worked example from the requirements ends at zero
-  const example = advances[0];
-  assert.equal(example.amount - example.approved - example.returned + example.reimbursed, 0);
-});
-
-test('advance month and year sheets', () => {
-  const [month] = advanceMonthSheets(advances.slice(0, 2), 'November 2026');
-  assert.equal(month.name, 'Advance sheet');
-  assert.equal(month.columns[3].header, 'Payment method');
-  assert.equal(month.rows[0][3], 'Cash');
-  assert.equal(month.rows[1][3], 'Not recorded');
-  assert.equal(month.rows[0][13], 'Settled');
-  assert.equal(month.rows[1][12], 300000);
-  const [summary, byStaff, all] = advanceYearSheets(advances, 2026);
-  assert.deepEqual(summary.rows.map(r => r[0]).slice(0, 3), ['Total advances given', 'Total advances settled', 'Total outstanding advances (staff still return)']);
-  assert.deepEqual(byStaff.rows.map(r => [r[0], r[1], r[2]]), [['Nyein Phyo', 'November 2026', 2], ['Staff One', 'December 2026', 1]]);
-  assert.equal(byStaff.rows[0][7], 300000, 'outstanding ignores settled advances');
-  assert.equal(all.rows.length, 3);
-});
-
 test('groupSum adds by key', () => {
   assert.deepEqual(groupSum([{ k: 'a', v: 1 }, { k: 'a', v: '2' }, { k: 'b', v: null }], r => r.k, ['v']),
     [{ key: 'a', count: 2, v: 3 }, { key: 'b', count: 1, v: 0 }]);
 });
 
-test('full month workbook (summary, master data, petty cash, old advances) writes and reads back', async () => {
+test('full month workbook (summary, master data, petty cash) writes and reads back', async () => {
   const [master, ...analysis] = masterDataSheets(book, 'November 2026');
   const sheets = [summarySheet({ book, label: 'November 2026', floats, claims, from: '2026-11-01', to: '2026-11-30' }), master, ...cashBookSheets(book, 'November 2026'), ...analysis,
-    ...pettyCashSheets(floats, claims, '2026-11-01', '2026-11-30', 'November 2026'), ...advanceMonthSheets(advances.slice(0, 2), 'November 2026')];
+    ...pettyCashSheets(floats, claims, '2026-11-01', '2026-11-30', 'November 2026')];
   const files = await unzip(buildXlsx(sheets));
-  assert.deepEqual(sheetNames(files), ['Summary', 'Master data', 'Income', 'Expense', 'Cash book', 'By category', 'By type', 'By job order', 'By job type', 'By bank', 'By month',
-    'Petty cash', 'Petty cash claims', 'Petty cash by staff', 'Petty cash spending', 'Advance sheet']);
+  assert.deepEqual(sheetNames(files), ['Summary', 'Master data', 'Income', 'Expense', 'Cash book', 'By category', 'By type', 'By job order', 'By job type', 'By month & bank',
+    'Petty cash', 'Petty cash claims', 'Petty cash by staff', 'Petty cash spending']);
   const summary = cells(files['xl/worksheets/sheet1.xml']);
   assert.equal(summary.A3, 'Item');
   assert.equal(summary.A4, 'CASH AND BANK');
@@ -277,7 +246,4 @@ test('full month workbook (summary, master data, petty cash, old advances) write
   const income = cells(files['xl/worksheets/sheet3.xml']);
   assert.equal(income.H4, 'Payment method');
   assert.equal(income.H5, 'Bank Transfer');
-  const advance = cells(files['xl/worksheets/sheet16.xml']);
-  assert.equal(advance.D5, 'Cash', 'payment method column');
-  assert.equal(advance['G7:value'], 1500000, 'advance amount total');
 });

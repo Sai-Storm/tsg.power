@@ -20,15 +20,14 @@ const example = prefix => `${String(prefix || '').replace(/-+$/, '')}-NP-${month
 // Every document number is PREFIX-SHORT NAME-Month-NNN.
 const PREFIXES = [
   ['job_order_prefix', 'Job order', 'TSG'], ['quotation_prefix', 'Quotation', 'QT'], ['invoice_prefix', 'Invoice', 'INV'],
-  ['receipt_prefix', 'Official receipt', 'OR'], ['expense_prefix', 'Expense reference', 'EV'], ['advance_prefix', 'Advance reference', 'ADV'],
-  ['claim_prefix', 'Expense claim', 'CLM'], ['cash_prefix', 'Cash / bank voucher (payment reference)', 'CASH'],
+  ['receipt_prefix', 'Official receipt', 'OR'], ['expense_prefix', 'Expense reference', 'EV'],
+  ['cash_prefix', 'Cash / bank voucher (payment reference)', 'CASH'],
   ['service_report_prefix', 'Service report', 'SR'], ['material_request_prefix', 'Material request', 'MR'],
   ['loan_prefix', 'Staff loan', 'LN'], ['leave_prefix', 'Leave', 'LV'], ['overtime_prefix', 'Overtime', 'OT'],
   ['petty_cash_prefix', 'Petty cash', 'PC'], ['petty_cash_claim_prefix', 'Petty cash claim', 'PCC'],
 ];
 const RULES = [
   ['default_due_days', 'Default payment period (days after invoice date)', 'number'],
-  ['advance_settlement_days', 'Advance settlement period (days after request date)', 'number'],
   ['overtime_submit_days', 'Staff can register overtime up to this many days back', 'number'],
   ['ot_rate_per_hour', 'Overtime rate per hour (MMK)', 'number'],
   ['attendance_bonus_amount', 'Monthly attendance bonus (MMK, 0 = off)', 'number'],
@@ -314,7 +313,7 @@ function NumberingRules({ notify }) {
     <section className="ins-panel">
       <h2 className="ins-title"><Hash size={16} /> Document numbering</h2>
       <p className="ins-hint">Every number is <b>PREFIX-SHORT NAME-Month-001</b>. The short name is the one entered when the account was created (change it in Staff management):
-        the staff member the document belongs to (advance, claim, loan, leave, overtime, an employee's expense), otherwise the person who creates it. Each staff member has their own sequence per month.
+        the staff member the document belongs to (petty cash, petty cash claim, loan, leave, overtime, an employee's expense), otherwise the person who creates it. Each staff member has their own sequence per month.
         Numbers are created automatically, never repeat and are never reused after a delete. A new prefix only affects new documents.</p>
       <div className="hr-grid">
         {PREFIXES.map(([key, label, fallback]) => <label key={key} className="hr-field">{label}

@@ -1,11 +1,9 @@
 // Sheets for the cash board Excel workbooks (month and year): a summary, master
-// data of every cash / bank transaction, petty cash, and the old advance sheets. Pure functions
-// (no network), so they can be unit tested; the figures come from the
-// database functions master_cash_book() and advance_report().
+// data of every cash / bank transaction and petty cash. Pure functions (no
+// network), so they can be unit tested; the figures come from the database
+// function master_cash_book() and the petty cash lists.
 
 const num = value => Number(value) || 0;
-const monthLabel = key => { const [y, m] = key.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' }); };
-export const isSettled = row => String(row.status || '').toLowerCase() === 'settled' || Boolean(row.settled_at);
 
 export function groupSum(rows, keyOf, fields) {
   const map = new Map();
@@ -90,15 +88,6 @@ export function masterDataSheets(book, label) {
   const byCategory = groupSum(rows, row => `${row.nature}|${row.category}`, ['debit', 'credit'])
     .sort((x, y) => NATURES.indexOf(x.key.split('|')[0]) - NATURES.indexOf(y.key.split('|')[0]) || x.key.localeCompare(y.key))
     .map(g => { const [nature, category] = g.key.split('|'); return [nature, category, g.count, g.debit, g.credit, g.debit - g.credit]; });
-  const months = new Map();
-  for (const row of rows) {
-    const key = monthKey(row.date);
-    const m = months.get(key) || { income: 0, expense: 0, in: 0, out: 0, close: 0 };
-    if (row.nature === 'Income') m.income += num(row.debit) - num(row.credit);
-    if (row.nature === 'Expense') m.expense += num(row.credit) - num(row.debit);
-    m.in += num(row.debit); m.out += num(row.credit); m.close = row.balance;
-    months.set(key, m);
-  }
   return [
     { name: 'Master data', title: `Cash & bank master data · ${label}`, table: true,
       subtitle: `Opening ${plain(opening)} · Closing ${plain(closing)} · an Excel table: filter any column, or Insert > PivotTable to analyse`,
@@ -111,12 +100,17 @@ export function masterDataSheets(book, label) {
       columns: pnlColumns({ header: 'Job order', width: 18 }, { header: 'Job type', width: 18 }), rows: pnl(r => r.job_order || 'Not for a job', row => [row.job_order ? row.job_type || '' : '']), totals: { label: 'Total', columns: [2, 3, 4, 5] } },
     { name: 'By job type', title: `Profit by job type · ${label}`, columns: pnlColumns({ header: 'Job type', width: 22 }),
       rows: pnl(r => r.job_type || (r.job_order ? 'Job (no type)' : 'Not for a job')), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
-    { name: 'By bank', title: `Cash in and out by bank · ${label}`, columns: flowColumns('Bank (empty = cash)'), rows: flows(r => r.bank || 'Cash'), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
-    { name: 'By month', title: `By month · ${label}`, subtitle: 'Profit = income − expense. Net cash = all cash in − all cash out (includes petty cash floats, advances and loans).',
-      columns: [{ header: 'Month', width: 10 }, { header: 'Income', type: 'number' }, { header: 'Expense', type: 'number' }, { header: 'Profit', type: 'number' },
-        { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net cash', type: 'number' }, { header: 'Closing balance', type: 'number' }],
-      rows: [...months.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([key, m]) => [key, m.income, m.expense, m.income - m.expense, m.in, m.out, m.in - m.out, m.close]),
-      totals: { label: 'Total', columns: [1, 2, 3, 4, 5, 6] } },
+    { name: 'By month & bank', title: `By month & bank · ${label}`, table: true, pick: [0, 1],
+      subtitle: 'Choose a month and a bank to see their money in and out. In Excel, use the filter buttons on Month and Bank. “Cash” is money without a bank.',
+      columns: [{ header: 'Month', width: 9 }, { header: 'Bank', width: 18 }, { header: 'Date', type: 'date' }, { header: 'Reference no.', width: 17 },
+        { header: 'Transaction type', width: 22 }, { header: 'Nature', width: 16 }, { header: 'Category', width: 20 }, { header: 'Customer / staff', width: 24 },
+        { header: 'Job order', width: 16 }, { header: 'Payment method', width: 15 }, { header: 'Bank / slip ref.', width: 16 }, { header: 'Description', width: 32 },
+        { header: 'Cash in', type: 'number', width: 15 }, { header: 'Cash out', type: 'number', width: 15 }, { header: 'Net', type: 'number', width: 15 }],
+      rows: rows.map((row, order) => ({ row, order, month: monthKey(row.date), bank: row.bank || 'Cash' }))
+        .sort((x, y) => x.month.localeCompare(y.month) || x.bank.localeCompare(y.bank) || x.order - y.order)
+        .map(({ row, month, bank }) => [month, bank, row.date, row.reference || '', row.type || '', row.nature, row.category, row.party || '', row.job_order || '',
+          row.method || 'Not recorded', row.bank_reference || '', row.description || '', num(row.debit), num(row.credit), num(row.debit) - num(row.credit)]),
+      totals: { label: 'Total', columns: [12, 13, 14] } },
   ];
 }
 
@@ -270,7 +264,7 @@ export function summarySheet({ book, label, subtitle = '', floats = [], claims =
       ['Petty cash spent, settled at sign-off', p.settled.count, p.settled.amount, 'Spent from petty cash and deducted at sign-off (not a separate cash line)'],
       head('MONEY MOVED TO STAFF (not income or expense)'),
       ['Petty cash given − returned', '', nature('Petty cash float'), `Given ${Math.round(p.given.amount).toLocaleString('en-US')} · returned ${Math.round(p.returned.amount).toLocaleString('en-US')}`],
-      ['Staff advances (old)', '', nature('Staff advance'), 'Kept as history'],
+      ...(nature('Staff advance') ? [['Staff advances (paid before petty cash)', '', nature('Staff advance'), 'Money paid out earlier, still in the cash book']] : []),
       ['Staff loans', '', nature('Staff loan'), 'Paid back through salary deductions'],
       head('PETTY CASH'),
       ['Petty cash given in the period', p.given.count, p.given.amount, ''],
@@ -286,62 +280,4 @@ export function summarySheet({ book, label, subtitle = '', floats = [], claims =
       ['Unpaid invoices (now)', '', num(receivable), 'See the Receivables sheet'],
     ],
   };
-}
-
-export const ADVANCE_NOTE = 'Remaining balance = advance - approved expenses - returned + extra paid. Above 0: staff still return money; below 0: the company still owes the staff member.';
-const advanceColumns = [
-  { header: 'Staff name', width: 22 }, { header: 'Advance ref.', width: 17 }, { header: 'Advance date', type: 'date' },
-  { header: 'Payment method', width: 15 }, { header: 'Job order', width: 16 }, { header: 'Purpose', width: 28 }, { header: 'Advance amount', type: 'number' },
-  { header: 'Expenses submitted', type: 'number' }, { header: 'Expenses approved', type: 'number' },
-  { header: 'Returned by staff', type: 'number' }, { header: 'Extra payable by company', type: 'number', width: 17 },
-  { header: 'Extra paid by company', type: 'number', width: 16 }, { header: 'Remaining balance', type: 'number', width: 16 },
-  { header: 'Settlement status', width: 18 },
-];
-export const advanceLine = row => [row.staff || '', row.number, row.date, row.payment_method || 'Not recorded', row.job_order || '', row.purpose || '', num(row.amount),
-  num(row.submitted), num(row.approved), num(row.returned), num(row.company_pays), num(row.reimbursed), num(row.balance),
-  isSettled(row) ? 'Settled' : row.status];
-
-/** Month workbook: one advance sheet. */
-export function advanceMonthSheets(rows, label) {
-  return [{ name: 'Advance sheet', title: `Advance sheet · ${label}`, subtitle: ADVANCE_NOTE, columns: advanceColumns, rows: rows.map(advanceLine), totals: { label: 'Total', columns: [6, 7, 8, 9, 10, 11, 12] } }];
-}
-
-/** Year totals (also used by the tests). */
-export function advanceYearTotals(rows) {
-  const list = rows.map(row => ({ ...row, outstanding: isSettled(row) ? 0 : num(row.balance) }));
-  const sum = field => list.reduce((s, r) => s + num(r[field]), 0);
-  const settled = list.filter(isSettled);
-  return {
-    list,
-    given: { count: list.length, amount: sum('amount') },
-    settled: { count: settled.length, amount: settled.reduce((s, r) => s + num(r.amount), 0) },
-    outstanding: { count: list.filter(r => r.outstanding > 0).length, amount: list.reduce((s, r) => s + Math.max(r.outstanding, 0), 0) },
-    owedToStaff: { count: list.filter(r => r.outstanding < 0).length, amount: list.reduce((s, r) => s + Math.max(-r.outstanding, 0), 0) },
-    returned: { count: list.filter(r => num(r.returned)).length, amount: sum('returned') },
-    reimbursed: { count: list.filter(r => num(r.reimbursed)).length, amount: sum('reimbursed') },
-    approved: { count: list.length, amount: sum('approved') },
-  };
-}
-
-/** Year workbook: summary, per staff per month, and every advance. */
-export function advanceYearSheets(rows, year) {
-  const t = advanceYearTotals(rows);
-  const money = [{ header: 'Advances given', type: 'number' }, { header: 'Approved expenses', type: 'number' }, { header: 'Returned', type: 'number' }, { header: 'Extra reimbursed', type: 'number' }, { header: 'Outstanding', type: 'number' }];
-  const byStaffMonth = groupSum(t.list.map(r => ({ ...r, month: String(r.date).slice(0, 7) })), r => `${r.staff || '—'}|${r.month}`, ['amount', 'approved', 'returned', 'reimbursed', 'outstanding'])
-    .sort((a, b) => a.key.localeCompare(b.key))
-    .map(g => { const [staff, month] = g.key.split('|'); return [staff, monthLabel(month), g.count, g.amount, g.approved, g.returned, g.reimbursed, g.outstanding]; });
-  return [
-    { name: 'Advance summary', title: `Staff advances · ${year}`, subtitle: ADVANCE_NOTE, columns: [{ header: 'Item', width: 38 }, { header: 'Count', type: 'number', width: 9 }, { header: 'Amount', type: 'number', width: 18 }],
-      rows: [
-        ['Total advances given', t.given.count, t.given.amount],
-        ['Total advances settled', t.settled.count, t.settled.amount],
-        ['Total outstanding advances (staff still return)', t.outstanding.count, t.outstanding.amount],
-        ['Company still owes staff', t.owedToStaff.count, t.owedToStaff.amount],
-        ['Total returned amounts', t.returned.count, t.returned.amount],
-        ['Total additional reimbursements', t.reimbursed.count, t.reimbursed.amount],
-        ['Total approved expenses', t.approved.count, t.approved.amount],
-      ] },
-    { name: 'Advances by staff', title: `Monthly advance summary per staff member · ${year}`, columns: [{ header: 'Staff name', width: 22 }, { header: 'Month', width: 15 }, { header: 'Advances', type: 'number', width: 10 }, ...money], rows: byStaffMonth, totals: { label: 'Total', columns: [2, 3, 4, 5, 6, 7] } },
-    { name: 'Advance sheet', title: `All staff advances · ${year}`, subtitle: ADVANCE_NOTE, columns: advanceColumns, rows: rows.map(advanceLine), totals: { label: 'Total', columns: [6, 7, 8, 9, 10, 11, 12] } },
-  ];
 }

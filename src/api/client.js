@@ -18,10 +18,7 @@ const READ_VIEW = {
   income: 'v_invoices',
   'cash-claims': 'v_expenses',
   expenses: 'v_expenses',
-  advances: 'v_advances',
-  'my-advances': 'v_advances',
-  'my-claims': 'v_expense_claims',
-  'staff-claims': 'v_expense_claims',
+  'petty-cash-claims': 'v_petty_cash_claims',
   'cash-entries': 'v_cash_entries',
   'fixed-assets': 'v_fixed_assets',
   staff: 'v_staff',
@@ -47,8 +44,6 @@ const WRITE_TABLE = {
   invoices: 'invoices',
   'cash-claims': 'expenses',
   expenses: 'expenses',
-  advances: 'advances',
-  'my-advances': 'advances',
   'cash-entries': 'cash_entries',
   'fixed-assets': 'fixed_assets',
   staff: 'staff',
@@ -72,7 +67,6 @@ const WRITE_COLUMNS = {
   suppliers: ['name', 'supplier_type', 'tax_number', 'contact', 'phone', 'email', 'address', 'payment_terms', 'currency', 'bank_beneficiary', 'bank_name', 'bank_account', 'bank_verified', 'status', 'documents'],
   invoices: ['customer_id', 'attention', 'po_number', 'job_id', 'quotation_id', 'service_report_id', 'date', 'due_date', 'payment_terms', 'items', 'tax_rate', 'subtotal', 'tax', 'service_charge', 'travel_fee', 'additional_charges', 'discount', 'total', 'status'],
   expenses: ['category', 'office_type', 'job_id', 'supplier_id', 'supplier_name', 'employee_id', 'date', 'amount', 'currency', 'description', 'payment_source', 'advance_id', 'receipt_file', 'exception_reason', 'status', 'approved_by', 'approved_at', 'reimbursed_at'],
-  advances: ['staff_id', 'job_id', 'date', 'due_date', 'amount', 'purpose', 'claimed', 'status', 'issued_on', 'issued_by', 'settled_at'],
   'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
   'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'quantity', 'unit_cost', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
   staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth', 'reports_to'],
@@ -97,10 +91,6 @@ const SEARCH_COLUMNS = {
   income: ['number', 'customer', 'status', 'job_order'],
   'cash-claims': ['reference', 'employee_source', 'description', 'job_order'],
   expenses: ['reference', 'employee_source', 'description', 'job_order'],
-  advances: ['advance', 'staff_name', 'purpose'],
-  'my-advances': ['advance', 'purpose'],
-  'my-claims': ['claim', 'purpose', 'job_order'],
-  'staff-claims': ['claim', 'staff_name', 'purpose', 'job_order'],
   'cash-entries': ['number', 'counterparty', 'description'],
   staff: ['staff_member', 'employee_id', 'designation'],
   salary: ['voucher', 'staff_member'],
@@ -126,10 +116,6 @@ const FILTER_DATE = {
   income: { name: 'issued' },
   'cash-claims': { name: 'date' },
   expenses: { name: 'date' },
-  advances: { name: 'issued' },
-  'my-advances': { name: 'issued' },
-  'my-claims': { name: 'date' },
-  'staff-claims': { name: 'date' },
   'cash-entries': { name: 'date' },
   staff: { name: 'created_at', timestamp: true },
   salary: { name: 'paid_on' },
@@ -144,8 +130,6 @@ const FILTER_DATE = {
 const ORDER_COLUMN = {
   settings: 'updated',
   'recycle-bin': 'deleted_date',
-  'my-advances': 'issued',
-  advances: 'issued',
 };
 
 const REPORT_SOURCES = {
@@ -156,8 +140,6 @@ const REPORT_SOURCES = {
   'receivables-aging': 'invoices',
   'cash-book': 'cash-book',
   'income-expense': 'cash-claims',
-  'advance-outstanding': 'advances',
-  'expense-claims': 'staff-claims',
   'inventory-stock': 'inventory',
   'material-usage-job': 'material-requests',
   'supplier-register': 'suppliers',
@@ -178,11 +160,7 @@ const PRINT_COLUMNS = {
   income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms'],
   'cash-claims': ['reference', 'type', 'category', 'employee_source', 'job_order', 'date', 'amount', 'status', 'description'],
   expenses: ['reference', 'type', 'category', 'employee_source', 'job_order', 'date', 'amount', 'status', 'description'],
-  advances: ['advance', 'staff_name', 'issued', 'job_order', 'purpose', 'amount', 'spent', 'balance', 'to_reimburse', 'status'],
-  'my-advances': ['advance', 'job_order', 'issued', 'purpose', 'amount', 'spent', 'balance', 'to_reimburse', 'status'],
-  'my-claims': ['claim', 'date', 'purpose', 'job_order', 'claimed', 'approved', 'paid', 'status'],
   'cash-book': ['date', 'source', 'reference', 'job_order', 'party', 'description', 'cash_in', 'cash_out', 'balance'],
-  'staff-claims': ['claim', 'staff_name', 'date', 'job_order', 'purpose', 'claimed', 'approved', 'to_pay', 'status'],
   'cash-entries': ['number', 'type', 'date', 'account', 'counterparty', 'job_order', 'amount', 'method', 'status', 'description'],
   staff: ['staff_member', 'employee_id', 'designation', 'age', 'phone', 'email', 'active_jobs', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'net_pay', 'paid_on', 'status'],
@@ -203,8 +181,7 @@ const EXCEL_COLUMNS = {
   invoices: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
   income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
   'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks'],
-  advances: ['advance', 'staff_name', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
-  'my-advances': ['advance', 'requested', 'issued', 'due_date', 'job_order', 'purpose', 'amount', 'spent', 'returned', 'reimbursed', 'balance', 'to_reimburse', 'status'],
+  'petty-cash-claims': ['number', 'job_number', 'staff_name', 'claim_date', 'job_purpose', 'expense_type', 'description', 'amount', 'status'],
   staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'date_of_birth', 'age', 'blood_group', 'emergency_contact', 'national_id', 'active_jobs', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
   salaries: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
@@ -473,7 +450,6 @@ async function listResource(resource, params) {
     if (me) query = query.eq('user_id', me);
   }
   // "My" lists show only the signed-in person's rows (Finance can read everyone's).
-  if (resource === 'my-advances' || resource === 'my-claims') query = query.eq('is_mine', true);
   if (resource === 'settings') query = query.not('id', 'in', `(${MANAGED_SETTINGS.join(',')})`);
 
   const status = params.get('status');
@@ -609,7 +585,7 @@ async function updateSetting(id, payload) {
 // so writes to staff must not ask for it back.
 // Settings with their own screen (Settings → Numbering & rules) are not
 // repeated in the general settings list.
-export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_prefix', 'advance_prefix', 'receipt_prefix', 'cash_prefix',
+export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_prefix', 'receipt_prefix', 'cash_prefix',
   'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix', 'petty_cash_prefix', 'petty_cash_claim_prefix', ...DROPDOWN_KEYS,
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of',
@@ -706,20 +682,6 @@ async function workflowRoute(resource, id, action, payload) {
     return rpc('record_invoice_payment', { p_invoice: id, p_payload: payload || {} });
   }
 
-  if (resource === 'advances') {
-    if (action === 'cancel-claim') return rpc('cancel_expense_claim', { p_advance: id });
-    if (action === 'issue') return rpc('issue_advance', { p_advance: id, p_payload: payload || {} });
-    if (action === 'claim') return rpc('claim_advance', { p_advance: id, p_payload: payload || {} });
-    if (action === 'draft') return rpc('save_advance_draft', { p_advance: id, p_payload: payload || {} });
-    if (action === 'delete-draft') return rpc('delete_advance_draft', { p_expense: payload?.expense_id });
-    if (action === 'submit-drafts' || action === 'submit-settlement') return rpc('submit_advance_settlement', { p_advance: id, p_note: payload?.note || null });
-    if (action === 'review-expense') return rpc('review_advance_expense', { p_expense: payload?.expense_id, p_decision: payload?.decision, p_reason: payload?.reason || null });
-    if (action === 'decide') return rpc('decide_advance_settlement', { p_advance: id, p_decision: payload?.decision, p_note: payload?.note || null });
-    if (action === 'settle' || action === 'reconcile') return rpc('reconcile_advance', { p_advance: id, p_payload: payload || {} });
-    if (action === 'approve') return rpc('set_advance_status', { p_advance: id, p_status: 'Approved' });
-    if (action === 'reject') return rpc('set_advance_status', { p_advance: id, p_status: 'Rejected' });
-  }
-
   if (resource === 'expenses') {
     const status = { approve: 'Approved', reject: 'Rejected', pay: 'Paid' }[action];
     if (status) return rpc('set_expense_status', { p_expense: id, p_status: status });
@@ -763,9 +725,7 @@ export async function apiRequest(path, options = {}) {
     if (resource === 'reports') return { items: [] };
     if (resource === 'schedule') return rpc('team_schedule', { p_from: params.get('from'), p_to: params.get('to') });
     if (resource === 'cash-board') return rpc('cash_board', { p_from: params.get('from'), p_to: params.get('to') });
-    if (resource === 'advances' && id && action === 'expenses') return rpc('advance_expenses', { p_advance: id });
     if (resource === 'job-profitability') return rpc('job_profitability', { p_from: params.get('from') || null, p_to: params.get('to') || null });
-    if (resource === 'advance-overview') return rpc('advance_overview');
     if (resource === 'schema-version') return rpc('schema_version');
     if (resource === 'low-stock') return rpc('low_stock_items');
     if (resource === 'receivables') return rpc('receivables_summary');
@@ -793,10 +753,6 @@ export async function apiRequest(path, options = {}) {
     if (method === 'PUT') return updateUser(id, payload);
   }
 
-  // Daily advance reminders (safe to repeat: at most one reminder per advance per day).
-  if (method === 'POST' && resource === 'advances' && id === 'reminders' && !action) return rpc('send_advance_reminders');
-  // Expense claim (staff paid with their own money): an advance of kind 'Claim'.
-  if (method === 'POST' && resource === 'advance-claims' && !id) return rpc('open_expense_claim', { p_payload: payload || {} });
   if (method === 'POST' && resource === 'notifications' && id === 'send' && !action) return sendNotification(payload);
   if (method === 'POST' && resource === 'alerts' && id === 'daily' && !action) { const sent = await rpc('send_daily_alerts'); if (sent) deliverMessages(); return sent; }
   if (method === 'PUT' && resource === 'alerts' && id === 'preferences') return saveAlertPreferences(payload);
@@ -920,7 +876,7 @@ async function exportRows(resource, filters, limit) {
 // signed-in person may not read is left out instead of failing the export.
 const JOB_LINKED = [
   ['Invoices', 'invoices'], ['Service reports', 'service-reports'], ['Expenses', 'expenses'],
-  ['Cash & bank', 'cash-entries'], ['Advances', 'advances'], ['Material requests', 'material-requests'],
+  ['Cash & bank', 'cash-entries'], ['Petty cash claims', 'petty-cash-claims'], ['Material requests', 'material-requests'],
 ];
 async function jobRelatedRecords(jobIds) {
   return Promise.all(JOB_LINKED.map(async ([name, resource]) => {
@@ -976,7 +932,7 @@ export async function exportModule(module, format, filters = {}) {
         ['Received', job => sum(of('Invoices', job), 'received')],
         ['Outstanding', job => sum(of('Invoices', job), 'outstanding')],
         ['Expenses', job => sum(of('Expenses', job), 'amount')],
-        ['Advances', job => sum(of('Advances', job), 'amount')],
+        ['Petty cash claims', job => sum(of('Petty cash claims', job).filter(row => row.status !== 'Rejected'), 'amount')],
         ['Service reports', job => of('Service reports', job).length],
       ];
       const linkedSheets = related.filter(item => item.rows.length).map(item => {
@@ -1416,7 +1372,6 @@ export async function createLoan(payload) {
 export const loanOutstanding = staffId => rpc('staff_loan_outstanding', { p_staff: staffId });
 
 export const masterCashBook = (from, to) => rpc('master_cash_book', { p_from: from, p_to: to });
-export const advanceReport = (from, to) => rpc('advance_report', { p_from: from, p_to: to });
 
 // ---------------------------------------------------------------------------
 // Customer machines, team, vehicles, TSG Library, celebration cards, petty cash

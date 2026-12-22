@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
-  CircleHelp,
   Clock3,
   Download,
   FileDown,
@@ -67,20 +66,6 @@ const reportCatalog = [
     description: 'Company expenses and cash movements by period and category.',
     icon: Activity,
     source: 'cash-claims',
-  },
-  {
-    id: 'advance-outstanding',
-    title: 'Advance Outstanding',
-    description: 'Advances by staff member: amount, spent, to return and to reimburse.',
-    icon: CircleHelp,
-    source: 'advances',
-  },
-  {
-    id: 'expense-claims',
-    title: 'Expense Claim Register',
-    description: 'Staff expense claims: claimed, approved and still to pay.',
-    icon: ReceiptTextIcon,
-    source: 'staff-claims',
   },
   {
     id: 'inventory-stock',
