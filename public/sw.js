@@ -1,4 +1,6 @@
-const CACHE = 'tsg-app-v3';
+// Bump this whenever the app shell changes so old cached HTML/assets cannot
+// leave a browser on a blank page after a deployment.
+const CACHE = 'tsg-app-v4';
 const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/tsg-logo.png', '/tsg-mark.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
