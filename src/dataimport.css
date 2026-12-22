@@ -98,3 +98,12 @@
 .di-show .ins-btn{min-height:36px}
 @media (max-width:1100px){.di-steps{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:640px){.di-steps{grid-template-columns:1fr 1fr}.di-step-text small{display:none}.di-raw td{max-width:180px}}
+
+/* Historical records hub */
+.di-hist-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.hist-card{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:14px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-blue);text-decoration:none;transition:border-color .15s,transform .15s}
+.hist-card:hover{border-color:var(--in-blue);transform:translateY(-1px)}
+.hist-card b{font-size:17px;color:var(--in-text)}
+.hist-card small{font-size:14px;color:var(--in-muted)}
+.hist-redirect a{color:var(--in-blue);font-weight:700}
+@media (max-width:720px){.di-tabs{width:auto;flex-wrap:wrap}.di-tabs button{flex:1 1 auto;justify-content:center}}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, CircleDollarSign, FileDown, HandCoins, Plus, ReceiptText, Undo2, Wallet, X } from 'lucide-react';
+import { Ban, Check, CircleDollarSign, FileDown, HandCoins, History, Plus, ReceiptText, Undo2, Wallet, X } from 'lucide-react';
 import {
   apiRequest, cancelPettyCash, cancelPettyCashClaim, closePettyCash, issuePettyCash, listBanks, listPettyCash, listPettyCashClaims,
   listStaffShortNames, myStaffRecord, repayPettyCashClaims, reviewPettyCashClaim, settingLists, submitPettyCashClaim,
@@ -56,6 +57,7 @@ export default function PettyCash({ user, notify }) {
     <div className="page-heading ins-heading">
       <div><div className="eyebrow">MONEY</div><h1>Petty cash</h1>
         <p>{finance ? 'Give petty cash, check the claims with their vouchers, repay them and sign off when the work is done.' : 'Claim what you spend from your petty cash with the voucher. Approved claims are repaid to you; at sign-off you return the petty cash.'}</p></div>
+      {finance && <Link className="secondary-button" to="/historical-records/petty-cash"><History size={15} />Add historical records</Link>}
     </div>
     <div className="cb-toggle hr-tabs" role="tablist">
       {tabs.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}
@@ -177,7 +179,7 @@ function FloatRow({ item, claims, expanded, onToggle, onSignOff, onCancel }) {
   const mine = claims.filter(claim => claim.petty_cash_id === item.id);
   return <>
     <tr className={item.status === 'Cancelled' ? 'hr-muted' : ''}>
-      <td data-label="No."><button type="button" className="ops-link" onClick={onToggle}><b>{item.number}</b></button><small>{mine.length} claim(s)</small></td>
+      <td data-label="No."><button type="button" className="ops-link" onClick={onToggle}><b>{item.number}</b></button>{item.import_batch && <span className="ins-tag" title="Entered as a historical record">{item.is_opening ? 'Opening balance' : 'Historical'}</span>}<small>{mine.length} claim(s)</small></td>
       <td data-label="Staff">{item.staff_name || '—'}</td>
       <td data-label="Issued">{fmt(item.issue_date)}</td>
       <td data-label="Purpose">{item.purpose}{item.job_number && <small>{item.job_number}</small>}</td>
@@ -201,7 +203,7 @@ function ClaimList({ claims, actions }) {
   return <div className="ops-claims">
     {claims.map(claim => <article key={claim.id} className="ops-claim">
       <div className="ops-claim-head">
-        <b>{claim.number}</b><span>{fmt(claim.claim_date)}</span><b className="ops-claim-amount">{money(claim.amount)}</b>
+        <b>{claim.number}</b>{claim.import_batch && <span className="ins-tag" title="Entered as a historical record">Historical</span>}<span>{fmt(claim.claim_date)}</span><b className="ops-claim-amount">{money(claim.amount)}</b>
         <span className={PILL[claim.status] || 'hr-pill'}>{CLAIM_WORDS[claim.status] || claim.status}</span>
       </div>
       <div className="ops-claim-line">{claim.job_purpose}{claim.purpose_other ? `: ${claim.purpose_other}` : ''} · {claim.expense_type}{claim.job_number ? ` · ${claim.job_number}` : ''}{claim.staff_name ? ` · ${claim.staff_name}` : ''}</div>

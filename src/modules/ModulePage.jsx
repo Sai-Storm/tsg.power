@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench, Image as PictureIcon } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Activity, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, History, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench, Image as PictureIcon } from 'lucide-react';
 import { apiRequest, exportModule, saveCustomerMachines, setAccountShortName } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
@@ -466,6 +466,7 @@ ${{ Admin: 'Admins can approve, pay and manage everything.', Finance: 'Finance c
       {canCreate && slug === 'cash-claims' && <>
         <button className="secondary-button" onClick={() => create('cash-entry')}><Plus size={15} />Cash movement</button>
       </>}
+      {manages && ['income', 'cash-claims'].includes(slug) && <Link className="secondary-button" to={`/historical-records/${slug === 'income' ? 'income' : 'expenses'}`}><History size={15} />Add historical records</Link>}
 
     </PageHeader>
 

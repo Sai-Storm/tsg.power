@@ -22,4 +22,4 @@ select tests.eq('undo old petty cash', public.undo_import('00000000-0000-0000-00
 reset role;
 select tests.eq('undone lines are out of the cash book',
   (select count(*) from public.cash_entries where import_batch in ('00000000-0000-0000-0000-00000000e101', '00000000-0000-0000-0000-00000000e102') and deleted_at is null), 0::bigint);
-select tests.ok('schema version 20261231800000', public.schema_version() = '20261231800000');
+select tests.ok('schema version 20261231800000 or later', public.schema_version() >= '20261231800000');

@@ -177,10 +177,10 @@ const EXCEL_COLUMNS = {
   jobs: ['number', 'job_date', 'customer_name', 'customer_phone', 'title', 'status', 'site_location', 'machine_code', 'machine_label', 'quotation_number', 'team_leader_name', 'assigned_to_name', 'supporting_staff', 'vehicle_label', 'planned_start_date', 'planned_end_date', 'job_amount', 'service_charge', 'travel_fee', 'additional_charges', 'payment_terms'],
   'service-reports': ['report', 'job_order', 'customer', 'service_date', 'delivered', 'prepared_by', 'customer_representative', 'customer_acceptance', 'status'],
   'material-requests': ['request', 'job_order', 'job_title', 'requested_by', 'date', 'items_display', 'status'],
-  expenses: ['reference', 'job_order', 'type', 'category', 'employee_source', 'date', 'amount', 'status', 'description'],
+  expenses: ['reference', 'job_order', 'type', 'category', 'employee_source', 'date', 'amount', 'status', 'description', 'historical'],
   invoices: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
   income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
-  'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks'],
+  'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks', 'historical'],
   'petty-cash-claims': ['number', 'job_number', 'staff_name', 'claim_date', 'job_purpose', 'expense_type', 'description', 'amount', 'status'],
   staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'date_of_birth', 'age', 'blood_group', 'emergency_contact', 'national_id', 'active_jobs', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
@@ -1018,6 +1018,23 @@ export async function listImportBatches() {
   if (error) throw new Error(errorMessage(error));
   return data || [];
 }
+
+// Historical records: old transactions typed or pasted per module (income,
+// cash-bank, expenses, petty-cash), saved together as one undoable batch.
+export const saveHistoricalRecords = (module, payload, checkOnly = false) => rpc('save_historical_records', { p_module: module, p_payload: payload, p_check_only: checkOnly });
+export const historicalRecords = module => rpc('historical_records', { p_module: module });
+export const updateHistoricalRecord = (module, id, row, reason) => rpc('update_historical_record', { p_module: module, p_id: id, p_row: row, p_reason: reason });
+export const deleteHistoricalRecord = (module, id, reason) => rpc('delete_historical_record', { p_module: module, p_id: id, p_reason: reason });
+export const historicalAudit = (module, limit = 200) => rpc('historical_audit', { p_module: module, p_limit: limit });
+export const historicalChoices = async () => {
+  const db = requireSupabase();
+  const [jobs, staff, banks] = await Promise.all([
+    db.from('jobs').select('number').is('deleted_at', null).order('created_at', { ascending: false }).limit(500),
+    db.from('staff').select('name').is('deleted_at', null).order('name'),
+    db.from('banks').select('name').eq('is_active', true).order('name'),
+  ]);
+  return { jobs: (jobs.data || []).map(row => row.number), staff: (staff.data || []).map(row => row.name), banks: (banks.data || []).map(row => row.name) };
+};
 
 export async function undoImport(id) {
   return rpc('undo_import', { p_batch: id });

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Archive, Check, CheckCircle2, Download, FileSpreadsheet, History, Landmark, PencilLine, Undo2, Upload, X } from 'lucide-react';
 import {
@@ -20,28 +20,48 @@ import '../dataimport.css';
 // undone), opening balances, and an archive of old documents.
 
 const PREVIEW_LIMIT = 200;
+// Money transactions are entered in Historical records (typed or pasted from
+// Excel per module); the Excel import is for master data and opening figures.
+const TRANSACTION_TARGETS = { income: 'income', 'cash-entries': 'cash-bank', expenses: 'expenses', 'petty-cash': 'petty-cash' };
+const HISTORY_CARDS = [
+  ['income', 'Income', 'Money received: customer payments and other income.'],
+  ['cash-bank', 'Cash & bank', 'Every line of the old cash book, money in and out.'],
+  ['expenses', 'Expenses', 'Old company expenses already paid.'],
+  ['petty-cash', 'Petty cash', 'Opening balance, money given, spent and returned per staff member.'],
+];
 const display = value => (value == null || value === '' ? '' : String(value));
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
 export default function DataImport({ user, notify }) {
   const isAdmin = isAdminRole(user?.role);
-  const [tab, setTab] = useState('excel');
   // Opening balances can open the Excel import with a module already chosen.
   const { state } = useLocation();
+  const [tab, setTab] = useState(state?.target ? 'excel' : 'history');
   const [preset, setPreset] = useState({ target: state?.target || null, n: 0 });
   const startImport = target => { setPreset(old => ({ target, n: old.n + 1 })); setTab('excel'); };
-  const tabs = [['excel', FileSpreadsheet, 'Excel import'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
+  const tabs = [['history', History, 'Historical records'], ['excel', FileSpreadsheet, 'Excel import'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
   return <div className="ins-root di-root">
     <div className="page-heading ins-heading">
-      <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Bring records from old Excel sheets into the ERP in 7 steps, set opening balances, and keep scanned PDFs of past documents in one private archive.</p></div>
+      <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Enter old transactions as historical records, bring master data from old Excel sheets in 7 steps, set opening balances, and keep scanned PDFs of past documents in one private archive.</p></div>
     </div>
     <div className="di-tabs" role="tablist">
       {tabs.map(([key, Icon, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={17} />{label}</button>)}
     </div>
+    {tab === 'history' && <HistoryHub />}
     {tab === 'excel' && <ExcelImport key={preset.n} initialTarget={preset.target} isAdmin={isAdmin} notify={notify} />}
     {tab === 'opening' && <OpeningBalances isAdmin={isAdmin} notify={notify} onImport={startImport} />}
     {tab === 'archive' && <DocumentArchive isAdmin={isAdmin} notify={notify} />}
   </div>;
+}
+
+// Where old money transactions go: one editor per module.
+function HistoryHub() {
+  return <section className="ins-panel">
+    <h2 className="ins-title">Historical records<small>Old income, cash book, expenses and petty cash. Choose the period, type the rows or paste them from Excel, review, then save. Saved rows show in search, the cash board and reports, marked as historical, and every change keeps a reason.</small></h2>
+    <div className="di-hist-cards">
+      {HISTORY_CARDS.map(([key, label, text]) => <Link key={key} className="di-card hist-card" to={`/historical-records/${key}`}><History size={20} /><b>{label}</b><small>{text}</small></Link>)}
+    </div>
+  </section>;
 }
 
 // ---------------------------------------------------------------------------
@@ -141,7 +161,8 @@ function bestSheet(book, targets) {
 function FillGuide({ target }) {
   const schema = IMPORT_TARGETS[target];
   const required = schema.fields.filter(field => field.required);
-  const step = IMPORT_ORDER.findIndex(([key]) => key === target);
+  const order = IMPORT_ORDER.filter(([key]) => !TRANSACTION_TARGETS[key]);
+  const step = order.findIndex(([key]) => key === target);
   return <details className="di-guide">
     <summary>What to fill for {schema.label.toLowerCase()}: {required.length ? `${required.map(field => field.label).join(', ')} required` : 'no column is required'}{isJobLinked(schema) ? ' · linked to job orders' : ''}</summary>
     {schema.note && <p className="ins-hint">{schema.note}</p>}
@@ -154,7 +175,7 @@ function FillGuide({ target }) {
         <td>{fieldExample(field) || '—'}</td>
       </tr>)}</tbody>
     </table></div>
-    <p className="ins-hint"><b>Import in this order</b> so names and job order numbers link up: {IMPORT_ORDER.map(([key, label], index) => <span key={key} className={index === step ? 'di-guide-now' : ''}>{index + 1}. {label}{index < IMPORT_ORDER.length - 1 ? ' → ' : ''}</span>)}</p>
+    <p className="ins-hint"><b>Import in this order</b> so names and job order numbers link up: {order.map(([key, label], index) => <span key={key} className={index === step ? 'di-guide-now' : ''}>{index + 1}. {label}{index < order.length - 1 ? ' → ' : ''}</span>)}. Then old money transactions in Historical records.</p>
   </details>;
 }
 
@@ -193,7 +214,7 @@ const StepTitle = ({ n, children, extra }) => <h2 className="ins-title di-step-t
 function ExcelImport({ initialTarget, isAdmin, notify }) {
   const queryClient = useQueryClient();
   const inputRef = useRef(null);
-  const allowedTargets = Object.keys(IMPORT_TARGETS).filter(key => isAdmin || !IMPORT_TARGETS[key].adminOnly);
+  const allowedTargets = Object.keys(IMPORT_TARGETS).filter(key => !TRANSACTION_TARGETS[key] && (isAdmin || !IMPORT_TARGETS[key].adminOnly));
   const [file, setFile] = useState(null);
   const [sheets, setSheets] = useState([]);
   const [sheetIndex, setSheetIndex] = useState(0);
@@ -574,6 +595,7 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
         <button className="ins-btn" onClick={() => downloadTemplate(templateTarget)}><Download size={16} />Download template{chosenTarget ? '' : ` (${IMPORT_TARGETS[templateTarget].label})`}</button>
       </div>
       <p className="ins-hint">You can also change the module after choosing the file. Not sure how to fill the sheet? Download the template.</p>
+      <p className="ins-banner hist-redirect">Old income, cash book, expenses or petty cash? Use <b>Historical records</b>: {HISTORY_CARDS.map(([key, label], index) => <span key={key}>{index ? ' · ' : ''}<Link to={`/historical-records/${key}`}>{label}</Link></span>)}. Copy the rows in Excel and paste them there.</p>
       {chosenTarget && IMPORT_TARGETS[chosenTarget].note && <p className="ins-banner">{IMPORT_TARGETS[chosenTarget].note}</p>}
       <FillGuide target={templateTarget} />
     </section>

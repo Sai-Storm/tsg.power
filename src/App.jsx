@@ -37,6 +37,7 @@ const Receivables = lazy(() => import('./pages/Receivables.jsx'));
 const Purchasing = lazy(() => import('./pages/Purchasing.jsx'));
 const ManagementReport = lazy(() => import('./pages/ManagementReport.jsx'));
 const DataImport = lazy(() => import('./pages/DataImport.jsx'));
+const HistoricalRecords = lazy(() => import('./pages/HistoricalRecords.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
 const NewsMoments = lazy(() => import('./pages/NewsMoments.jsx'));
@@ -227,7 +228,7 @@ export default function App() {
 
   const isAdmin = isAdminRole(user.role);
   const isFinance = isFinanceRole(user.role);
-  const currentPage = (navigation.find(item => item.path === location.pathname && item.roles?.includes(user.role)) || navigation.find(item => item.path === location.pathname))?.label || PAGE_TITLES[location.pathname] || 'Dashboard';
+  const currentPage = (navigation.find(item => item.path === location.pathname && item.roles?.includes(user.role)) || navigation.find(item => item.path === location.pathname))?.label || PAGE_TITLES[location.pathname] || (location.pathname.startsWith('/historical-records') ? 'Historical records' : 'Dashboard');
   const matchingModules = navigation.filter(item => item.path && item.roles?.includes(user.role) && item.label.toLowerCase().includes(globalSearch.trim().toLowerCase())).slice(0, 6);
   const financeOnly = element => (isFinance ? element : <Navigate to="/" replace />);
   const adminOnly = element => (isAdmin ? element : <Navigate to="/" replace />);
@@ -310,6 +311,8 @@ export default function App() {
             {['/my-expense-claims', '/my-claims', '/staff-claims', '/my-advances', '/advances', '/advance-overview'].map(path => <Route key={path} path={path} element={<Navigate to="/petty-cash" replace />} />)}
             <Route path="/management-report" element={financeOnly(<ManagementReport />)} />
             <Route path="/data-import" element={financeOnly(<DataImport user={user} notify={notify} />)} />
+            <Route path="/historical-records" element={<Navigate to="/historical-records/income" replace />} />
+            <Route path="/historical-records/:module" element={financeOnly(<HistoricalRecords notify={notify} />)} />
             <Route path="/settings" element={adminOnly(<SettingsPage user={user} notify={notify} />)} />
             <Route path="/company-setup" element={<Navigate to="/settings" replace />} />
             <Route path="/leave-overtime" element={<LeaveOvertime user={user} notify={notify} />} />

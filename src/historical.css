@@ -1,0 +1,60 @@
+/* Historical records ---------------------------------------------------------- */
+.hist-root .page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.hist-modules{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hist-modules a{display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:999px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-muted);font-weight:700;text-decoration:none}
+.hist-modules a:hover{border-color:var(--in-blue);color:var(--in-blue)}
+.hist-modules a.active{background:var(--in-blue);border-color:var(--in-blue);color:#fff}
+
+.hist-period{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;margin-top:10px}
+.hist-period label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:700;color:var(--in-muted)}
+.hist-period input{min-height:42px;padding:0 12px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 15px 'DM Sans',sans-serif}
+.hist-period .hist-note{flex:1;min-width:220px}
+.hist-period .ins-hint{flex:1 1 260px;margin:0}
+.hist-or{padding-bottom:11px;color:var(--in-muted);font-size:14px}
+.hist-tools{margin-top:12px}
+.hist-paste{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.hist-paste textarea{width:100%;padding:10px 12px;border-radius:10px;border:1.5px dashed var(--in-line);background:var(--in-surface);color:var(--in-text);font:14px ui-monospace,Consolas,monospace;resize:vertical}
+
+.hist-grid-wrap{margin-top:12px;max-height:62vh;overflow:auto}
+.hist-grid{min-width:1100px}
+.hist-grid thead th{position:sticky;top:0;z-index:1;background:var(--in-soft)}
+.hist-grid td{padding:3px 4px!important;vertical-align:middle}
+.hist-grid td.wide,.hist-grid th.wide{min-width:220px}
+.hist-grid input,.hist-grid select{width:100%;min-width:96px;min-height:36px;padding:0 8px;border-radius:7px;border:1px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 14px 'DM Sans',sans-serif}
+.hist-grid input:focus,.hist-grid select:focus{outline:2px solid var(--in-blue);outline-offset:-1px}
+.hist-grid input.num{text-align:right}
+.hist-no{width:36px;text-align:center;color:var(--in-muted);font-size:13px}
+.hist-balance{white-space:nowrap;font-weight:700;color:var(--in-muted)}
+.hist-del{min-height:32px!important;padding:0 8px!important}
+.hist-req{margin-left:3px;color:var(--in-loss)}
+
+.hist-list{margin:12px 0 0;padding:12px 14px 12px 32px;border-radius:12px;background:var(--in-warn-bg);color:var(--in-text);font-size:14.5px}
+.hist-list li{margin:3px 0}
+.hist-tiles{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.hist-tiles .ins-tile small{color:var(--in-muted);font-weight:700}
+.hist-tiles .ins-tile b{font-size:18px}
+.hist-ok{display:flex;align-items:center;gap:8px}
+
+.hist-batch .ins-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.hist-batch .ins-title small{flex:1;min-width:200px}
+.hist-search{margin:10px 0}
+.hist-saved td input{min-height:34px;width:100%;min-width:90px;padding:0 8px;border-radius:7px;border:1px solid var(--in-line);background:var(--in-surface);color:var(--in-text)}
+.hist-tag{margin-left:6px;background:var(--in-blue-bg);color:var(--in-blue);font-size:11.5px}
+.hist-table{display:block;color:var(--in-muted);font-size:12.5px}
+.hist-diff{font-size:13.5px;max-width:420px;overflow-wrap:anywhere}
+.hist-act-added{background:#e3f4e8;color:#1d7a3b}
+.hist-act-changed{background:var(--in-warn-bg);color:var(--in-warn)}
+.hist-act-deleted,.hist-act-removed{background:var(--in-loss-bg);color:var(--in-loss)}
+html[data-theme="dark"] .hist-act-added{background:#173523;color:#7fdc9b}
+
+/* Phones: the entry grid stays a table and scrolls sideways; lists become labelled cards. */
+@media (max-width:720px){
+  .ins-table.hist-grid thead{display:table-header-group}
+  .ins-table.hist-grid tr{display:table-row;padding:0}
+  .ins-table.hist-grid td{display:table-cell;padding:3px 4px;text-align:left}
+  .ins-table.hist-grid td:empty{display:table-cell}
+  .ins-table.hist-grid td.num{text-align:right}
+  .hist-grid-wrap{max-height:70vh}
+  .hist-saved td input{max-width:60%}
+  .hist-root .page-heading .secondary-button{width:100%;justify-content:center}
+}
