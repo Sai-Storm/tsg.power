@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ShieldCheck, X } from 'lucide-react';
-import { apiRequest, settingLists, settingValues, listBanks } from '../../api/client.js';
+import { apiRequest, customerMachines, settingLists, settingValues, listBanks } from '../../api/client.js';
 import { formSchemas } from '../../formSchemas.js';
 import FormField, { readFormValues } from '../../components/FormField.jsx';
 import { FieldProblem, MissingSummary, useMissingFields } from '../../components/MissingFields.jsx';
 import { AttachmentGallery, collectAttachments } from '../../Attachments.jsx';
 import RecordDocuments from '../../components/RecordDocuments.jsx';
 import { ageFrom, initials, lookupOptions, lookupRecords, rowAvatar, toDisplayRow } from '../../lib/records.js';
+import { listOrDefaults } from '../../lib/dropdownLists.js';
 import { invoiceAmounts, invoiceLines, savedLines, withSingleAmount } from '../../lib/invoiceAmounts.js';
 import { canPrintDocument, documentLabel, printRecordDetails, printRecordDocument } from '../../lib/print.js';
 
@@ -60,15 +61,16 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
   const [values, setValues] = useState(dialog.row || []);
   const isInvoice = isSchemaForm && dialog.module === 'invoices';
   const [fieldValues, setFieldValues] = useState(() => {
-    const initial = readFormValues(formFields, type === 'edit' ? dialog.row : null, columns);
+    const initial = readFormValues(formFields, type === 'edit' || type === 'assign-job' ? dialog.row : null, columns);
     if (isInvoice) Object.assign(initial, { received_date: today() }, type === 'edit' ? { items: invoiceLines(dialog.row?._record || initial) } : {});
+    if (dialog.module === 'customers' && type === 'create') initial.machines = [{ machine_type: '', model: '', serial_no: '' }];
     return initial;
   });
   const setField = (key, value) => setFieldValues(old => ({ ...old, [key]: value }));
 
   // Quotation / invoice totals
   const itemRows = fieldValues.items || [];
-  const bill = invoiceAmounts(isInvoice ? fieldValues : { items: itemRows, tax_rate: fieldValues.tax_rate });
+  const bill = invoiceAmounts(isInvoice ? fieldValues : { items: itemRows, tax_rate: fieldValues.tax_rate, service_charge: fieldValues.service_charge, travel_fee: fieldValues.travel_fee });
   const { subtotal, tax, total } = bill;
   // One line: the amount can be typed. Several lines: it is added up from them.
   const amountFromLines = isInvoice && itemRows.length > 1;
@@ -106,13 +108,44 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
   });
 
   // Dropdowns kept in Settings (payment methods, expense categories...).
-  const settingKeys = [...new Set([...formFields.map(field => field.settingOptions).filter(Boolean), ...(isPayment ? ['payment_methods'] : [])])];
+  const settingKeys = [...new Set([
+    ...formFields.map(field => field.settingOptions).filter(Boolean), ...(isPayment ? ['payment_methods'] : []),
+    ...(formFields.some(field => field.type === 'request-items') ? ['units_of_measure'] : []),
+    ...(formFields.some(field => field.type === 'machine-rows') ? ['machine_types'] : []),
+  ])];
   const settingsQuery = useQuery({ queryKey: ['setting-lists', settingKeys], queryFn: () => settingLists(settingKeys), enabled: settingKeys.length > 0, staleTime: 60_000 });
   const settingOptionsFor = (field, current) => {
     const list = settingsQuery.data?.[field.settingOptions] || [];
     if (!list.length) return field.options;
     return current && !list.includes(current) ? [...list, current] : list;
   };
+  const settingList = key => listOrDefaults(key, settingsQuery.data?.[key]);
+
+  // The customer's machines: edited on the customer form, picked on quotations and job orders.
+  const machineField = isSchemaForm && formFields.find(field => ['machine-rows', 'machine-pick', 'machine-cards'].includes(field.type));
+  const machineCustomer = dialog.module === 'customers' ? (type === 'edit' ? dialog.row?._id : null) : fieldValues.customer_id;
+  const machinesQuery = useQuery({
+    queryKey: ['customer-machines', machineCustomer], queryFn: () => customerMachines(machineCustomer),
+    enabled: Boolean(machineField && machineCustomer), staleTime: 30_000,
+  });
+  const machineList = machineCustomer && machinesQuery.isSuccess ? (Array.isArray(machinesQuery.data) ? machinesQuery.data : []) : null;
+  const machinesLoaded = useRef(false);
+  useEffect(() => {
+    if (dialog.module !== 'customers' || type !== 'edit' || !machineList || machinesLoaded.current) return;
+    machinesLoaded.current = true;
+    setField('machines', machineList.map(machine => ({ id: machine.id, code: machine.code, machine_type: machine.machine_type || '', model: machine.model || '', serial_no: machine.serial_no || '' })));
+  }, [machineList]);
+  // Choosing a machine on a job order copies its details onto the job.
+  useEffect(() => {
+    if (dialog.module !== 'jobs' || !machineList || !fieldValues.machine_id) return;
+    const machine = machineList.find(item => String(item.id) === String(fieldValues.machine_id));
+    if (!machine) return;
+    setFieldValues(old => ({
+      ...old, equipment_type: machine.machine_type || machine.name || '', equipment_model: machine.model || '', serial_number: machine.serial_no || '',
+      ...(!old.site_location && machine.site_location ? { site_location: machine.site_location } : {}),
+    }));
+  }, [dialog.module, fieldValues.machine_id, machineList]);
+
   const paymentMethods = settingsQuery.data?.payment_methods?.length ? settingsQuery.data.payment_methods : ['Cash', 'Bank Transfer', 'Mobile Banking', 'Other'];
   const netPreview = dialog.module === 'salary' || dialog.module === 'salaries'
     ? ['basic_salary', 'ot_bonus', 'allowances'].reduce((sum, key) => sum + (Number(fieldValues[key]) || 0), 0)
@@ -165,14 +198,58 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     });
     if (quotation && dialog.module === 'jobs') Object.assign(updates, {
       quotation_date: String(quotation.date || quotation.quotation_date || quotation.created_at || '').slice(0, 10),
-      quotation_amount: String(quotation.total ?? quotation.amount ?? quotation.total_amount ?? ''),
-      customer_approval: 'Approved',
+      quotation_amount: mmk(quotation.total ?? quotation.total_amount ?? 0),
+      customer_approval: 'Accepted',
       payment_terms: quotation.payment_terms || '',
-      quoted_items: quotation.items || quotation.line_items || [],
+      job_amount: String(quotation.subtotal ?? quotation.total ?? ''),
+      service_charge: String(quotation.service_charge ?? ''),
+      travel_fee: String(quotation.travel_fee ?? ''),
       ...(quotation.customer_id ? { customer_id: quotation.customer_id } : {}),
     });
-    if (Object.keys(updates).length) setFieldValues(old => ({ ...old, ...updates, ...(customer?.address && !old.site_location ? { site_location: customer.address } : {}) }));
+    if (Object.keys(updates).length) setFieldValues(old => ({
+      ...old, ...updates,
+      ...(customer && !old.site_location ? { site_location: customer.service_sites || customer.billing_address || customer.address || '' } : {}),
+      // From the quotation, only into empty boxes: the machine, the work and the title.
+      ...(quotation && dialog.module === 'jobs' ? {
+        ...(!old.machine_id && quotation.machine_id ? { machine_id: quotation.machine_id } : {}),
+        ...(!old.scope_of_work && quotation.scope_of_work ? { scope_of_work: quotation.scope_of_work } : {}),
+        ...(!old.title && quotation.job_type ? { title: quotation.job_type } : {}),
+      } : {}),
+    }));
   }, [dialog.module, fieldValues.customer_id, fieldValues.quotation_id, lookupsQuery.data]);
+
+  // Service reports, material requests and invoices: the job order brings its customer and machine.
+  useEffect(() => {
+    if (!['service-reports', 'material-requests', 'invoices', 'income'].includes(dialog.module) || !fieldValues.job_id) return;
+    const job = lookupRecords('jobs', lookupsQuery.data?.jobs).find(record => String(record.id) === String(fieldValues.job_id));
+    if (!job) return;
+    if (dialog.module === 'invoices' || dialog.module === 'income') {
+      setFieldValues(old => ({
+        ...old,
+        ...(!old.customer_id && job.customer_id ? { customer_id: job.customer_id } : {}),
+        ...(!old.quotation_id && job.quotation_id ? { quotation_id: job.quotation_id } : {}),
+        ...(type === 'create' && !Number(old.service_charge) && Number(job.service_charge) ? { service_charge: String(job.service_charge) } : {}),
+        ...(type === 'create' && !Number(old.travel_fee) && Number(job.travel_fee) ? { travel_fee: String(job.travel_fee) } : {}),
+      }));
+      return;
+    }
+    setFieldValues(old => ({
+      ...old, job_title: job.title || job.job_type || '', customer_name: job.customer_name || '', customer_contact: job.customer_contact || job.contact_person || '',
+      customer_phone: job.customer_phone || '', site_location: job.site_location || job.customer_address || '', machine_code: job.machine_code || '', machine_label: job.machine_label || '',
+    }));
+  }, [dialog.module, fieldValues.job_id, lookupsQuery.data]);
+
+  // Options of one field: quotations of the chosen customer only, everything else as it comes.
+  const optionsFor = field => {
+    const list = lookupOptions(field.resource, lookupsQuery.data?.[field.resource], field);
+    if (!field.sameCustomer || !fieldValues.customer_id) return list;
+    const ofCustomer = new Set(lookupRecords(field.resource, lookupsQuery.data?.[field.resource])
+      .filter(record => String(record.customer_id) === String(fieldValues.customer_id)).map(record => String(record.id)));
+    return list.filter(option => ofCustomer.has(String(option.value)));
+  };
+  // The team leader's own vehicle is chosen for the job.
+  const vehicleOf = staffId => lookupRecords('vehicles', lookupsQuery.data?.vehicles)
+    .find(vehicle => String(vehicle.staff_id) === String(staffId) && vehicle.is_active !== false);
 
   const hiddenInvoiceField = field => (RECEIPT_DETAILS.includes(field.key) && !(bill.now > 0))
     || (['received_bank_id', 'received_reference'].includes(field.key) && fieldValues.received_method === 'Cash')
@@ -188,7 +265,8 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     const value = Number(fieldValues[field.key] || 0);
     if (field.key === 'invoice_amount' && !(subtotal > 0)) return 'Enter the invoice amount.';
     if (['additional_charges', 'discount', 'received_now'].includes(field.key) && value < 0) return 'Must be 0 or more.';
-    if (field.key === 'discount' && bill.discount > bill.subtotal + bill.charges) return 'More than the invoice amount.';
+    if (['service_charge', 'travel_fee'].includes(field.key) && value < 0) return 'Must be 0 or more.';
+    if (field.key === 'discount' && bill.discount > bill.subtotal + bill.charges + bill.service + bill.travel) return 'More than the invoice amount.';
     if (field.key === 'invoice_amount' && total < bill.already) return `The total cannot be less than the ${mmk(bill.already)} already received.`;
     if (field.key === 'received_now' && bill.now > bill.left) return `More than the outstanding ${mmk(Math.max(0, bill.left))}.`;
     if (field.key === 'received_date' && bill.now > 0 && !fieldValues.received_date) return 'Required';
@@ -286,7 +364,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
     if (isSchemaForm) {
       dialog.displayPayload = { ...fieldValues };
       const payload = Object.fromEntries(formFields.filter(field => field.type !== 'section' && field.type !== 'readonly').map(field => [field.key, fieldValues[field.key]]));
-      if (dialog.module === 'quotations' || dialog.module === 'invoices') Object.assign(payload, { subtotal, tax, total });
+      if (dialog.module === 'quotations' || dialog.module === 'invoices') Object.assign(payload, { subtotal, tax, total, service_charge: bill.service, travel_fee: bill.travel });
       if (isInvoice) {
         ['invoice_amount', 'received_now', ...RECEIPT_DETAILS].forEach(key => delete payload[key]);
         Object.assign(payload, { items: savedLines(itemRows), additional_charges: bill.charges, discount: bill.discount, tax_rate: Number(fieldValues.tax_rate) || 0 });
@@ -426,6 +504,9 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       {isSchemaForm && <div className="record-fields schema-fields">
         {formFields.filter(field => !hiddenField(field)).map(field => <FormField key={field.key}
           field={field.settingOptions ? { ...field, options: settingOptionsFor(field, fieldValues[field.key]) }
+            : field.type === 'request-items' ? { ...field, units: settingList('units_of_measure') }
+            : field.type === 'machine-rows' ? { ...field, machineTypes: settingList('machine_types') }
+            : ['machine-pick', 'machine-cards'].includes(field.type) ? { ...field, machines: machineList, loading: Boolean(machineCustomer) && machinesQuery.isLoading }
             : field.key === 'due_option' ? { ...field, options: [defaultDueLabel, 'Manual date'] }
             : field.key === 'invoice_amount' && amountFromLines ? { ...field, type: 'readonly', hint: 'Added up from the invoice lines above.' } : field}
           value={isInvoice && field.key === 'invoice_amount' ? (amountFromLines ? mmk(subtotal) : subtotal || '')
@@ -433,11 +514,20 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
             : isInvoice && field.key === 'balance_due' ? mmk(bill.outstanding)
             : field.key === 'net_preview' && netPreview !== null ? `MMK ${Math.max(0, netPreview).toLocaleString('en-US')}`
             : field.key === 'due_option' ? (fieldValues.due_option === 'Manual date' ? 'Manual date' : defaultDueLabel) : fieldValues[field.key]}
-          options={['lookup', 'lookup-multiple', 'materials', 'request-items'].includes(field.type) ? lookupOptions(field.resource, lookupsQuery.data?.[field.resource], field) : []}
+          options={['lookup', 'lookup-multiple', 'materials', 'request-items'].includes(field.type) ? optionsFor(field) : []}
           problem={missing.problemFor(field.key)}
           onChange={value => {
             if (isInvoice && field.key === 'invoice_amount') { setField('items', withSingleAmount(itemRows, value)); return; }
             setField(field.key, value);
+            if (field.key === 'team_leader' && formFields.some(item => item.key === 'vehicle_id')) {
+              const vehicle = vehicleOf(value);
+              if (vehicle) setField('vehicle_id', vehicle.id);
+            }
+            // Another customer: their quotation and machine no longer fit.
+            if (field.key === 'customer_id' && ['jobs', 'quotations'].includes(dialog.module)) {
+              const quotation = lookupRecords('quotations', lookupsQuery.data?.quotations).find(record => String(record.id) === String(fieldValues.quotation_id));
+              setFieldValues(old => ({ ...old, machine_id: '', ...(quotation && String(quotation.customer_id) !== String(value) ? { quotation_id: '', quotation_date: '', quotation_amount: '' } : {}) }));
+            }
             // Money received means the invoice is issued.
             if (isInvoice && field.key === 'received_now' && Number(value) > 0 && fieldValues.status === 'Draft') setField('status', 'Issued');
             // Typing a due date by hand switches to "Manual date".
@@ -446,6 +536,8 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
         {dueError && <p className="wide-field field-error" role="alert">{dueError}</p>}
         {(dialog.module === 'quotations' || dialog.module === 'invoices') && <div className="total-preview">
           <span>Subtotal <b>{mmk(subtotal)}</b></span>
+          {bill.service > 0 && <span>Service charges <b>{mmk(bill.service)}</b></span>}
+          {bill.travel > 0 && <span>Travelling fees <b>{mmk(bill.travel)}</b></span>}
           {bill.charges > 0 && <span>Charges <b>{mmk(bill.charges)}</b></span>}
           {bill.discount > 0 && <span>Discount <b>−{mmk(bill.discount)}</b></span>}
           <span>Tax <b>{mmk(tax)}</b></span>

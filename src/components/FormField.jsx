@@ -1,5 +1,6 @@
 import { Children, cloneElement, isValidElement } from 'react';
 import { Camera, Plus } from 'lucide-react';
+import { MachineCards, MachinePick, MachineRows } from './MachineFields.jsx';
 import { emptyItems, emptyMaterials, emptyRequestItems } from '../formSchemas.js';
 
 export function readFormValues(fields, row, columns) {
@@ -40,6 +41,7 @@ export function readFormValues(fields, row, columns) {
       if (field.type === 'request-items') value = Array.isArray(value) ? value : emptyRequestItems();
       if (field.type === 'materials') value = Array.isArray(value) ? value : emptyMaterials();
       if (field.type === 'lookup-multiple') value = Array.isArray(value) ? value : [];
+      if (field.type === 'machine-rows') value = Array.isArray(value) ? value : [];
       if (field.type === 'file') value = '';
       if ((field.type === 'date' || field.type === 'datetime-local') && value)
         value = String(value).slice(0, field.type === 'date' ? 10 : 16);
@@ -61,6 +63,10 @@ export default function FormField({ problem = '', ...props }) {
 function FieldBody({ field, value, onChange, options = [] }) {
   const required = field.required || false;
   if (field.type === 'section') return <div className="form-section-heading">{field.label}</div>;
+  if (field.type === 'hidden') return null;
+  if (field.type === 'machine-rows') return <MachineRows field={field} value={value} onChange={onChange} />;
+  if (field.type === 'machine-pick') return <MachinePick field={field} value={value} onChange={onChange} machines={field.machines} />;
+  if (field.type === 'machine-cards') return <MachineCards field={field} value={value} onChange={onChange} machines={field.machines} />;
   if (field.type === 'readonly')
     return (
       <label className="form-field autofilled-field">
@@ -151,7 +157,9 @@ function FieldBody({ field, value, onChange, options = [] }) {
               onChange={e => {
                 const picked = options.find(option => option.value === e.target.value);
                 onChange(
-                  value.map((entry, i) => (i === index ? { ...entry, item_id: e.target.value, description: picked?.label || '' } : entry)),
+                  value.map((entry, i) => (i === index
+                    ? { ...entry, item_id: e.target.value, description: picked?.name || picked?.label || '', unit: picked?.unit || entry.unit || 'pcs' }
+                    : entry)),
                 );
               }}
             >
@@ -177,8 +185,11 @@ function FieldBody({ field, value, onChange, options = [] }) {
               onChange={e => onChange(value.map((entry, i) => (i === index ? { ...entry, qty: Number(e.target.value) } : entry)))}
             />
             <input
-              aria-label="Unit"
+              aria-label="Unit of measure"
+              title="Unit of measure (UOM)"
+              list={field.units?.length ? `${field.key}-uom` : undefined}
               value={item.unit || ''}
+              placeholder="UOM"
               onChange={e => onChange(value.map((entry, i) => (i === index ? { ...entry, unit: e.target.value } : entry)))}
             />
             <button
@@ -200,6 +211,7 @@ function FieldBody({ field, value, onChange, options = [] }) {
           <Plus size={13} />
           Add requested item
         </button>
+        {field.units?.length > 0 && <datalist id={`${field.key}-uom`}>{field.units.map(unit => <option key={unit} value={unit} />)}</datalist>}
       </div>
     );
   if (field.type === 'lookup-multiple')

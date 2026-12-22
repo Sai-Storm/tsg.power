@@ -81,7 +81,9 @@ test('guessColumnType keeps identifiers as text', () => {
 
 test('master data: running balance, opening row and totals', () => {
   const sheets = masterDataSheets(book, 'November 2026');
-  assert.deepEqual(sheets.map(sheet => sheet.name), ['Master data', 'By type'], 'no separate payment method sheet');
+  assert.deepEqual(sheets.map(sheet => sheet.name), ['Master data', 'By type', 'By job type', 'By bank', 'By month'], 'no separate payment method sheet');
+  assert.deepEqual(sheets[0].rows[2].slice(14), ['Income', '', '2026-11'], 'income / expense, job type and month for analysis');
+  assert.deepEqual(sheets[3].rows.map(r => [r[0], r[4]]), [['Cash', -1300000], ['KBZ', 3000000]], 'by bank: empty bank = cash');
   const [master, byType] = sheets;
   assert.deepEqual(master.columns.map(c => c.header).slice(0, 3), ['Date', 'Reference no.', 'Transaction type']);
   assert.equal(master.rows.length, 4, 'opening row + 3 transactions');
@@ -154,7 +156,7 @@ test('groupSum adds by key', () => {
 test('full month workbook (master data + advance sheet) writes and reads back', async () => {
   const sheets = [...cashBookSheets(book, 'November 2026'), ...masterDataSheets(book, 'November 2026'), ...advanceMonthSheets(advances.slice(0, 2), 'November 2026')];
   const files = await unzip(buildXlsx(sheets));
-  assert.deepEqual(sheetNames(files), ['Income', 'Expense', 'Cash book', 'Master data', 'By type', 'Advance sheet']);
+  assert.deepEqual(sheetNames(files), ['Income', 'Expense', 'Cash book', 'Master data', 'By type', 'By job type', 'By bank', 'By month', 'Advance sheet']);
   const income = cells(files['xl/worksheets/sheet1.xml']);
   assert.equal(income.G3, 'Payment method', 'header row (title, blank row, header)');
   assert.equal(income.G4, 'Bank Transfer');
@@ -166,7 +168,7 @@ test('full month workbook (master data + advance sheet) writes and reads back', 
   assert.equal(master.L9, '=SUM(L5:L8)');
   assert.equal(master['L9:value'], 3000000);
   assert.equal(master['M9:value'], 1300000);
-  const advance = cells(files['xl/worksheets/sheet6.xml']);
+  const advance = cells(files['xl/worksheets/sheet9.xml']);
   assert.equal(advance.D5, 'Cash', 'payment method column');
   assert.equal(advance['G7:value'], 1500000, 'advance amount total');
   assert.equal(advance['M7:value'], 300000, 'remaining balance total');

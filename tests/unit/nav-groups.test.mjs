@@ -17,7 +17,7 @@ test('staff side menu has no admin pages and no empty groups', () => {
   assert.deepEqual(entries.filter(entry => entry.group).map(entry => entry.group), ['Work', 'My money', 'People & HR', 'System']);
   const labels = entries.flatMap(entry => entry.items?.map(item => item.label) || [entry.label]);
   for (const page of ['Staff management', 'Account management', 'Settings', 'Cash board', 'Recycle bin']) assert.ok(!labels.includes(page), page);
-  for (const page of ['News & moments', 'My advances', 'My salary', 'Leave, OT & bonus', 'My profile', 'Notifications']) assert.ok(labels.includes(page), page);
+  for (const page of ['News & moments', 'My petty cash', 'Vehicles', 'TSG Library', 'My salary', 'Leave, OT & bonus', 'My profile', 'Notifications']) assert.ok(labels.includes(page), page);
   assert.ok(entries.every(entry => !entry.group || entry.items.length));
 });
 

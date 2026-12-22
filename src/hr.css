@@ -88,3 +88,4 @@
 .stock-minus,.stock-overdue{color:#c55a52;font-weight:700}
 [data-theme="dark"] .stock-counts>div,[data-theme="dark"] .stock-history{border-color:rgba(220,238,250,.14)}
 [data-theme="dark"] .stock-hint{color:#a3bacd}
+[data-theme="dark"] .hr-form{background:#0b1d2f;border-color:rgba(220,238,250,.14)}

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Archive, CheckCircle2, Download, FileSpreadsheet, History, Landmark, PencilLine, Undo2, Upload, X } from 'lucide-react';
 import {
@@ -25,7 +26,9 @@ const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' 
 export default function DataImport({ user, notify }) {
   const isAdmin = isAdminRole(user?.role);
   const [tab, setTab] = useState('excel');
-  const [preset, setPreset] = useState({ target: null, n: 0 });
+  // "Import Excel" on the Cash board opens the cash / bank import directly.
+  const { state } = useLocation();
+  const [preset, setPreset] = useState({ target: state?.target || null, n: 0 });
   const startImport = target => { setPreset(old => ({ target, n: old.n + 1 })); setTab('excel'); };
   const tabs = [['excel', FileSpreadsheet, 'Excel import'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
   return <div className="ins-root di-root">

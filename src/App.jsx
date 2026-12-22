@@ -44,6 +44,10 @@ const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
 const NewsMoments = lazy(() => import('./pages/NewsMoments.jsx'));
 const BirthdayHost = lazy(() => import('./components/BirthdayCard.jsx').then(module => ({ default: module.BirthdayHost })));
 const MySalary = lazy(() => import('./pages/MySalary.jsx'));
+const PettyCash = lazy(() => import('./pages/PettyCash.jsx'));
+const Vehicles = lazy(() => import('./pages/Vehicles.jsx'));
+const Library = lazy(() => import('./pages/Library.jsx'));
+const CelebrationHost = lazy(() => import('./components/Celebrations.jsx').then(module => ({ default: module.CelebrationHost })));
 const ModuleRoute = lazy(() => import('./modules/ModulePage.jsx'));
 const FilePreview = lazy(() => import('./components/FilePreview.jsx'));
 const MyIdCardDialog = lazy(() => import('./components/IdCardDialog.jsx').then(module => ({ default: module.MyIdCardDialog })));
@@ -234,7 +238,7 @@ export default function App() {
 
   const isAdmin = isAdminRole(user.role);
   const isFinance = isFinanceRole(user.role);
-  const currentPage = navigation.find(item => item.path === location.pathname)?.label || PAGE_TITLES[location.pathname] || 'Dashboard';
+  const currentPage = (navigation.find(item => item.path === location.pathname && item.roles?.includes(user.role)) || navigation.find(item => item.path === location.pathname))?.label || PAGE_TITLES[location.pathname] || 'Dashboard';
   const matchingModules = navigation.filter(item => item.path && item.roles?.includes(user.role) && item.label.toLowerCase().includes(globalSearch.trim().toLowerCase())).slice(0, 6);
   const financeOnly = element => (isFinance ? element : <Navigate to="/" replace />);
   const adminOnly = element => (isAdmin ? element : <Navigate to="/" replace />);
@@ -301,6 +305,7 @@ export default function App() {
           </div>
         </div>}
         <Suspense fallback={null}><BirthdayHost user={user} showBanner={location.pathname === '/'} notify={notify} /></Suspense>
+        <Suspense fallback={null}><CelebrationHost user={user} /></Suspense>
         <div className="page-transition" key={location.pathname} ref={pageRef}>
         <Suspense fallback={<PageLoading />}>
           <Routes>
@@ -321,6 +326,9 @@ export default function App() {
             <Route path="/leave-overtime" element={<LeaveOvertime user={user} notify={notify} />} />
             <Route path="/my-salary" element={<MySalary />} />
             <Route path="/news" element={<NewsMoments user={user} notify={notify} />} />
+            <Route path="/petty-cash" element={<PettyCash user={user} notify={notify} />} />
+            <Route path="/vehicles" element={<Vehicles user={user} notify={notify} />} />
+            <Route path="/library" element={<Library user={user} notify={notify} />} />
             <Route path="*" element={<ModuleRoute user={user} notify={notify} />} />
           </Routes>
         </Suspense>

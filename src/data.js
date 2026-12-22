@@ -1,4 +1,4 @@
-import { Gauge, TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CircleDollarSign, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp, CalendarClock, Banknote, Megaphone } from 'lucide-react';
+import { TrendingUp, LayoutDashboard, UsersRound, FileText, BriefcaseBusiness, ClipboardCheck, Cog, Boxes, PackageCheck, Truck, ReceiptText, Wallet, Building2, ChartNoAxesCombined, UserCog, UserRound, Settings2, Bell, CalendarDays, Landmark, HandCoins, ShoppingCart, FileBarChart, FileUp, CalendarClock, Banknote, Megaphone, Car, BookOpen, Coins } from 'lucide-react';
 
 export const navigation = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard, roles: ['Admin', 'Finance', 'Staff'] },
@@ -11,18 +11,17 @@ export const navigation = [
   { label: 'Service reports', path: '/service-reports', icon: ClipboardCheck, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Material requests', path: '/material-requests', icon: PackageCheck, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Invoices', path: '/invoices', icon: ReceiptText, roles: ['Staff'] },
+  { label: 'Vehicles', path: '/vehicles', icon: Car, roles: ['Admin', 'Finance', 'Staff'] },
+  { label: 'TSG Library', path: '/library', icon: BookOpen, roles: ['Admin', 'Finance', 'Staff'] },
   { section: 'My money', icon: Wallet, roles: ['Finance', 'Staff'] },
-  { label: 'My advances', path: '/my-advances', icon: CircleDollarSign, roles: ['Finance', 'Staff'] },
-  { label: 'My expense claims', path: '/my-claims', icon: ReceiptText, roles: ['Finance', 'Staff'] },
+  { label: 'My petty cash', path: '/petty-cash', icon: Coins, roles: ['Staff'] },
   { label: 'My salary', path: '/my-salary', icon: Banknote, roles: ['Finance', 'Staff'] },
   { section: 'Finance', icon: Landmark, roles: ['Admin', 'Finance'] },
   { label: 'Cash board', path: '/cash-board', icon: Landmark, roles: ['Admin', 'Finance'] },
   { label: 'Invoice & income', path: '/income', icon: HandCoins, roles: ['Admin', 'Finance'] },
   { label: 'Receivables', path: '/receivables', icon: HandCoins, roles: ['Admin', 'Finance'] },
   { label: 'Expenses & cash', path: '/cash-claims', icon: Wallet, roles: ['Admin', 'Finance'] },
-  { label: 'Staff advances', path: '/advances', icon: CircleDollarSign, roles: ['Admin', 'Finance'] },
-  { label: 'Staff claims', path: '/staff-claims', icon: ReceiptText, roles: ['Admin', 'Finance'] },
-  { label: 'Advance overview', path: '/advance-overview', icon: Gauge, roles: ['Admin', 'Finance'] },
+  { label: 'Petty cash', path: '/petty-cash', icon: Coins, roles: ['Admin', 'Finance'] },
   { label: 'Purchasing', path: '/purchasing', icon: ShoppingCart, roles: ['Admin', 'Finance'] },
   { section: 'People & HR', icon: UsersRound, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Staff management', path: '/staff', icon: UsersRound, roles: ['Admin'] },
@@ -49,7 +48,7 @@ export const navigation = [
 export const moduleInfo = {
   customers: { title: 'Customers', description: 'Customer records, contacts and installed machines.', columns: ['Customer', 'Code', 'Contact', 'Machines', 'Location', 'Status'] },
   quotations: { title: 'Quotations', description: 'Prepare, issue and track customer quotations.', columns: ['Quotation', 'Customer', 'Date', 'Valid until', 'Amount', 'Status'] },
-  jobs: { title: 'Job orders', description: 'Track assigned service work from scheduling through completion.', columns: ['Job order', 'Customer · machine', 'Assigned to', 'Due date', 'Priority', 'Status'] },
+  jobs: { title: 'Job orders', description: 'Track assigned service work from scheduling through completion.', columns: ['Job order', 'Customer · machine', 'Assigned to', 'Due date', 'Machine code', 'Status'] },
   'service-reports': { title: 'Service reports', description: 'Record work performed, parts used and customer sign-off.', columns: ['Report', 'Job order', 'Customer', 'Delivered', 'Prepared by', 'Status'] },
   machines: { title: 'Machines', description: 'Manage customer equipment and service history.', columns: ['Machine', 'Customer', 'Type', 'Model', 'Serial number', 'Warranty'] },
   inventory: { title: 'Inventory', description: 'Stock on hand, what is issued to jobs, prices and stock value. Receive stock and count it from the ⋯ menu.', columns: ['Item', 'SKU', 'On hand', 'Issued', 'Unit price', 'Stock value', 'Stock status'] },

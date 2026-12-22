@@ -1,4 +1,5 @@
-// The money on an invoice form: invoice amount (from the lines), charges,
+// The money on an invoice or quotation form: amount (from the lines), service
+// charges, travelling fees, other charges,
 // discount, tax, what was received and what is still outstanding.
 
 const num = value => Number(value) || 0;
@@ -19,7 +20,7 @@ export function withSingleAmount(items, amount) {
 export function invoiceLines(record) {
   const items = Array.isArray(record?.items) ? record.items : [];
   if (linesTotal(items) > 0) return items;
-  const amount = num(record?.subtotal) || num(record?.total) - num(record?.tax) - num(record?.additional_charges) + num(record?.discount);
+  const amount = num(record?.subtotal) || num(record?.total) - num(record?.tax) - num(record?.additional_charges) - num(record?.service_charge) - num(record?.travel_fee) + num(record?.discount);
   if (amount <= 0) return items.length ? items : withSingleAmount([], '');
   if (items.length > 1) return [...items, ...withSingleAmount([{ description: 'Total for the work above' }], amount)];
   return withSingleAmount(items, amount);
@@ -33,12 +34,14 @@ export function savedLines(items) {
 
 export function invoiceAmounts(values) {
   const subtotal = linesTotal(values.items);
+  const service = num(values.service_charge);
+  const travel = num(values.travel_fee);
   const charges = num(values.additional_charges);
   const discount = num(values.discount);
-  const beforeTax = Math.max(0, subtotal + charges - discount);
+  const beforeTax = Math.max(0, subtotal + service + travel + charges - discount);
   const tax = round((beforeTax * num(values.tax_rate)) / 100);
   const total = round(beforeTax + tax);
   const already = num(values.amount_received);
   const now = num(values.received_now);
-  return { subtotal, charges, discount, tax, total, already, now, left: round(total - already), outstanding: round(Math.max(0, total - already - now)) };
+  return { subtotal, service, travel, charges, discount, tax, total, already, now, left: round(total - already), outstanding: round(Math.max(0, total - already - now)) };
 }

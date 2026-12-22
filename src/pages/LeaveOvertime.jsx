@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarOff, Check, Clock3, FileDown, Gift, HandCoins, Plus, X } from 'lucide-react';
-import { applyBonus, bonusPreview, confirmLeave, confirmOvertime, createLoan, listBanks, listHr, listLoans, listStaffShortNames, recordLeave, recordOvertime, removeHr, settingLists, submitLeave, submitOvertime } from '../api/client.js';
+import { applyBonus, bonusPreview, confirmLeave, confirmOvertime, createLoan, listBanks, listHr, listLoans, listStaffShortNames, myTeam, recordLeave, recordOvertime, removeHr, settingLists, submitLeave, submitOvertime } from '../api/client.js';
 import { confirmDialog, promptDialog } from '../components/AskDialog.jsx';
 import { isAdminRole } from '../lib/roles.js';
+import { listOrDefaults } from '../lib/dropdownLists.js';
 import { bonusSheet, leaveSheet, loansSheet, otStatus, overtimeSheet } from '../lib/hrSheets.js';
 import '../insights.css';
 import '../hr.css';
@@ -71,6 +72,10 @@ function Requests({ kind, admin, notify }) {
   const query = useQuery({ queryKey: ['hr', kind, month, showRemoved], queryFn: () => listHr(kind, { ...range, removed: showRemoved }) });
   const lists = useQuery({ queryKey: ['setting-lists', ['leave_types']], queryFn: () => settingLists(['leave_types']), enabled: isLeave });
   const staffQuery = useQuery({ queryKey: ['staff-short-names'], queryFn: listStaffShortNames, enabled: admin });
+  // Team leaders also register leave and overtime for the workers in their team.
+  const teamQuery = useQuery({ queryKey: ['my-team'], queryFn: myTeam, enabled: !admin, staleTime: 5 * 60_000, retry: false });
+  const team = admin ? [] : (teamQuery.data || []);
+  const showStaff = admin || team.length > 0;
   const rows = (query.data || []).filter(row => (!staffFilter || row.staff_id === staffFilter) && (!statusFilter || row.status === statusFilter));
   const counted = rows.filter(row => row.status === 'Recorded');
   const waiting = rows.filter(row => row.status === 'Pending');
@@ -123,7 +128,8 @@ function Requests({ kind, admin, notify }) {
     <section className="ins-panel">
       {!admin && <p className="ins-hint" style={{ marginTop: 0 }}>{isLeave
         ? 'Register your leave here. The admin confirms it, then it shows on the team schedule. You can cancel it while it is waiting; after that, ask the admin.'
-        : 'Register your overtime here. The admin confirms it (or corrects the time) before it counts for your bonus.'}</p>}
+        : 'Register your overtime here. The admin confirms it (or corrects the time) before it counts for your bonus.'}
+        {team.length > 0 && ` As a team leader you can also register it for the workers in your team (${team.map(member => member.name).join(', ')}).`}</p>}
       <div className="ins-filters">
         <label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>
         {admin && <label>Staff<select value={staffFilter} onChange={e => setStaffFilter(e.target.value)}><option value="">Everyone</option>{(staffQuery.data || []).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
@@ -133,17 +139,17 @@ function Requests({ kind, admin, notify }) {
         {admin && <button className="secondary-button" disabled={!rows.length} onClick={exportExcel}><FileDown size={15} />Excel</button>}
         <button className="primary-button" onClick={() => setShowForm(v => !v)}><Plus size={15} />{admin ? 'Record' : 'Register'} {word}</button>
       </div>
-      {showForm && <RecordForm kind={kind} self={!admin} staff={staffQuery.data || []} leaveTypes={lists.data?.leave_types || []} notify={notify}
+      {showForm && <RecordForm kind={kind} self={!admin} staff={staffQuery.data || []} team={team} leaveTypes={listOrDefaults('leave_types', lists.data?.leave_types)} notify={notify}
         onDone={refresh} onClose={() => setShowForm(false)} />}
       {query.isError && <p className="ins-error">{query.error?.message}</p>}
       {!query.isLoading && !rows.length && <p className="ins-empty" style={{ marginTop: 12 }}>Nothing recorded.</p>}
       {rows.length > 0 && <div className="ins-table-wrap" style={{ marginTop: 12 }}><table className="ins-table">
-        <thead><tr><th>Ref.</th>{admin && <th>Staff</th>}{isLeave ? <><th>Type</th><th>From</th><th>To</th><th className="num">Days</th></> : <><th>Date</th><th>Time</th><th className="num">Hours</th></>}<th>Status</th><th>Reason</th><th /></tr></thead>
+        <thead><tr><th>Ref.</th>{showStaff && <th>Staff</th>}{isLeave ? <><th>Type</th><th>From</th><th>To</th><th className="num">Days</th></> : <><th>Date</th><th>Time</th><th className="num">Hours</th></>}<th>Status</th><th>Reason</th><th /></tr></thead>
         <tbody>{rows.map(row => {
           const editing = confirming?.id === row.id;
           return <tr key={row.id} className={row.status === 'Removed' ? 'hr-muted' : ''}>
             <td data-label="Ref."><b>{row.number}</b>{row.status === 'Removed' && <small>{row.removed_reason || 'Removed'}</small>}</td>
-            {admin && <td data-label="Staff">{row.staff?.name || '—'}</td>}
+            {showStaff && <td data-label="Staff">{row.staff?.name || '—'}</td>}
             {isLeave
               ? <><td data-label="Type">{row.leave_type}</td><td data-label="From">{shortDate(row.start_date)}</td><td data-label="To">{shortDate(row.end_date)}</td><td data-label="Days" className="num">{Number(row.days)}</td></>
               : <>
@@ -174,7 +180,7 @@ function Requests({ kind, admin, notify }) {
   </>;
 }
 
-function RecordForm({ kind, self, staff, leaveTypes, notify, onDone, onClose }) {
+function RecordForm({ kind, self, staff, team = [], leaveTypes, notify, onDone, onClose }) {
   const isLeave = kind === 'leave';
   const blank = isLeave
     ? { staff_id: '', leave_type: '', start_date: today(), end_date: today(), days: '', reason: '' }
@@ -189,7 +195,9 @@ function RecordForm({ kind, self, staff, leaveTypes, notify, onDone, onClose }) 
     event.preventDefault();
     setBusy(true);
     try {
-      const row = isLeave ? await (self ? submitLeave : recordLeave)(form) : self ? await submitOvertime(form) : await recordOvertime(form);
+      // Staff: an empty "For" means themselves.
+      const payload = self && !form.staff_id ? { ...form, staff_id: undefined } : form;
+      const row = isLeave ? await (self ? submitLeave : recordLeave)(payload) : self ? await submitOvertime(payload) : await recordOvertime(payload);
       notify?.(isLeave ? (self ? `${row.number} registered: ${Number(row.days)} day(s), waiting for the admin to confirm.` : `${row.number} recorded and shown on the team schedule.`)
         : self ? `${row.number} registered: ${Number(row.hours)} h, waiting for the admin to confirm.` : `${row.number} recorded.`);
       setForm(old => ({ ...blank, staff_id: old.staff_id }));
@@ -200,6 +208,10 @@ function RecordForm({ kind, self, staff, leaveTypes, notify, onDone, onClose }) 
   };
 
   return <form className="hr-form" onSubmit={submit}>
+    {self && team.length > 0 && <label className="hr-field">For<select value={form.staff_id} onChange={e => set('staff_id', e.target.value)}>
+      <option value="">Myself</option>
+      {team.map(member => <option key={member.id} value={member.id}>{member.name}{member.employee_id ? ` (${member.employee_id})` : ''} · my team</option>)}
+    </select></label>}
     {!self && <label className="hr-field">Staff member<select required value={form.staff_id} onChange={e => set('staff_id', e.target.value)}><option value="">Choose</option>{staff.map(s => <option key={s.id} value={s.id}>{s.name}{s.short_name ? ` (${s.short_name})` : ''}</option>)}</select></label>}
     {isLeave ? <>
       <label className="hr-field">Leave type<select required value={form.leave_type} onChange={e => set('leave_type', e.target.value)}><option value="">Choose</option>{leaveTypes.map(t => <option key={t}>{t}</option>)}</select></label>

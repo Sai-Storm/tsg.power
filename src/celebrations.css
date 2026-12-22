@@ -1,0 +1,54 @@
+/* Celebration cards (Christmas, New Year, company anniversary...) */
+.cel-card{position:relative;overflow:hidden;border-radius:18px;min-height:340px;display:grid;place-items:center;padding:34px 26px;color:#fff;text-align:center;isolation:isolate;box-shadow:0 18px 50px rgba(10,20,40,.28)}
+.cel-card.compact{min-height:260px;padding:24px 18px;box-shadow:none}
+.cel-card::before{content:'';position:absolute;inset:12px;border:1.5px solid rgba(255,255,255,.35);border-radius:12px;z-index:-1}
+.cel-festive{background:radial-gradient(circle at 20% 15%,rgba(255,255,255,.18),transparent 40%),linear-gradient(150deg,#7f1d1d,#b91c1c 45%,#14532d)}
+.cel-gold{background:radial-gradient(circle at 80% 10%,rgba(255,255,255,.25),transparent 45%),linear-gradient(150deg,#3b2a05,#a16207 50%,#f59e0b);}
+.cel-night{background:radial-gradient(circle at 30% 20%,rgba(147,197,253,.25),transparent 45%),linear-gradient(160deg,#020617,#1e1b4b 55%,#312e81)}
+.cel-bloom{background:radial-gradient(circle at 75% 20%,rgba(255,255,255,.3),transparent 45%),linear-gradient(150deg,#831843,#db2777 55%,#f9a8d4)}
+.cel-ocean{background:radial-gradient(circle at 25% 15%,rgba(255,255,255,.22),transparent 45%),linear-gradient(150deg,#0c4a6e,#0284c7 55%,#22d3ee)}
+.cel-body{position:relative;max-width:460px;display:grid;gap:12px;justify-items:center}
+.cel-occasion{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.18);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.cel-card h2{margin:0;font:800 clamp(24px,4vw,34px)/1.2 Manrope,'Noto Sans Myanmar',sans-serif;letter-spacing:-.02em;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+.cel-card.compact h2{font-size:22px}
+.cel-card p{margin:0;font-size:15px;line-height:1.7;color:rgba(255,255,255,.94);white-space:pre-wrap;overflow-wrap:anywhere}
+.cel-sign{margin-top:6px;font-weight:700;font-size:14px;color:#fde68a}
+.cel-fall{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.cel-fall i{position:absolute;top:-12px;border-radius:50%;background:rgba(255,255,255,.85);animation:cel-fall 6s linear infinite}
+.cel-gold .cel-fall i,.cel-bloom .cel-fall i{border-radius:2px;background:#fde68a}
+.cel-fall i:nth-child(3n){background:#fca5a5}
+.cel-fall i:nth-child(4n){background:#86efac}
+@keyframes cel-fall{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(420px) rotate(320deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cel-fall i{animation:none;display:none}}
+.cel-backdrop{z-index:60}
+.cel-dialog{position:relative;width:min(520px,100%);display:grid;gap:14px;animation:rise .25s}
+.cel-close{position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.28);color:#fff;display:grid;place-items:center}
+.cel-thanks{justify-self:center;height:40px;padding:0 22px;font-size:14px}
+.cel-settings{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.cel-settings .settings-wide-panel{grid-column:1/-1}
+.cel-form .settings-wide{grid-column:1/-1}
+.cel-sent{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cel-sent li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e3e9f0;border-radius:10px}
+.cel-sent li span{display:grid;gap:2px;min-width:0}
+.cel-sent li small{color:#7b8794}
+@media (max-width:900px){.cel-settings{grid-template-columns:1fr}}
+html[data-theme="dark"] .cel-sent li{border-color:rgba(220,239,251,.14)}
+html[data-theme="dark"] .cel-sent li small{color:#9fb0c6}
+
+/* Settings > Dropdown lists */
+.dd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.dd-list{border:1px solid #e3e9f0;border-radius:12px;padding:12px;display:grid;gap:8px;min-width:0;align-content:start}
+.dd-list-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dd-list-head b{font-size:14px;color:#1d2a3a}
+.dd-list-head small{color:#7b8794;font-size:12px}
+.dd-list-head .ins-btn{margin-left:auto}
+.dd-items{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:300px;overflow:auto}
+.dd-items li{display:flex;gap:4px;align-items:center;min-width:0}
+.dd-items input{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid #dce5ef;border-radius:8px;font:inherit;font-size:13px;color:inherit;background:#fff}
+.dd-empty{font-size:12px;color:#7b8794}
+.dd-add{display:flex;gap:6px}
+.dd-add input{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid #dce5ef;border-radius:8px;font:inherit;font-size:13px}
+.ins-btn.danger{color:#c0392b}
+html[data-theme="dark"] .dd-list{border-color:rgba(220,239,251,.14)}
+html[data-theme="dark"] .dd-list-head b{color:#edf6fc}
+html[data-theme="dark"] .dd-items input,html[data-theme="dark"] .dd-add input{background:#0f2438;border-color:rgba(220,239,251,.19);color:#edf6fc}

@@ -1,6 +1,7 @@
 import { supabase, requireSupabase } from './supabase.js';
 import { signInWithPassword } from './auth.js';
 import { BIRTHDAY_SETTING_KEYS, birthdaySettingsFrom, birthdaySettingsToValues } from '../lib/birthdaySettings.js';
+import { DROPDOWN_KEYS } from '../lib/dropdownLists.js';
 import { COMPANY_SETTING_KEYS, applyCompany, companyFromSettings, companyToSettings, refreshCompany } from '../lib/company.js';
 // PDF and Excel builders are loaded only when an export is requested.
 
@@ -62,19 +63,19 @@ const WRITE_TABLE = {
 
 const WRITE_COLUMNS = {
   customers: ['name', 'trading_name', 'customer_type', 'tax_number', 'contact_person', 'designation', 'phone', 'email', 'additional_contacts', 'billing_address', 'service_sites', 'payment_terms', 'credit_limit', 'status', 'notes'],
-  quotations: ['date', 'valid_until', 'customer_id', 'attention', 'job_type', 'prepared_by', 'scope_of_work', 'items', 'tax_rate', 'advance_percent', 'payment_terms', 'terms', 'acceptance_evidence', 'subtotal', 'tax', 'total', 'status'],
-  jobs: ['job_date', 'job_type', 'priority', 'status', 'department', 'customer_id', 'site_location', 'quotation_id', 'customer_approval', 'payment_terms', 'title', 'machine_id', 'equipment_type', 'equipment_model', 'serial_number', 'equipment_records', 'description', 'scope_of_work', 'expected_result', 'special_instructions', 'planned_start_date', 'planned_end_date', 'site_visit_date', 'team_leader', 'assigned_to', 'assigned_employees', 'assigned_vehicle', 'assignment_date', 'responsibilities', 'materials', 'job_amount', 'additional_charges', 'note', 'notes', 'cancellation_reason'],
+  quotations: ['date', 'valid_until', 'customer_id', 'machine_id', 'attention', 'job_type', 'prepared_by', 'scope_of_work', 'items', 'service_charge', 'travel_fee', 'tax_rate', 'advance_percent', 'payment_terms', 'terms', 'acceptance_evidence', 'subtotal', 'tax', 'total', 'status'],
+  jobs: ['job_date', 'job_type', 'status', 'department', 'customer_id', 'site_location', 'quotation_id', 'customer_approval', 'payment_terms', 'title', 'machine_id', 'equipment_type', 'equipment_model', 'serial_number', 'description', 'scope_of_work', 'expected_result', 'special_instructions', 'planned_start_date', 'planned_end_date', 'site_visit_date', 'team_leader', 'assigned_to', 'assigned_employees', 'supporting_staff', 'vehicle_id', 'assignment_date', 'responsibilities', 'job_amount', 'service_charge', 'travel_fee', 'additional_charges', 'note', 'notes', 'cancellation_reason'],
   'service-reports': ['job_id', 'service_date', 'started_at', 'finished_at', 'technicians', 'customer_complaint', 'findings', 'work_done', 'parts_used', 'test_results', 'recommendations', 'attachments', 'customer_representative', 'customer_acceptance', 'acceptance_notes', 'technician_signature', 'customer_signature', 'status'],
   machines: ['name', 'customer_id', 'site_location', 'machine_type', 'brand', 'model', 'serial_no', 'capacity', 'capacity_unit', 'fuel_type', 'meter_hours', 'install_date', 'warranty_start', 'warranty_until', 'next_service_date', 'status', 'attachments'],
   inventory: ['sku', 'name', 'category', 'specification', 'unit', 'warehouse', 'supplier_id', 'reorder_level', 'cost_price', 'sell_price', 'status', 'attachments'],
-  'material-requests': ['job_id', 'required_date', 'requester_id', 'priority', 'warehouse', 'items', 'note', 'status'],
+  'material-requests': ['job_id', 'required_date', 'requester_id', 'warehouse', 'items', 'note', 'status'],
   suppliers: ['name', 'supplier_type', 'tax_number', 'contact', 'phone', 'email', 'address', 'payment_terms', 'currency', 'bank_beneficiary', 'bank_name', 'bank_account', 'bank_verified', 'status', 'documents'],
-  invoices: ['customer_id', 'attention', 'po_number', 'job_id', 'quotation_id', 'service_report_id', 'date', 'due_date', 'payment_terms', 'items', 'tax_rate', 'subtotal', 'tax', 'additional_charges', 'discount', 'total', 'status'],
+  invoices: ['customer_id', 'attention', 'po_number', 'job_id', 'quotation_id', 'service_report_id', 'date', 'due_date', 'payment_terms', 'items', 'tax_rate', 'subtotal', 'tax', 'service_charge', 'travel_fee', 'additional_charges', 'discount', 'total', 'status'],
   expenses: ['category', 'office_type', 'job_id', 'supplier_id', 'supplier_name', 'employee_id', 'date', 'amount', 'currency', 'description', 'payment_source', 'advance_id', 'receipt_file', 'exception_reason', 'status', 'approved_by', 'approved_at', 'reimbursed_at'],
   advances: ['staff_id', 'job_id', 'date', 'due_date', 'amount', 'purpose', 'claimed', 'status', 'issued_on', 'issued_by', 'settled_at'],
   'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
   'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'quantity', 'unit_cost', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
-  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth'],
+  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth', 'reports_to'],
   salary: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   salaries: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   users: ['name', 'username', 'avatar', 'phone', 'role', 'is_active'],
@@ -170,9 +171,9 @@ const PRINT_COLUMNS = {
   inventory: ['item', 'sku', 'category', 'unit', 'on_hand', 'issued', 'unit_price', 'stock_value', 'reorder_at', 'stock_status', 'supplier_name'],
   'fixed-assets': ['asset', 'code', 'category', 'quantity', 'in_use', 'available', 'unit_price', 'cost', 'assigned_to_name', 'location', 'status'],
   quotations: ['number', 'customer', 'date', 'valid_until', 'job_type', 'amount', 'status', 'payment_terms'],
-  jobs: ['number', 'customer_machine', 'title', 'job_type', 'priority', 'status', 'assigned_to_name', 'due_date', 'job_amount', 'payment_terms'],
+  jobs: ['number', 'customer_machine', 'title', 'machine_code', 'status', 'team_leader_name', 'due_date', 'job_amount', 'payment_terms'],
   'service-reports': ['report', 'job_order', 'customer', 'delivered', 'prepared_by', 'customer_acceptance', 'status'],
-  'material-requests': ['request', 'job_order', 'requested_by', 'priority', 'date', 'items_display', 'status'],
+  'material-requests': ['request', 'job_order', 'job_title', 'requested_by', 'date', 'items_display', 'status'],
   invoices: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms'],
   income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms'],
   'cash-claims': ['reference', 'type', 'category', 'employee_source', 'job_order', 'date', 'amount', 'status', 'description'],
@@ -195,9 +196,9 @@ const PRINT_COLUMNS = {
 
 // Excel exports carry every business field (the PDF list above stays short to fit the page).
 const EXCEL_COLUMNS = {
-  jobs: ['number', 'job_date', 'customer_name', 'title', 'job_type', 'priority', 'status', 'department', 'site_location', 'machine_label', 'team_leader_name', 'assigned_to_name', 'planned_start_date', 'planned_end_date', 'job_amount', 'additional_charges', 'payment_terms'],
+  jobs: ['number', 'job_date', 'customer_name', 'customer_phone', 'title', 'status', 'site_location', 'machine_code', 'machine_label', 'quotation_number', 'team_leader_name', 'assigned_to_name', 'supporting_staff', 'vehicle_label', 'planned_start_date', 'planned_end_date', 'job_amount', 'service_charge', 'travel_fee', 'additional_charges', 'payment_terms'],
   'service-reports': ['report', 'job_order', 'customer', 'service_date', 'delivered', 'prepared_by', 'customer_representative', 'customer_acceptance', 'status'],
-  'material-requests': ['request', 'job_order', 'requested_by', 'priority', 'date', 'items_display', 'status'],
+  'material-requests': ['request', 'job_order', 'job_title', 'requested_by', 'date', 'items_display', 'status'],
   expenses: ['reference', 'job_order', 'type', 'category', 'employee_source', 'date', 'amount', 'status', 'description'],
   invoices: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
   income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
@@ -279,6 +280,8 @@ function preparePayload(resource, payload) {
     prepared.receipt_files = prepared.receipt_file.filter(Boolean);
     prepared.receipt_file = prepared.receipt_files[0] || null;
   }
+  // One "Job title / type" box on the job form fills both columns.
+  if (resource === 'jobs' && prepared.title && !payload?.job_type) prepared.job_type = prepared.title;
   if (resource === 'jobs') {
     const assigned = Boolean(prepared.assigned_to || prepared.team_leader || (Array.isArray(prepared.assigned_employees) && prepared.assigned_employees.length));
     if (assigned && (!prepared.status || /^(draft|new)$/i.test(prepared.status))) {
@@ -607,7 +610,7 @@ async function updateSetting(id, payload) {
 // Settings with their own screen (Settings → Numbering & rules) are not
 // repeated in the general settings list.
 export const MANAGED_SETTINGS = ['job_order_prefix', 'invoice_prefix', 'expense_prefix', 'advance_prefix', 'receipt_prefix', 'cash_prefix',
-  'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix',
+  'quotation_prefix', 'loan_prefix', 'leave_prefix', 'overtime_prefix', 'claim_prefix', 'service_report_prefix', 'material_request_prefix', 'petty_cash_prefix', 'petty_cash_claim_prefix', ...DROPDOWN_KEYS,
   'default_due_days', 'ot_rate_per_hour', 'attendance_bonus_amount', 'attendance_bonus_max_leave_days',
   'payment_methods', 'expense_categories', 'leave_types', 'bonus_counted_leave_types', 'opening_cash_balance', 'opening_cash_breakdown', 'as_of',
   ...BIRTHDAY_SETTING_KEYS, ...COMPANY_SETTING_KEYS, 'welcome_voice', 'welcome_voice_text', 'notification_emails', 'app_url'];
@@ -1004,7 +1007,9 @@ const IMPORT_KEEP = { jobs: ['number'], 'service-reports': ['number'] };
 async function fetchAllRows(table, columns, apply = query => query) {
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await apply(supabase.from(table).select(columns).is('deleted_at', null)).range(from, from + 999);
+    const base = supabase.from(table).select(columns);
+    // Banks are switched off, not deleted: they have no deleted_at column.
+    const { data, error } = await apply(table === 'banks' ? base : base.is('deleted_at', null)).range(from, from + 999);
     if (error) throw new Error(errorMessage(error));
     rows.push(...(data || []));
     if (!data || data.length < 1000) return rows;
@@ -1412,3 +1417,57 @@ export const loanOutstanding = staffId => rpc('staff_loan_outstanding', { p_staf
 
 export const masterCashBook = (from, to) => rpc('master_cash_book', { p_from: from, p_to: to });
 export const advanceReport = (from, to) => rpc('advance_report', { p_from: from, p_to: to });
+
+// ---------------------------------------------------------------------------
+// Customer machines, team, vehicles, TSG Library, celebration cards, petty cash
+// ---------------------------------------------------------------------------
+export const customerMachines = customerId => rpc('customer_machines', { p_customer: customerId });
+export const saveCustomerMachines = (customerId, machines) => rpc('save_customer_machines', { p_customer: customerId, p_machines: machines || [] });
+export const myTeam = () => rpc('my_team');
+
+/** A file (picture, voucher) in the attachments storage; returns its link. */
+export const uploadAttachment = file => uploadFile(file);
+
+export const listVehicles = () => must(requireSupabase().from('vehicles').select('*, staff:staff_id(name)').order('plate_number'));
+export async function saveVehicle(vehicle) {
+  const row = {
+    staff_id: vehicle.staff_id || null, plate_number: String(vehicle.plate_number || '').trim(), vehicle_type: vehicle.vehicle_type || null,
+    brand_model: vehicle.brand_model || null, color: vehicle.color || null, notes: vehicle.notes || null,
+    photos: vehicle.photos || [], is_active: vehicle.is_active !== false, updated_at: new Date().toISOString(),
+  };
+  const table = requireSupabase().from('vehicles');
+  return must(vehicle.id ? table.update(row).eq('id', vehicle.id).select().single() : table.insert(row).select().single());
+}
+export const deleteVehicle = id => must(requireSupabase().from('vehicles').delete().eq('id', id));
+
+export const listLibrary = () => must(requireSupabase().from('v_library').select('*').order('created_at', { ascending: false }));
+export async function saveLibraryEntry(entry) {
+  const row = {
+    machine_name: String(entry.machine_name || '').trim(), issue: String(entry.issue || '').trim(),
+    solution: String(entry.solution || '').trim(), photos: entry.photos || [], updated_at: new Date().toISOString(),
+  };
+  const table = requireSupabase().from('library_entries');
+  return must(entry.id ? table.update(row).eq('id', entry.id).select().single() : table.insert(row).select().single());
+}
+export const deleteLibraryEntry = id => must(requireSupabase().from('library_entries').delete().eq('id', id));
+
+export const listCelebrations = () => must(requireSupabase().from('celebrations').select('*').order('created_at', { ascending: false }).limit(50));
+export const sendCelebration = card => rpc('send_celebration', { p_payload: card });
+export const deleteCelebration = id => must(requireSupabase().from('celebrations').delete().eq('id', id));
+
+export const listPettyCash = () => must(requireSupabase().from('v_petty_cash').select('*').order('issue_date', { ascending: false }).order('created_at', { ascending: false }));
+export const listPettyCashClaims = () => must(requireSupabase().from('v_petty_cash_claims').select('*').order('claim_date', { ascending: false }).order('created_at', { ascending: false }));
+export const issuePettyCash = payload => rpc('issue_petty_cash', { p_payload: payload });
+export const submitPettyCashClaim = payload => rpc('submit_petty_cash_claim', { p_payload: payload });
+export const cancelPettyCashClaim = id => rpc('cancel_petty_cash_claim', { p_id: id });
+export const reviewPettyCashClaim = (id, approve, note) => rpc('review_petty_cash_claim', { p_id: id, p_approve: approve, p_note: note || null });
+export const repayPettyCashClaims = (ids, payload) => rpc('repay_petty_cash_claims', { p_ids: ids, p_payload: payload });
+export const closePettyCash = (id, payload) => rpc('close_petty_cash', { p_id: id, p_payload: payload });
+export const cancelPettyCash = (id, reason) => rpc('cancel_petty_cash', { p_id: id, p_reason: reason });
+/** The signed-in person's own staff record (id and name), or null. */
+export async function myStaffRecord() {
+  const me = await currentUserId();
+  if (!me) return null;
+  const rows = await must(requireSupabase().from('v_staff').select('id,name,employee_id,designation').eq('profile_id', me).limit(1));
+  return rows?.[0] || null;
+}

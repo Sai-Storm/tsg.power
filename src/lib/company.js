@@ -10,7 +10,7 @@ export const COMPANY_DEFAULTS = {
   address: 'No(1956B), Aung Thukha St, 14/Na Gyi Qtr, Shwe Pyi Thar Tsp, Yangon.',
   phones: '09 420164696, 09 448001713, 09 457187767, 09 760999972',
   email: 'tsgpower3@gmail.com',
-  signatory: { name: 'Tin San', title: 'Service Manager' },
+  signatory: { name: '', title: '' },   // PDFs: typed in the preview, or written by hand
   bankAccounts: [
     { bank: 'AYA', type: 'Special', account: '40041890909', name: 'TSG Power Engineering Co.,Ltd.' },
     { bank: 'KBZ', type: 'Special', account: '219 511 999 020 13501', name: 'Daw Aye Nandar Tun' },

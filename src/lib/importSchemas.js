@@ -142,7 +142,6 @@ export const IMPORT_TARGETS = {
       f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', required: true, synonyms: ['customer', 'customer name', 'client', 'client name'] }),
       f('title', 'Job title', 'text', { required: true, synonyms: ['title', 'job title', 'job', 'subject', 'work'], help: 'A short name for the work.', example: '500 kVA generator overhaul' }),
       f('job_type', 'Job type', 'select', { options: ['Repair', 'Maintenance', 'Installation', 'Inspection', 'Other'], default: 'Repair', strict: true, synonyms: ['type', 'job type', 'service type', 'work type'] }),
-      f('priority', 'Priority', 'select', { options: ['Low', 'Normal', 'High', 'Urgent'], default: 'Normal', strict: true }),
       f('status', 'Status', 'select', { options: ['New', 'Assigned', 'Scheduled', 'In Progress', 'On Hold', 'Waiting for Parts', 'Completed', 'Invoice Generated', 'Closed - Paid', 'Closed - Pending Payment', 'Cancelled'], default: 'Completed', strict: true, synonyms: ['status', 'job status', 'state'] }),
       f('department', 'Department', 'select', { options: ['Service', 'Installation', 'Maintenance', 'Electrical', 'Mechanical'], synonyms: ['dept', 'section', 'division'] }),
       f('site_location', 'Site location', 'text', { synonyms: ['site', 'location', 'site address', 'address'], example: 'Thilawa SEZ, Yangon' }),
@@ -200,19 +199,20 @@ export const IMPORT_TARGETS = {
   },
   'cash-entries': {
     label: 'Cash / bank transactions (history)', resource: 'cash-entries', unique: ['date', 'type', 'amount', 'counterparty'],
-    note: 'Historical transactions are imported as Approved. Post them from Expenses & cash if they should count in the cash balance.',
+    note: 'Rows are imported as Posted, so they show on the Cash board (by month and by bank). Rows from before your opening cash balance date are already in that balance: set their Status to Approved so they are not counted twice.',
     fields: [
       f('date', 'Transaction date', 'date', { required: true, synonyms: [...new Set(['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on', 'txn date', 'value date'])] }),
       f('type', 'Type', 'select', { options: ['Receipt', 'Payment', 'Transfer'], default: 'Payment', strict: true, synonyms: ['type', 'in out', 'transaction type', 'dr cr'] }),
       f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk'] }),
       f('counterparty', 'Received from / paid to', 'text', { synonyms: ['party', 'payee', 'payer', 'customer', 'supplier', 'received from', 'paid to', 'name'] }),
-      f('account', 'Cash / bank account', 'text', { default: 'Cash', synonyms: ['account', 'bank', 'cash account'] }),
-      f('method', 'Payment method', 'select', { options: ['Cash', 'Bank transfer', 'Cheque', 'UPI'], default: 'Cash', strict: true, synonyms: ['method', 'mode', 'payment mode'] }),
+      f('account', 'Cash / bank account', 'text', { default: 'Cash', synonyms: ['account', 'cash account'] }),
+      f('method', 'Payment method', 'select', { options: ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'], default: 'Cash', synonyms: ['method', 'mode', 'payment mode'] }),
+      f('bank_id', 'Bank name', 'lookup', { lookup: 'banks', synonyms: ['bank', 'bank name', 'bank account'], help: 'The bank as it is named in Settings → Company → Bank accounts. Empty = cash.' }),
       f('reference_type', 'Reference type', 'text', { default: 'Opening data' }),
       f('source_id', 'Reference number', 'text', { synonyms: ['reference', 'ref', 'ref no', 'voucher', 'voucher no', 'receipt no', 'cheque no'] }),
       f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order'] }),
       f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'narration', 'remarks', 'purpose', 'memo'] }),
-      f('status', 'Status', 'select', { options: ['Draft', 'Pending Approval', 'Approved', 'Rejected', 'Posted'], default: 'Approved', strict: true }),
+      f('status', 'Status', 'select', { options: ['Draft', 'Pending Approval', 'Approved', 'Rejected', 'Posted'], default: 'Posted', strict: true }),
     ],
   },
   receivables: {
@@ -249,6 +249,7 @@ export const LOOKUP_SOURCES = {
   jobs: { table: 'jobs', columns: ['number'] },
   machines: { table: 'machines', columns: ['serial_no', 'name'] },
   inventory: { table: 'inventory_items', columns: ['sku', 'name'] },
+  banks: { table: 'banks', columns: ['name', 'account_number'] },
 };
 
 // One comparable key from the unique fields ('' when they are all empty).

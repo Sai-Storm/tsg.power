@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, BarChart3, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Download, FileDown, Filter, LayoutList, MoreHorizontal, Plus, ReceiptText, Search, Send, ShieldCheck, Trash2, Wrench, Image as PictureIcon } from 'lucide-react';
-import { apiRequest, exportModule, setAccountShortName } from '../api/client.js';
+import { apiRequest, exportModule, saveCustomerMachines, setAccountShortName } from '../api/client.js';
 import { moduleInfo, navigation } from '../data.js';
 import { formSchemas } from '../formSchemas.js';
 import Status from '../components/Status.jsx';
@@ -258,8 +258,8 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
           const invoice = await post('/invoices', {
             job_id: dialog.row?._id || dialog.row?.[0], customer_id: dialog.customerId || dialog.row?._record?.customer_id,
             date: dialog.invoiceDate, due_date: dialog.dueDate, payment_terms: dialog.paymentTerms,
-            items: [{ description: dialog.row?.[1] || 'Job service', qty: 1, unit_price: dialog.subtotal }],
-            subtotal: dialog.subtotal, additional_charges: dialog.charges, discount: dialog.discount, total: dialog.total, status: 'Issued',
+            items: [{ description: dialog.row?._record?.title || dialog.row?.[1] || 'Job service', qty: 1, unit_price: dialog.subtotal }],
+            subtotal: dialog.subtotal, service_charge: dialog.serviceCharge, travel_fee: dialog.travelFee, additional_charges: dialog.charges, discount: dialog.discount, total: dialog.total, status: 'Issued',
           });
           const invoiceId = invoice?.id || invoice?._id || invoice?.number || invoice?.invoice?.id;
           await post(`/jobs/${recordId}/status`, { status: 'Invoice Generated' });
@@ -298,6 +298,19 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
             const saved = dialog.type === 'create' ? await post('/invoices', body) : await apiRequest(`/invoices/${recordId}`, { method: 'PUT', body });
             if (!await receive({ id: saved?.id || dialog.row?._id, number: saved?.number || dialog.row?.[0] }, dialog.receipt)) return;
             dialog.done = `Invoice ${saved?.number || dialog.row?.[0] || ''} saved${dialog.receipt ? ' and payment recorded' : ''}.`;
+          }
+          else if (dialog.module === 'customers' && ['create', 'edit'].includes(dialog.type)) {
+            // The customer first, then their machines (type, model, serial number).
+            const { machines, ...customer } = dialog.payload || {};
+            const body = requestBody(customer);
+            const saved = dialog.type === 'create' ? await post('/customers', body) : await apiRequest(`/customers/${recordId}`, { method: 'PUT', body });
+            const customerId = saved?.id || dialog.row?._id;
+            const rows = (machines || []).filter(row => row.id || row.machine_type?.trim() || row.model?.trim() || row.serial_no?.trim());
+            if (customerId && rows.length) {
+              try { await saveCustomerMachines(customerId, rows); }
+              catch (error) { await refresh(); setDialog(null); notify(`The customer is saved, but the machines were not: ${error.message}`, 'error'); return; }
+              queryClient.invalidateQueries({ queryKey: ['customer-machines', customerId] });
+            }
           }
           else if (dialog.type === 'create') await post(`/${dialog.apiResource || apiEndpoint(slug)}`, requestBody(dialog.payload || toApiRecord(info.columns, dialog.values)));
           else if (dialog.type === 'edit') await apiRequest(`/${dialog.apiResource || apiEndpoint(slug)}/${recordId}`, { method: 'PUT', body: requestBody(dialog.payload || toApiRecord(info.columns, dialog.values)) });
@@ -353,7 +366,7 @@ function ModulePage({ info, slug, user, notify, initialCreateForm = null, onCrea
       case 'add-note': return setDialog({ type: 'job-note', row, title: 'Add job note' });
       case 'assign-job': {
         const pick = key => formSchemas.jobs.find(field => field.key === key);
-        const fields = [{ ...pick('team_leader'), required: true }, pick('assigned_to'), pick('assigned_employees'), pick('planned_start_date'), pick('planned_end_date'), pick('assigned_vehicle'), pick('responsibilities')].filter(field => field?.key);
+        const fields = [{ ...pick('team_leader'), required: true }, pick('assigned_to'), pick('supporting_staff'), pick('vehicle_id'), pick('planned_start_date'), pick('planned_end_date'), pick('responsibilities')].filter(field => field?.key);
         return setDialog({ type: 'assign-job', row, title: 'Assign and schedule job', module: 'jobs', fields });
       }
       case 'mark-salary-paid': return open('salary-payment');
@@ -369,7 +382,7 @@ The customer, machine and site are filled in. Assign the team in Job orders.`, {
         try {
           const job = await apiRequest('/jobs', { method: 'POST', body: JSON.stringify({
             customer_id: machine.customer_id || null, machine_id: machine.id || row._id, site_location: machine.site_location || null,
-            title: `Scheduled service – ${machine.name || machine.machine || row[0]}`, job_type: 'Maintenance', priority: 'Normal', status: 'Draft',
+            title: `Scheduled service – ${machine.name || machine.machine || row[0]}`, job_type: 'Maintenance', status: 'Draft',
             job_date: new Date().toISOString().slice(0, 10), description: `Routine service${due}.`,
           }) });
           notify(`Job order ${job?.number || ''} created as a draft. Assign it in Job orders.`.replace('  ', ' '));

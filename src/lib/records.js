@@ -124,10 +124,26 @@ export function lookupOptions(resource, response, field = {}) {
     .filter(record => resource !== 'quotations' || ['approved', 'accepted'].includes(String(record.status || '').toLowerCase()))
     .filter(record => !field.allowedStatuses?.length || field.allowedStatuses.includes(String(record.status || '').toLowerCase()))
     .filter(record => resource !== 'banks' || record.is_active !== false)
+    .filter(record => resource !== 'vehicles' || record.is_active !== false)
+    // "Requested by" lists: staff only (no Admin or Finance accounts, no inactive people).
+    .filter(record => !field.staffOnly || (String(record.account_role || 'Staff') === 'Staff' && !/inactive/i.test(record.status || '')))
     .map(record => ({
       value: record.id ?? record.uuid ?? record.code ?? record.number,
-      label: record.name || record.legal_name || record.legal_company_name || record.title || record.number || record.code || record.username || String(record.id),
+      label: lookupLabel(resource, record),
+      ...(resource === 'inventory' ? { unit: record.unit || '', name: record.name || '' } : {}),
     }));
+}
+
+const joined = (...parts) => parts.map(part => String(part ?? '').trim()).filter(Boolean).join(' · ');
+/** What a lookup option shows: job number with its title, staff name with job title (two people can share a name). */
+export function lookupLabel(resource, record) {
+  if (resource === 'jobs') return joined(record.number, record.title || record.job_type, record.customer_name) || String(record.id);
+  if (resource === 'quotations') return joined(record.number, record.customer_name || record.customer, record.amount) || String(record.id);
+  if (resource === 'service-reports') return joined(record.number, record.job_order, record.customer_name) || String(record.id);
+  if (resource === 'staff') return joined(record.name, record.employee_id, record.designation) || String(record.id);
+  if (resource === 'vehicles') return joined(record.plate_number, record.brand_model, record.vehicle_type) || String(record.id);
+  if (resource === 'inventory') return joined(record.name, record.sku) || String(record.id);
+  return record.name || record.legal_name || record.legal_company_name || record.title || record.number || record.code || record.username || String(record.id);
 }
 
 export const initials = (name = '') => name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();

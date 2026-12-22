@@ -82,9 +82,13 @@ const BASE_CSS = `
   table.grid tr{break-inside:avoid}
   .text{white-space:pre-wrap;margin:0 0 2mm}
   .spacer{flex:1 1 auto;min-height:4mm}
-  .signatory{margin-top:14mm;line-height:1.5}
   .signatures{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:14mm;break-inside:avoid}
-  .signatures div{border-top:1px solid #1d2633;padding-top:1.5mm;text-align:center}
+  .signatures.single{grid-template-columns:minmax(0,78mm)}
+  .sign-box{display:grid;gap:1.6mm}
+  .sign-role{border-top:1px solid #1d2633;padding-top:1.5mm;text-align:center;font-weight:700}
+  .sign-field{display:flex;align-items:flex-end;gap:2mm}
+  .sign-field span{flex:none;color:#5b6573}
+  .sign-field b{flex:1;min-height:4.6mm;border-bottom:1px dotted #8a94a3;font-weight:600}
   .bank{display:grid;grid-template-columns:30mm 22mm 52mm 1fr;row-gap:.4mm;margin:8mm 0 0 3mm}
   .bank b{font-weight:700}
   .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2mm 8mm;margin:0 0 4mm}
@@ -112,14 +116,22 @@ export function letterhead(company = COMPANY) {
   return `<header class="letterhead"><img src="${esc(logo)}" alt=""><div class="company"><span class="name">${esc(company.name)}</span>${lines}</div></header><div class="rule"></div>`;
 }
 
-export function signatory(company = COMPANY) {
-  const { name, title } = company.signatory || {};
-  if (!name && !title) return '';
-  return `<div class="signatory">${esc(name)}${name && title ? '<br>' : ''}${esc(title)}</div>`;
+// A place to sign: the line, who signs (e.g. "Customer Acceptance"), then the
+// name and position. They are empty, to be written by hand after printing, or
+// typed in the preview window before Download (data-sign-* marks them).
+function signBox(role, index) {
+  return `<div class="sign-box"><div class="sign-role" data-sign-role="${index}">${esc(role)}</div>`
+    + `<div class="sign-field"><span>Name</span><b data-sign-name="${index}"></b></div>`
+    + `<div class="sign-field"><span>Position</span><b data-sign-title="${index}"></b></div></div>`;
+}
+
+/** One place to sign for the company (invoices). */
+export function signatory(role = 'Authorised Signature') {
+  return `<div class="signatures single">${signBox(typeof role === 'string' ? role : 'Authorised Signature', 0)}</div>`;
 }
 
 export function signatures(left, right) {
-  return `<div class="signatures"><div>${escLines(left)}</div><div>${escLines(right)}</div></div>`;
+  return `<div class="signatures">${signBox(left, 0)}${signBox(right, 1)}</div>`;
 }
 
 export function bankDetails(company = COMPANY) {
@@ -176,8 +188,8 @@ export function openDocument({ title, body, landscape = false, flow = false }) {
 // Table report (module exports and Reports page) in the same letterhead.
 /** Settings preview: the letterhead, signatory and bank details as one small page. */
 export function letterheadPreview(company) {
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}body{background:#fff}.sheet{margin:0;box-shadow:none;width:auto!important;min-height:0!important;padding:6mm 7mm}.letterhead{padding-left:0}.signatory{margin-top:6mm}.bank{grid-template-columns:auto auto auto 1fr;column-gap:5mm;margin:6mm 0 0}</style></head>
-<body><div class="sheet portrait">${letterhead(company)}<h1 class="doc-title">INVOICE</h1>${signatory(company)}${bankDetails(company)}</div></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}body{background:#fff}.sheet{margin:0;box-shadow:none;width:auto!important;min-height:0!important;padding:6mm 7mm}.letterhead{padding-left:0}.signatures{margin-top:6mm}.bank{grid-template-columns:auto auto auto 1fr;column-gap:5mm;margin:6mm 0 0}</style></head>
+<body><div class="sheet portrait">${letterhead(company)}<h1 class="doc-title">INVOICE</h1>${signatory()}${bankDetails(company)}</div></body></html>`;
 }
 
 export function openTableReport({ title, columns, rows, details = [] }) {

@@ -30,18 +30,24 @@ export function masterDataSheets(book, label) {
     { header: 'Team leader', width: 18 }, { header: 'Remarks', width: 24 },
     { header: 'Debit (cash in)', type: 'number', width: 15 }, { header: 'Credit (cash out)', type: 'number', width: 15 },
     { header: 'Balance', type: 'number', width: 15 },
+    // For analysis (filter / pivot): income or expense, the job type and the month.
+    { header: 'Income / expense', width: 15 }, { header: 'Job type', width: 18 }, { header: 'Month', width: 10 },
   ];
   const line = row => [row.date, row.reference || '', row.type || '', row.description || '', row.party || '', row.job_order || '',
-    row.method || '', row.bank || '', row.bank_reference || '', row.team_leader || '', row.remarks || '', num(row.debit) || '', num(row.credit) || '', row.balance];
+    row.method || '', row.bank || '', row.bank_reference || '', row.team_leader || '', row.remarks || '', num(row.debit) || '', num(row.credit) || '', row.balance,
+    num(row.debit) ? 'Income' : 'Expense', row.job_type || '', String(row.date || '').slice(0, 7)];
   const pivot = keyOf => groupSum(rows, keyOf, ['debit', 'credit']).sort((a, b) => String(a.key).localeCompare(String(b.key)))
     .map(g => [g.key || '—', g.count, g.debit, g.credit, g.debit - g.credit]);
   const pivotColumns = first => [{ header: first, width: 26 }, { header: 'Entries', type: 'number', width: 9 }, { header: 'Debit (cash in)', type: 'number' }, { header: 'Credit (cash out)', type: 'number' }, { header: 'Net', type: 'number' }];
   const subtitle = `Opening ${Math.round(num(book?.opening)).toLocaleString('en-US')} · Closing ${Math.round(balance).toLocaleString('en-US')} · use the filter arrows to analyse`;
   return [
     { name: 'Master data', title: `Cash & bank master data · ${label}`, subtitle, columns,
-      rows: [[book?.from || '', '', 'Opening balance', '', '', '', '', '', '', '', '', '', '', num(book?.opening)], ...rows.map(line)],
+      rows: [[book?.from || '', '', 'Opening balance', '', '', '', '', '', '', '', '', '', '', num(book?.opening), '', '', ''], ...rows.map(line)],
       totals: { label: 'Total', columns: [11, 12] } },
     { name: 'By type', title: `By transaction type · ${label}`, columns: pivotColumns('Transaction type'), rows: pivot(r => r.type), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
+    { name: 'By job type', title: `Income & expense by job type · ${label}`, columns: pivotColumns('Job type'), rows: pivot(r => r.job_type || (r.job_order ? 'Job (no type)' : 'Not for a job')), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
+    { name: 'By bank', title: `Income & expense by bank · ${label}`, columns: pivotColumns('Bank (empty = cash)'), rows: pivot(r => r.bank || 'Cash'), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
+    { name: 'By month', title: `Income & expense by month · ${label}`, columns: pivotColumns('Month'), rows: pivot(r => String(r.date || '').slice(0, 7)), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
   ];
 }
 

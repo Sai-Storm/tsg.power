@@ -1094,3 +1094,42 @@ html[data-theme="light"] .signin-success-tick{background:#e3f6ee;box-shadow:0 0 
 .materials-row input{min-width:0;width:100%}
 @media(min-width:651px){.schema-fields .materials-row{grid-template-columns:repeat(4,minmax(0,1fr))}.schema-fields .materials-row>select{grid-column:1/4}.schema-fields .materials-row>.row-action-danger{grid-area:1/4;min-height:42px}.schema-fields .request-line{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;margin-bottom:10px}.schema-fields .request-line>select{grid-column:1/-1;min-width:0}}
 html[data-theme="dark"] .request-line>select,html[data-theme="dark"] .materials-row>select{color:#edf6fc;background:#0f2438;border-color:rgba(220,239,251,.19)}
+
+/* Customer machines (customer form) and machine cards (job order form) */
+.machine-rows-field{grid-column:1/-1}
+.machine-rows-hint{display:block;margin:-2px 0 8px;color:#7b8794;font-size:12px}
+.machine-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.machine-row>input{min-width:0;width:100%}
+.machine-row-no{font-size:12px;font-weight:700;color:#1f4e8c;min-width:34px}
+.machine-empty{margin:4px 0 8px;color:#7b8794;font-size:13px}
+@media(max-width:650px){.machine-row{grid-template-columns:auto minmax(0,1fr) auto}.machine-row>input:nth-of-type(n+2){grid-column:2/3}}
+.machine-cards-field{grid-column:1/-1}
+.machine-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:6px}
+.machine-card{display:flex;flex-direction:column;border:1px solid #dce5ef;border-radius:10px;background:#fff;overflow:hidden;min-width:0;transition:border-color .15s,box-shadow .15s}
+.machine-card.is-chosen{border-color:#1769e0;box-shadow:0 0 0 3px #1769e022}
+.machine-card-main{display:flex;flex-direction:column;gap:8px;padding:12px;border:0;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.machine-card-top{display:flex;align-items:center;gap:8px;min-width:0}
+.machine-card-top b{font-size:14px;color:#1d2a3a;min-width:0;overflow-wrap:anywhere}
+.machine-card-icon{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#edf4ff;color:#1769e0}
+.machine-card.is-chosen .machine-card-icon{background:#1769e0;color:#fff}
+.machine-card-code{margin-left:auto;flex:none;font-size:11px;font-weight:700;color:#5d6b7b;background:#f1f4f8;border-radius:6px;padding:2px 6px}
+.machine-card-details{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12px;color:#6b7785}
+.machine-card-details span{min-width:0;overflow-wrap:anywhere}
+.machine-card-details b{display:block;color:#28394c;font-weight:600}
+.machine-card-choose{font-size:12px;font-weight:700;color:#1769e0}
+.machine-history-toggle{display:flex;align-items:center;gap:6px;padding:8px 12px;border:0;border-top:1px solid #edf1f5;background:#f8fafc;color:#41546b;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.machine-history-toggle svg:last-child{margin-left:auto}
+.machine-history{list-style:none;margin:0;padding:6px 12px 10px;display:grid;gap:8px;font-size:12px;color:#4b5a6b;background:#f8fafc}
+.machine-history li{padding-top:6px;border-top:1px dashed #dde4ec;overflow-wrap:anywhere}
+.machine-history li:first-child{border-top:0;padding-top:0}
+.machine-history-head{display:flex;flex-wrap:wrap;gap:4px 10px}
+.machine-history-status{margin-left:auto;color:#1f4e8c;font-weight:600}
+.machine-history-empty{margin:0;padding:8px 12px 10px;font-size:12px;color:#7b8794;background:#f8fafc}
+html[data-theme="dark"] .machine-card{background:#0f2438;border-color:rgba(220,239,251,.16)}
+html[data-theme="dark"] .machine-card-top b,html[data-theme="dark"] .machine-card-details b{color:#edf6fc}
+html[data-theme="dark"] .machine-card-details,html[data-theme="dark"] .machine-rows-hint,html[data-theme="dark"] .machine-empty{color:#9fb0c6}
+html[data-theme="dark"] .machine-card-code{background:#173251;color:#cfe0f5}
+html[data-theme="dark"] .machine-card-icon{background:#173251;color:#8fb8ff}
+html[data-theme="dark"] .machine-history-toggle,html[data-theme="dark"] .machine-history,html[data-theme="dark"] .machine-history-empty{background:#0b1d2f;color:#c4d3e4;border-color:rgba(220,239,251,.12)}
+html[data-theme="dark"] .machine-history li{border-color:rgba(220,239,251,.14)}
+html[data-theme="dark"] .machine-row-no,html[data-theme="dark"] .machine-history-status,html[data-theme="dark"] .machine-card-choose{color:#8fb8ff}

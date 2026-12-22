@@ -86,3 +86,5 @@
 [data-theme="dark"] .cb-table td.muted{color:rgba(200,220,240,.38)}
 @media(max-width:640px){.cb-panel .panel-heading{padding:14px 12px 10px}}
 
+.cb-month select{height:38px;padding:0 10px;border:1px solid #e1e8ef;border-radius:10px;background:#fff;color:#202d3b;font:inherit;font-size:14px;min-width:160px}
+[data-theme="dark"] .cb-month select{background:#0f2438;border-color:rgba(220,239,251,.19);color:#edf6fc}

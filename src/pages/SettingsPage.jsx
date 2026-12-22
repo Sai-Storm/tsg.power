@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Cake, FileText, Hash, Landmark, ListChecks, Mail, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
+import { Building2, Cake, FileText, Hash, Landmark, ListChecks, ListOrdered, Mail, PartyPopper, Play, Plus, RotateCcw, Save, SlidersHorizontal, Trash2, Volume2 } from 'lucide-react';
 import { WELCOME_VOICE_DEFAULT, companyDetails, generalSettings, saveCompanyDetails, saveGeneralSettings, saveSettingValues, saveWelcomeVoiceSettings, settingValues, welcomeVoiceSettings } from '../api/client.js';
 import { previewWelcome, rememberVoiceSetting } from '../lib/welcomeVoice.js';
 import { letterheadPreview } from '../pdfTemplate.js';
 import { COMPANY_DEFAULTS } from '../lib/company.js';
 import { BirthdayCardSettings } from '../components/BirthdayCard.jsx';
 import EmailSettings from '../components/EmailSettings.jsx';
+import DropdownListSettings from '../components/DropdownListSettings.jsx';
+import { CelebrationSettings } from '../components/Celebrations.jsx';
 import '../insights.css';
 import '../hr.css';
 
@@ -22,6 +24,7 @@ const PREFIXES = [
   ['claim_prefix', 'Expense claim', 'CLM'], ['cash_prefix', 'Cash / bank voucher (payment reference)', 'CASH'],
   ['service_report_prefix', 'Service report', 'SR'], ['material_request_prefix', 'Material request', 'MR'],
   ['loan_prefix', 'Staff loan', 'LN'], ['leave_prefix', 'Leave', 'LV'], ['overtime_prefix', 'Overtime', 'OT'],
+  ['petty_cash_prefix', 'Petty cash', 'PC'], ['petty_cash_claim_prefix', 'Petty cash claim', 'PCC'],
 ];
 const RULES = [
   ['default_due_days', 'Default payment period (days after invoice date)', 'number'],
@@ -31,17 +34,17 @@ const RULES = [
   ['attendance_bonus_amount', 'Monthly attendance bonus (MMK, 0 = off)', 'number'],
   ['attendance_bonus_max_leave_days', 'Attendance bonus: most counted leave days in the month', 'number'],
 ];
+// The other dropdown lists are in Settings > Dropdown lists.
 const LISTS = [
-  ['payment_methods', 'Payment methods'],
-  ['expense_categories', 'Expense categories'],
-  ['leave_types', 'Leave types'],
   ['bonus_counted_leave_types', 'Leave types that count against the attendance bonus'],
 ];
 const KEYS = [...PREFIXES.map(p => p[0]), ...RULES.map(r => r[0]), ...LISTS.map(l => l[0])];
 
 const HEADINGS = {
-  company: ['Company & lists', 'The letterhead and company details on every printed document, the default tax rate and the dropdown lists.'],
-  numbering: ['Numbering & rules', 'Document prefixes, payment period, overtime and bonus rules, and dropdown lists.'],
+  company: ['Company', 'The letterhead and company details on every printed document and the default tax rate.'],
+  numbering: ['Numbering & rules', 'Document prefixes, payment period, overtime and bonus rules.'],
+  lists: ['Dropdown lists', 'Add, change, delete and reorder the choices in every dropdown of the forms.'],
+  celebrations: ['Celebration cards', 'Send a card to everyone for Christmas, New Year, the company anniversary and other events.'],
   birthday: ['Birthday card', 'The wishes, colours and layout of the card each staff member gets on their birthday.'],
   voice: ['Sign-in voice', 'The spoken greeting everyone hears right after they sign in.'],
   email: ['Email', 'Send every notification by email as well as in the app.'],
@@ -51,7 +54,7 @@ export default function SettingsPage({ user, notify }) {
   const [tab, setTab] = useState('company');
   return <>
     <div className="cb-toggle hr-tabs settings-tabs" role="tablist" aria-label="Settings sections">
-      {[['company', 'Company & lists', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['birthday', 'Birthday card', Cake], ['voice', 'Sign-in voice', Volume2], ['email', 'Email', Mail]].map(([key, label, Icon]) =>
+      {[['company', 'Company', Building2], ['numbering', 'Numbering & rules', SlidersHorizontal], ['lists', 'Dropdown lists', ListOrdered], ['birthday', 'Birthday card', Cake], ['celebrations', 'Celebration cards', PartyPopper], ['voice', 'Sign-in voice', Volume2], ['email', 'Email', Mail]].map(([key, label, Icon]) =>
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
     <div className="ins-root">
@@ -60,6 +63,8 @@ export default function SettingsPage({ user, notify }) {
       </div>
       {tab === 'company' && <><LetterheadSettings notify={notify} /><CompanySettings notify={notify} /></>}
       {tab === 'numbering' && <NumberingRules notify={notify} />}
+      {tab === 'lists' && <DropdownListSettings notify={notify} />}
+      {tab === 'celebrations' && <CelebrationSettings notify={notify} />}
       {tab === 'birthday' && <BirthdayCardSettings user={user} notify={notify} />}
       {tab === 'voice' && <WelcomeVoiceSettings notify={notify} />}
       {tab === 'email' && <EmailSettings notify={notify} />}
@@ -113,12 +118,8 @@ function WelcomeVoiceSettings({ notify }) {
 const COMPANY_FIELDS = [
   ['tax_rate', 'Default tax rate (%)', 'number', '0'],
 ];
-const COMPANY_LISTS = [
-  ['machine_types', 'Machine types'],
-  ['office_expense_types', 'Office expense types'],
-];
-const KNOWN = new Set([...COMPANY_FIELDS, ...COMPANY_LISTS].map(field => field[0]));
-const LABELS = Object.fromEntries([...COMPANY_FIELDS, ...COMPANY_LISTS].map(([key, label]) => [key, label]));
+const KNOWN = new Set(COMPANY_FIELDS.map(field => field[0]));
+const LABELS = Object.fromEntries(COMPANY_FIELDS.map(([key, label]) => [key, label]));
 const keyFrom = label => label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 // Letterhead and company details printed on every PDF, with a live preview.
@@ -136,7 +137,6 @@ function LetterheadSettings({ notify }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (query.data) setForm(toForm(query.data)); }, [query.data]);
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
-  const setSign = (key, value) => setForm(old => ({ ...old, signatory: { ...old.signatory, [key]: value } }));
   const setBank = (index, key, value) => setForm(old => ({ ...old, bankAccounts: old.bankAccounts.map((item, i) => (i === index ? { ...item, [key]: value } : item)) }));
   const preview = useMemo(() => (form ? letterheadPreview({ ...form, bankAccounts: form.bankAccounts.filter(item => item.bank || item.account) }) : ''), [form]);
 
@@ -159,8 +159,6 @@ function LetterheadSettings({ notify }) {
         </label>)}
         <label className="hr-field settings-wide">Address<textarea rows={2} value={form.address ?? ''} placeholder="Street, quarter, township, city" onChange={e => set('address', e.target.value)} /></label>
         <label className="hr-field settings-wide">Company legal name (page footers and ID cards)<input value={form.legalName ?? ''} placeholder={COMPANY_DEFAULTS.legalName} onChange={e => set('legalName', e.target.value)} /></label>
-        <label className="hr-field">Signed by (invoices and quotations)<input value={form.signatory.name ?? ''} placeholder="Name" onChange={e => setSign('name', e.target.value)} /></label>
-        <label className="hr-field">Signatory's position<input value={form.signatory.title ?? ''} placeholder="e.g. Service Manager" onChange={e => setSign('title', e.target.value)} /></label>
       </div>
       <h2 className="ins-title"><Landmark size={16} /> Bank accounts printed on PDFs</h2>
       <p className="ins-hint">Shown as “Banking Payment” at the bottom of every invoice, quotation and customer statement. Staff also choose from these banks when they record a bank payment. Press Save letterhead after a change.</p>
@@ -238,19 +236,6 @@ function CompanySettings({ notify }) {
       </div>
     </section>
     <section className="ins-panel">
-      <h2 className="ins-title"><ListChecks size={16} /> Dropdown lists</h2>
-      <p className="ins-hint">Write one item per line. Payment methods, expense categories and leave types are under Numbering &amp; rules.</p>
-      <div className="hr-grid">
-        {COMPANY_LISTS.map(([key, label]) => {
-          const count = String(values[key] ?? '').split(/\r?\n/).filter(line => line.trim()).length;
-          return <label key={key} className="hr-field">{label}
-            <textarea rows={6} value={values[key] ?? ''} onChange={e => set(key, e.target.value)} />
-            <small>{count} {count === 1 ? 'item' : 'items'}</small>
-          </label>;
-        })}
-      </div>
-    </section>
-    <section className="ins-panel">
       <h2 className="ins-title">Other settings</h2>
       {others.length > 0
         ? <div className="hr-grid">{others.map(row => <div key={row.key} className="settings-other">
@@ -312,7 +297,7 @@ function NumberingRules({ notify }) {
       <p className="ins-hint">Invoices saved without a due date get the invoice date + the default period. Bonus = approved OT hours × OT rate, plus the attendance bonus when the counted leave days are within the limit. Pending and rejected requests never count.</p>
     </section>
     <section className="ins-panel">
-      <h2 className="ins-title">Dropdown lists (one per line)</h2>
+      <h2 className="ins-title">Attendance bonus (one leave type per line)</h2>
       <div className="hr-grid">
         {LISTS.map(([key, label]) => <label key={key} className="hr-field">{label}
           <textarea rows={6} value={values[key] ?? ''} onChange={e => set(key, e.target.value)} />

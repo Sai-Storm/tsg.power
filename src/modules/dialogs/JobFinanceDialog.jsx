@@ -9,6 +9,8 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
   const [reason, setReason] = useState('');
   const [subtotal, setSubtotal] = useState(() => (isInvoice && amountNumber(dialog.row?._record?.job_amount)) || '');
   const [charges, setCharges] = useState(() => (isInvoice && amountNumber(dialog.row?._record?.additional_charges)) || '0');
+  const [serviceCharge, setServiceCharge] = useState(() => (isInvoice && amountNumber(dialog.row?._record?.service_charge)) || '0');
+  const [travelFee, setTravelFee] = useState(() => (isInvoice && amountNumber(dialog.row?._record?.travel_fee)) || '0');
   const [discount, setDiscount] = useState('0');
   const [amountPaid, setAmountPaid] = useState('0');
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
@@ -16,7 +18,7 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
   const [paymentTerms, setPaymentTerms] = useState('Due on receipt');
   const [paymentStatus, setPaymentStatus] = useState('Pending Payment');
   const [paymentAmount, setPaymentAmount] = useState('0');
-  const total = Math.max(0, Number(subtotal || 0) + Number(charges || 0) - Number(discount || 0));
+  const total = Math.max(0, Number(subtotal || 0) + Number(serviceCharge || 0) + Number(travelFee || 0) + Number(charges || 0) - Number(discount || 0));
   const problems = isCancel
     ? (reason.trim() ? [] : [{ key: 'reason', label: 'Reason for cancellation', message: 'Required' }])
     : [
@@ -59,6 +61,14 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
               Invoice amount
               <input type="number" value={subtotal} onChange={e => setSubtotal(e.target.value)} placeholder="0.00" />
               <FieldProblem message={missing.problemFor('amount')} />
+            </label>
+            <label>
+              Service charges
+              <input type="number" value={serviceCharge} onChange={e => setServiceCharge(e.target.value)} />
+            </label>
+            <label>
+              Travelling fees
+              <input type="number" value={travelFee} onChange={e => setTravelFee(e.target.value)} />
             </label>
             <label>
               Additional charges
@@ -147,6 +157,8 @@ export default function JobFinanceDialog({ dialog, onClose, onConfirm }) {
                         customerId: dialog.row?._record?.customer_id,
                         subtotal: Number(subtotal),
                         charges: Number(charges),
+                        serviceCharge: Number(serviceCharge) || 0,
+                        travelFee: Number(travelFee) || 0,
                         discount: Number(discount),
                         total,
                         amountPaid: Number(amountPaid),

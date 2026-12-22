@@ -26,3 +26,16 @@ test('editing an imported invoice keeps its amount', () => {
 test('saved lines have a description and no blanks', () => {
   assert.deepEqual(savedLines([{ description: '', qty: 1, unit_price: 50 }, { description: ' ', qty: 1, unit_price: '' }]).map(i => i.description), ['Service charges']);
 });
+
+test('service charges and travelling fees are added before tax', () => {
+  const bill = invoiceAmounts({ items: [{ qty: 1, unit_price: 100000 }], service_charge: '20000', travel_fee: 30000, tax_rate: 10, discount: 0 });
+  assert.equal(bill.service, 20000);
+  assert.equal(bill.travel, 30000);
+  assert.equal(bill.tax, 15000);
+  assert.equal(bill.total, 165000);
+});
+
+test('an old invoice without lines shows its amount without the fees', () => {
+  const [line] = invoiceLines({ items: [], total: 150000, service_charge: 20000, travel_fee: 30000 });
+  assert.equal(line.unit_price, 100000);
+});

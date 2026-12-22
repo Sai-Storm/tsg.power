@@ -47,7 +47,7 @@ test('settings has one place for each thing', async ({ browser }) => {
   const { page, close } = await signIn(browser, 'admin');
   await page.goto('/settings');
   const tabs = page.getByRole('tablist', { name: 'Settings sections' });
-  await expect(tabs.getByRole('tab')).toHaveText(['Company & lists', 'Numbering & rules', 'Birthday card', 'Sign-in voice', 'Email']);
+  await expect(tabs.getByRole('tab')).toHaveText(['Company', 'Numbering & rules', 'Dropdown lists', 'Birthday card', 'Celebration cards', 'Sign-in voice', 'Email']);
   await tabs.getByRole('tab', { name: 'Numbering & rules' }).click();
   await expect(page.getByRole('heading', { name: 'Document numbering' })).toBeVisible();
   await expect(page.getByText(/-NP-[A-Z][a-z]{2}-001/).first()).toBeVisible();
@@ -66,13 +66,13 @@ test('cash board Excel month and year include master data and advance sheets', a
   const [monthFile] = await Promise.all([page.waitForEvent('download'), monthButton.click().then(() => page.getByRole('button', { name: 'Download', exact: true }).click())]);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   expect(monthFile.suggestedFilename()).toMatch(/^TSG-income-expense-\d{4}-\d{2}\.xlsx$/);
-  expect(await sheetNamesOf(monthFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'Advance sheet', 'Receivables']);
+  expect(await sheetNamesOf(monthFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'By job type', 'By bank', 'By month', 'Advance sheet', 'Receivables']);
   // payment method is a column, not its own sheet
   expect((await readFile(await monthFile.path())).toString('utf8')).toContain('Payment method');
   const yearButton = page.getByRole('button', { name: /^Excel · \d{4}$/ });
   const [yearFile] = await Promise.all([page.waitForEvent('download'), yearButton.click().then(() => page.getByRole('button', { name: 'Download', exact: true }).click())]);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  expect(await sheetNamesOf(yearFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'Advance summary', 'Advances by staff', 'Advance sheet', 'Receivables']);
+  expect(await sheetNamesOf(yearFile)).toEqual(['Summary', 'Income', 'Expense', 'Cash book', 'By job order', 'Master data', 'By type', 'By job type', 'By bank', 'By month', 'Advance summary', 'Advances by staff', 'Advance sheet', 'Receivables']);
   // no separate export panel any more
   await expect(page.getByText(/Master data & advance/i)).toHaveCount(0);
   await close();

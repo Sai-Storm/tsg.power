@@ -12,12 +12,13 @@ delete from public.notifications where related_to = 'Leave & overtime';
 select tests.login('00000000-0000-0000-0000-0000000000b1');
 set role authenticated;
 select tests.ok('staff can read the leave types', (select value like '%Annual leave%' from public.settings where key = 'leave_types'));
--- names a colleague: must still be registered for the signed-in person
-insert into lv select 'a', (public.submit_leave(jsonb_build_object('staff_id', (select b2 from lv_staff), 'leave_type', 'Casual leave',
+-- naming a colleague who is not in the team is refused
+select tests.throws('leave: not for a colleague outside the team', format($q$select public.submit_leave('{"staff_id":"%s","leave_type":"Casual leave","start_date":"%s"}')$q$, (select b2 from lv_staff), current_date + 10), 'yourself or the workers in your team');
+insert into lv select 'a', (public.submit_leave(jsonb_build_object('leave_type', 'Casual leave',
   'start_date', current_date + 10, 'end_date', current_date + 11, 'reason', 'Family')) ->> 'id')::uuid;
 insert into lv select 'half', (public.submit_leave(jsonb_build_object('leave_type', 'Sick leave', 'start_date', current_date + 20, 'days', '0.5')) ->> 'id')::uuid;
 insert into lv select 'cancel', (public.submit_leave(jsonb_build_object('leave_type', 'Sick leave', 'start_date', current_date + 30)) ->> 'id')::uuid;
-select tests.throws('leave: same dates twice', format($q$select public.submit_leave('{"leave_type":"Sick leave","start_date":"%s"}')$q$, current_date + 11), 'already have leave');
+select tests.throws('leave: same dates twice', format($q$select public.submit_leave('{"leave_type":"Sick leave","start_date":"%s"}')$q$, current_date + 11), 'already registered');
 select tests.throws('leave: unknown type', format($q$select public.submit_leave('{"leave_type":"Holiday","start_date":"%s"}')$q$, current_date + 40), 'Unknown leave');
 select tests.throws('leave: end before start', format($q$select public.submit_leave('{"leave_type":"Sick leave","start_date":"%s","end_date":"%s"}')$q$, current_date + 41, current_date + 40), 'before the start');
 select tests.throws('leave: too many days', format($q$select public.submit_leave('{"leave_type":"Sick leave","start_date":"%s","days":"2"}')$q$, current_date + 40), 'between 0.5 and 1');

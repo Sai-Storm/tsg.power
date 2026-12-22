@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
-import { advanceReport, apiRequest, masterCashBook } from './api/client.js';
+import { ArrowDownRight, ArrowUpRight, FileDown, FileUp, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
+import { advanceReport, apiRequest, listBanks, masterCashBook } from './api/client.js';
 import { downloadXlsx } from './excel.js';
 import { advanceMonthSheets, advanceYearSheets, cashBookSheets, masterDataSheets } from './lib/financeSheets.js';
 import './cashboard.css';
@@ -30,6 +30,60 @@ function byJob(entries) {
     map.set(entry.job_number, row);
   }
   return [...map.values()].map(row => ({ ...row, net: row.cash_in - row.cash_out })).sort((a, b) => b.net - a.net);
+}
+
+const lastDay = key => `${key}-${pad(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0).getDate())}`;
+
+/** Cash in / out per bank for one month ("Cash" = no bank), from the cash book lines. */
+function ByBank({ month, notify }) {
+  const [bank, setBank] = useState('');
+  const book = useQuery({ queryKey: ['master-cash-book', month], queryFn: () => masterCashBook(`${month}-01`, lastDay(month)), staleTime: 30_000 });
+  const banks = useQuery({ queryKey: ['banks'], queryFn: listBanks, staleTime: 5 * 60_000 });
+  const rows = book.data?.rows || [];
+  const names = [...new Set(['Cash', ...(banks.data || []).map(item => item.name), ...rows.map(row => row.bank || 'Cash')])];
+  const totals = names.map(name => {
+    const lines = rows.filter(row => (row.bank || 'Cash') === name);
+    const cashIn = lines.reduce((sum, row) => sum + num(row.debit), 0);
+    const cashOut = lines.reduce((sum, row) => sum + num(row.credit), 0);
+    return { name, count: lines.length, cashIn, cashOut, net: cashIn - cashOut };
+  }).filter(row => row.count || !bank || row.name === bank);
+  const shown = bank ? totals.filter(row => row.name === bank) : totals.filter(row => row.count);
+  const lines = bank ? rows.filter(row => (row.bank || 'Cash') === bank) : [];
+  const exportBank = () => {
+    try {
+      downloadXlsx(`TSG-by-bank-${month}${bank ? `-${bank}` : ''}`, [{
+        name: 'By bank', title: `Cash in and out by bank · ${longMonth(month)}`,
+        columns: [{ header: 'Bank', width: 24 }, { header: 'Entries', type: 'number', width: 9 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }],
+        rows: shown.map(row => [row.name, row.count, row.cashIn, row.cashOut, row.net]), totals: { label: 'Total', columns: [1, 2, 3, 4] },
+      }, ...(bank ? [{
+        name: bank.slice(0, 28), title: `${bank} · ${longMonth(month)}`,
+        columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Type', width: 22 }, { header: 'Party', width: 24 }, { header: 'Job order', width: 15 }, { header: 'Method', width: 14 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }],
+        rows: lines.map(row => [row.date, row.reference || '', row.type || '', row.party || '', row.job_order || '', row.method || '', num(row.debit) || '', num(row.credit) || '']), totals: { label: 'Total', columns: [6, 7] },
+      }] : [])]);
+    } catch (error) { notify?.(error.message, 'error'); }
+  };
+  return <section className="panel cb-panel">
+    <div className="panel-heading"><div><h2>By bank · {longMonth(month)}</h2><p>Choose the month above and a bank to see its money in and out. “Cash” is money without a bank.</p></div>
+      <div className="cb-filters">
+        <label className="cb-month"><span>Bank</span><select value={bank} onChange={event => setBank(event.target.value)} aria-label="Bank"><option value="">All banks</option>{names.map(name => <option key={name}>{name}</option>)}</select></label>
+        <button className="secondary-button" disabled={!shown.length} onClick={exportBank}><FileDown size={15} />Excel</button>
+      </div>
+    </div>
+    {book.isError && <p className="cb-empty">{book.error?.message}</p>}
+    <div className="table-scroll"><table className="data-table cb-table">
+      <thead><tr><th>Bank</th><th className="num">Entries</th><th className="num">Cash in</th><th className="num">Cash out</th><th className="num">Net</th></tr></thead>
+      <tbody>{shown.map(row => <tr key={row.name} className={bank === row.name ? 'selected' : ''} onClick={() => setBank(bank === row.name ? '' : row.name)}>
+        <td><b>{row.name}</b></td><td className="num">{row.count}</td><td className={`num ${row.cashIn ? 'in' : 'muted'}`}>{plain(row.cashIn)}</td><td className={`num ${row.cashOut ? 'out' : 'muted'}`}>{plain(row.cashOut)}</td>
+        <td className={`num ${row.net < 0 ? 'out' : 'in'}`}><b>{row.net < 0 ? '−' : ''}{plain(Math.abs(row.net))}</b></td></tr>)}
+        {!shown.length && <tr><td colSpan={5} className="empty-state">{book.isLoading ? 'Loading…' : 'No money in or out this month.'}</td></tr>}</tbody>
+    </table></div>
+    {bank && <div className="table-scroll"><table className="data-table cb-table">
+      <thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>Party</th><th>Job order</th><th>Method</th><th className="num">Cash in</th><th className="num">Cash out</th></tr></thead>
+      <tbody>{lines.map((row, index) => <tr key={`${row.reference}-${index}`}><td>{shortDate(row.date)}</td><td><b>{row.reference || '—'}</b></td><td>{row.type}</td><td>{row.party || '—'}</td><td>{row.job_order || '—'}</td><td>{row.method || '—'}</td>
+        <td className="num in">{num(row.debit) ? plain(row.debit) : ''}</td><td className="num out">{num(row.credit) ? plain(row.credit) : ''}</td></tr>)}
+        {!lines.length && <tr><td colSpan={8} className="empty-state">No entries for {bank} in {longMonth(month)}.</td></tr>}</tbody>
+    </table></div>}
+  </section>;
 }
 
 function aging(receivables) {
@@ -110,6 +164,7 @@ export default function CashBoard({ notify }) {
       <div><div className="eyebrow">FINANCE</div><h1>Cash board</h1><p>Monthly opening and closing cash, income, expense and receivables.</p></div>
       <div className="heading-actions cb-actions">
         <label className="cb-month"><span>Month</span><input type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)} /></label>
+        <Link className="secondary-button" to="/data-import" state={{ target: 'cash-entries' }}><FileUp size={15} />Import Excel</Link>
         <button className="secondary-button" onClick={() => exportExcel('month')} disabled={!data || Boolean(exporting)}><FileDown size={15} />{exporting === 'month' ? 'Preparing…' : 'Excel · month'}</button>
         <button className="primary-button" onClick={() => exportExcel('year')} disabled={!data || Boolean(exporting)}><FileDown size={15} />{exporting === 'year' ? 'Preparing…' : `Excel · ${year}`}</button>
       </div>
@@ -130,6 +185,8 @@ export default function CashBoard({ notify }) {
           </tr>; })}</tbody>
         </table></div>
       </section>
+
+      <ByBank month={month} notify={notify} />
 
       <section className="panel cb-panel">
         <div className="panel-heading"><div><h2>Cash book · {longMonth(month)}</h2><p>Every receipt and payment with running balance, linked to job orders.</p></div>

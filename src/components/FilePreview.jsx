@@ -12,7 +12,7 @@ const isSafari = () => /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i
 
 /** A printable page in a frame, made smaller when the window is narrower than the paper
     (or larger, up to maxFit, when there is room). */
-export function PageFrame({ html, title, pageWidth, zoom = 1, maxFit = 1, frameRef }) {
+export function PageFrame({ html, title, pageWidth, zoom = 1, maxFit = 1, frameRef, onLoad }) {
   const own = useRef(null);
   const ref = frameRef || own;
   const fit = () => {
@@ -26,7 +26,7 @@ export function PageFrame({ html, title, pageWidth, zoom = 1, maxFit = 1, frameR
     observer.observe(ref.current);
     return () => observer.disconnect();
   });
-  return <iframe ref={ref} title={title} srcDoc={html} onLoad={fit} />;
+  return <iframe ref={ref} title={title} srcDoc={html} onLoad={() => { fit(); onLoad?.(); }} />;
 }
 
 /** The window itself: blue bar with the title, Download and Close. */
@@ -87,10 +87,46 @@ export function CardPreview({ item, notify, onClose }) {
   </PreviewWindow>;
 }
 
+// The places to sign on a page ("Customer Acceptance", "Prepared by"...).
+const signRoles = html => (/data-sign-role=/.test(html || '')
+  ? [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('[data-sign-role]')].map(node => node.textContent.trim())
+  : []);
+const SIGN_KEY = 'tsg-pdf-signers';
+const rememberedSigners = () => { try { return JSON.parse(localStorage.getItem(SIGN_KEY) || '{}') || {}; } catch { return {}; } };
+
+/** Name and position under each signature line: typed here, or left empty to write by hand. */
+function SignerFields({ roles, signers, setSigner }) {
+  return <div className="preview-signers" role="group" aria-label="Names under the signatures">
+    <span className="preview-signers-hint">Names under the signatures (optional — leave empty to write by hand after printing)</span>
+    {roles.map((role, index) => <fieldset key={index} className="preview-signer">
+      <legend>{role}</legend>
+      <input aria-label={`${role}: name`} placeholder="Name" value={signers[index]?.name || ''} onChange={e => setSigner(index, 'name', e.target.value)} />
+      <input aria-label={`${role}: position`} placeholder="Position" value={signers[index]?.title || ''} onChange={e => setSigner(index, 'title', e.target.value)} />
+    </fieldset>)}
+  </div>;
+}
+
 /** Invoices, slips, reports…: Download opens the browser's "Save as PDF". */
 function PagePreview({ item, notify, onClose }) {
   const [zoom, setZoom] = useState(1);
   const frame = useRef(null);
+  const roles = useMemo(() => signRoles(item.html), [item.html]);
+  // The last name typed for a role ("Customer Acceptance"...) is offered again next time.
+  const [signers, setSigners] = useState(() => { const saved = rememberedSigners(); return roles.map(role => saved[role] || { name: '', title: '' }); });
+  const setSigner = (index, key, value) => setSigners(old => {
+    const next = roles.map((_, i) => ({ name: '', title: '', ...old[i], ...(i === index ? { [key]: value } : {}) }));
+    try { localStorage.setItem(SIGN_KEY, JSON.stringify({ ...rememberedSigners(), [roles[index]]: next[index] })); } catch { /* private mode */ }
+    return next;
+  });
+  const showSigners = () => {
+    const doc = frame.current?.contentDocument;
+    if (!doc) return;
+    signers.forEach((signer, index) => {
+      doc.querySelectorAll(`[data-sign-name="${index}"]`).forEach(node => { node.textContent = signer?.name || ''; });
+      doc.querySelectorAll(`[data-sign-title="${index}"]`).forEach(node => { node.textContent = signer?.title || ''; });
+    });
+  };
+  useEffect(showSigners, [signers]);
   const download = () => {
     try {
       if (isSafari()) { printInWindow(item.html); return; }
@@ -105,7 +141,8 @@ function PagePreview({ item, notify, onClose }) {
   };
   return <PreviewWindow title={item.title} onDownload={download} onClose={onClose} tools={<ZoomTools zoom={zoom} setZoom={setZoom} />}
     note="After Download, choose “Save as PDF” as the printer to keep a file, or your printer to print it.">
-    <PageFrame html={item.html} title="Document preview" pageWidth={item.pageWidth} zoom={zoom} frameRef={frame} />
+    {roles.length > 0 && <SignerFields roles={roles} signers={signers} setSigner={setSigner} />}
+    <PageFrame html={item.html} title="Document preview" pageWidth={item.pageWidth} zoom={zoom} frameRef={frame} onLoad={showSigners} />
   </PreviewWindow>;
 }
 

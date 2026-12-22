@@ -89,10 +89,26 @@ async function withCompany(build) {
     alertDialog(error.message, { title: 'Could not open the document' });
     return;
   }
-  build();
+  await build();
 }
 
-export const printRecordDocument = (...args) => withCompany(() => buildRecordDocument(...args));
+// The customer report lists the customer's machines and their service history.
+async function withCustomerMachines(row) {
+  if (!row?._id) return row;
+  try {
+    const { customerMachines } = await import('../api/client.js');
+    const machines = (await customerMachines(row._id)) || [];
+    const jobs = machines.flatMap(machine => (machine.history || []).map(job => ({ ...job, machine: machine.code })))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const copy = [...row];
+    Object.defineProperty(copy, '_id', { value: row._id, enumerable: false });
+    Object.defineProperty(copy, '_record', { value: { ...(row._record || {}), machines, jobs }, enumerable: false });
+    return copy;
+  } catch { return row; }
+}
+
+export const printRecordDocument = (module, row, columns) => withCompany(async () =>
+  buildRecordDocument(module, module === 'customers' ? await withCustomerMachines(row) : row, columns));
 export const printRecordDetails = (...args) => withCompany(() => buildRecordDetails(...args));
 export const printReport = (...args) => withCompany(() => buildReport(...args));
 
@@ -171,11 +187,15 @@ function buildRecordDocument(module, row, columns) {
         ];
     const tax = num(get('tax'));
     const charges = num(get('additional_charges'));
+    const service = num(get('service_charge'));
+    const travel = num(get('travel_fee'));
     const discount = num(get('discount'));
     const rate = num(get('tax_rate'));
     const totals = [];
-    if (tax || charges || discount) {
+    if (tax || charges || discount || service || travel) {
       totals.push(['Sub Total', subtotal, '']);
+      if (service) totals.push(['Service Charges', service, 'plain']);
+      if (travel) totals.push(['Travelling Fees', travel, 'plain']);
       if (charges) totals.push(['Additional Charges', charges, 'plain']);
       if (discount) totals.push(['Discount', -discount, 'plain']);
       if (tax) totals.push([`Tax${rate ? ` (${rate}%)` : ''}`, tax, 'plain']);
@@ -210,6 +230,8 @@ function buildRecordDocument(module, row, columns) {
       `<h1 class="doc-title">${title}</h1><div class="header">${pdf.kv([
         ['Customer Name', text('customer_name', 'customer') || row?.[1], { strong: true, keep: true }],
         ['Machine/KVA/Sr', text('machine_label')],
+        ['Machine Code', text('machine_code')],
+        ['Phone', text('customer_phone')],
       ])}${pdf.kv(right, 'right')}</div>` +
       customerBlock() +
       pdf.jobType('Job Type', isInvoice ? text('job_title') || text('description') : text('job_type')) +
@@ -219,33 +241,29 @@ function buildRecordDocument(module, row, columns) {
       (isInvoice ? '' : longText('Terms & Conditions', text('terms'))) +
       (isInvoice
         ? `${pdf.signatory()}<div class="spacer"></div>${pdf.bankDetails()}`
-        : `<div class="spacer"></div>${pdf.signatures(
-            `${pdf.COMPANY.signatory.name}
-${pdf.COMPANY.signatory.title}`,
-            'Customer Acceptance',
-          )}${pdf.bankDetails()}`);
+        : `<div class="spacer"></div>${pdf.signatures('Authorised Signature', 'Customer Acceptance')}${pdf.bankDetails()}`);
   } else if (module === 'jobs') {
     title = 'JOB ORDER';
     const machine =
       text('machine_label') ||
       [text('equipment_type'), text('equipment_model'), text('serial_number') && `Sr ${text('serial_number')}`].filter(Boolean).join(' · ');
-    const materials = lineItems(get('materials'));
     body =
       `<h1 class="doc-title">${title}</h1><div class="header">${pdf.kv([
         ['Customer Name', text('customer_name', 'customer') || String(row?.[1] || '').split(' · ')[0], { strong: true, keep: true }],
         ['Machine/KVA/Sr', machine],
+        ['Machine Code', text('machine_code')],
         ['Site', text('site_location')],
       ])}${pdf.kv(
         [
           ['Job Order No.', `:${number}`],
           ['Job Date', pdf.formatDate(get('job_date'))],
-          ['Priority', text('priority') || row?.[4]],
+          ['Quotation No.', text('quotation_number') && `:${text('quotation_number')}`],
           ['Status', text('status') || row?.[5]],
         ],
         'right',
       )}</div>` +
       customerBlock() +
-      pdf.jobType('Job Type', [text('job_type'), text('title')].filter(Boolean).join(' – ')) +
+      pdf.jobType('Job Title / Type', text('title') || text('job_type')) +
       longText('Job Description', text('description')) +
       longText('Scope of Work', text('scope_of_work')) +
       longText('Special Instructions', text('special_instructions')) +
@@ -255,17 +273,15 @@ ${pdf.COMPANY.signatory.title}`,
         ['Site Visit', pdf.formatDate(get('site_visit_date'))],
         ['Team Leader', text('team_leader_name')],
         ['Lead Technician', text('assigned_to_name') || row?.[2]],
+        ['Supporting Employees', text('supporting_staff')],
+        ['Vehicle', text('vehicle_label')],
         ['Responsibilities', text('responsibilities')],
       ])}` +
-      (materials.length
-        ? `${pdf.sectionTitle('Materials & Spare Parts')}${pdf.gridTable(
-            ['No.', 'Description', 'Qty', 'Unit'],
-            materials.map((item, index) => [String(index + 1), item.description, printableValue(item.qty), item.unit]),
-          )}`
-        : '') +
-      (num(get('job_amount')) || num(get('additional_charges'))
+      (num(get('job_amount')) || num(get('additional_charges')) || num(get('service_charge')) || num(get('travel_fee'))
         ? `${pdf.sectionTitle('Charges')}${pdf.kv([
             ['Quoted Amount', num(get('job_amount')) ? pdf.amount(get('job_amount')) : ''],
+            ['Service Charges', num(get('service_charge')) ? pdf.amount(get('service_charge')) : ''],
+            ['Travelling Fees', num(get('travel_fee')) ? pdf.amount(get('travel_fee')) : ''],
             ['Additional Charges', num(get('additional_charges')) ? pdf.amount(get('additional_charges')) : ''],
             ['Payment Terms', text('payment_terms')],
           ])}`
@@ -280,6 +296,7 @@ ${pdf.COMPANY.signatory.title}`,
       `<h1 class="doc-title">${title}</h1><div class="header">${pdf.kv([
         ['Customer Name', text('customer_name', 'customer') || row?.[2], { strong: true, keep: true }],
         ['Machine/KVA/Sr', text('machine_label', 'machine_name', 'equipment_type')],
+        ['Machine Code', text('machine_code')],
         ['Technicians', text('technician_name', 'technicians', 'prepared_by') || row?.[4]],
       ])}${pdf.kv(
         [
@@ -291,9 +308,11 @@ ${pdf.COMPANY.signatory.title}`,
         'right',
       )}</div>` +
       pdf.block([
-        ['Contact:', contact && `:${contact}`],
-        ['Address:', text('address', 'site_location')],
+        ['Contact:', (contact || text('customer_contact')) && `:${contact || text('customer_contact')}`],
+        ['Phone:', text('customer_phone') && `:${text('customer_phone')}`],
+        ['Site:', text('site_location', 'address')],
       ]) +
+      pdf.jobType('Job Title', text('job_title')) +
       pdf.kv([
         ['Started', printableValue(get('started_at')).replace('T', ' ')],
         ['Finished', printableValue(get('finished_at')).replace('T', ' ')],
@@ -316,14 +335,11 @@ ${pdf.COMPANY.signatory.title}`,
       `<h1 class="doc-title">${title}</h1><div class="header">${pdf.kv([
         ['Customer Name', text('name', 'customer') || row?.[0], { strong: true, keep: true }],
         ['Trading Name', text('trading_name')],
-        ['Customer Type', text('customer_type')],
-        ['Tax / Reg. No.', text('tax_number')],
       ])}${pdf.kv(
         [
           ['Customer Code', `:${text('number', 'code') || row?.[1] || ''}`],
           ['Phone', text('phone')],
           ['Email', text('email')],
-          ['Status', text('status') || row?.[5]],
         ],
         'right',
       )}</div>` +
@@ -331,34 +347,34 @@ ${pdf.COMPANY.signatory.title}`,
         ['Attention:', contact && `:${contact}`],
         ['Address:', text('billing_address', 'address', 'location')],
       ]) +
-      `${pdf.sectionTitle('Account')}${pdf.kv(
+      `${pdf.sectionTitle('Contacts and sites')}${pdf.kv(
         [
-          ['Payment Terms', text('payment_terms')],
-          ['Credit Limit', num(get('credit_limit')) ? pdf.amount(get('credit_limit')) : ''],
           ['Service Sites', text('service_sites')],
           ['Other Contacts', text('additional_contacts')],
         ],
         '',
       )}` +
-      `${pdf.sectionTitle('Installed Equipment')}${
+      `${pdf.sectionTitle('Machines')}${
         Array.isArray(machines) && machines.length
           ? pdf.gridTable(
-              ['Machine', 'Type', 'Serial No.', 'Location'],
+              ['Code', 'Type', 'Model', 'Serial No.', 'Status'],
               machines.map(item => [
-                item.name || item.machine_name || item.model,
-                item.type || item.machine_type,
+                item.code || item.number || '',
+                item.machine_type || item.type || item.name,
+                item.model || '',
                 item.serial_no || item.serial_number,
-                item.location || item.site_location,
+                item.status || '',
               ]),
             )
           : `<p class="text">${pdf.esc(printableValue(machines) || row?.[3] || 'No equipment recorded.')}</p>`
       }` +
       (Array.isArray(jobs) && jobs.length
         ? `${pdf.sectionTitle('Service History')}${pdf.gridTable(
-            ['Job', 'Date', 'Service', 'Status'],
+            ['Job', 'Date', 'Machine', 'Service', 'Status'],
             jobs.map(item => [
               item.number || item.job_number,
               pdf.formatDate(item.date || item.created_at),
+              item.machine || '',
               item.description || item.title,
               item.status,
             ]),

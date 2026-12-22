@@ -23,7 +23,7 @@ const ADMIN_ACTIONS = [
   ['Invoice & income', ReceiptText, '/income'],
   ['Team schedule', ClipboardCheck, '/schedule'],
   ['Manage staff', UsersRound, '/staff'],
-  ['Review claims', ReceiptText, '/staff-claims'],
+  ['Petty cash claims', ReceiptText, '/petty-cash'],
 ];
 const STAFF_ACTIONS = [
   ['My job orders', BriefcaseBusiness, '/jobs'],
@@ -32,12 +32,12 @@ const STAFF_ACTIONS = [
   ['New invoice', ReceiptText, '/invoices', true],
   ['New service report', ClipboardCheck, '/service-reports', true],
   ['Request material', PackageCheck, '/material-requests', true],
-  ['Request advance', Wallet, '/my-advances', true],
-  ['Claim expenses', ReceiptText, '/my-claims', true],
+  ['My petty cash', Wallet, '/petty-cash'],
+  ['TSG Library', FileText, '/library'],
   ['Register leave', CalendarOff, '/leave-overtime', true],
 ];
 const FINANCE_ACTIONS = [
-  ['Staff advances', Wallet, '/advances'],
+  ['Petty cash', Wallet, '/petty-cash'],
   ['Cash board', Landmark, '/cash-board'],
   ['Receivables', HandCoins, '/receivables'],
   ['Purchasing', ShoppingCart, '/purchasing'],
