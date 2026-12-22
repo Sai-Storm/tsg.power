@@ -191,15 +191,52 @@ export async function readSpreadsheet(file) {
   return readXlsx(await file.arrayBuffer());
 }
 
-// The row (among the first 20) that most looks like a header: the most filled text cells.
+const filledCell = cell => cell != null && cell !== '';
+// A heading cell: text that is not a date or a number.
+const isLabel = cell => typeof cell === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(cell) && !/^[\d.,\s()-]+$/.test(cell);
+
+// The row (among the first 20) that most looks like a header: the most different
+// text cells. A merged title ("TSG POWER ENGINEERING" across the sheet) counts
+// once, so it never wins over the real column headings.
 export function guessHeaderRow(rows) {
   let best = 0;
   let bestScore = -1;
   rows.slice(0, 20).forEach((row, index) => {
-    const filled = (row || []).filter(cell => cell != null && cell !== '');
-    const textCells = filled.filter(cell => typeof cell === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(cell) && !/^[\d.,\s-]+$/.test(cell)).length;
-    const score = textCells * 2 - (filled.length - textCells);
-    if (filled.length >= 2 && score > bestScore) { best = index; bestScore = score; }
+    const filled = (row || []).filter(filledCell);
+    const labels = new Set(filled.filter(isLabel).map(cell => cell.toLowerCase()));
+    const score = labels.size * 2 - (filled.length - filled.filter(isLabel).length);
+    if (labels.size >= 2 && score > bestScore) { best = index; bestScore = score; }
   });
+  // Two-row headings: a merged group heading above ("Amount received") and its
+  // parts below ("Cash", "Bank"). Start at the upper row.
+  if (best > 0 && headerDepth(rows, best - 1) === 2) return best - 1;
   return best;
+}
+
+/**
+ * How many rows the header takes: 2 when a merged group heading ("Amount
+ * received" over two columns) has its parts ("Cash", "Bank") in the row below.
+ */
+export function headerDepth(rows, header) {
+  const top = rows[header] || [];
+  const next = rows[header + 1] || [];
+  const filled = next.filter(filledCell);
+  if (filled.length < 2 || !filled.every(isLabel) || top.filter(filledCell).length < 2) return 1;
+  const grouped = top.some((value, i) => i > 0 && filledCell(value) && value === top[i - 1] && filledCell(next[i]) && next[i] !== value);
+  return grouped ? 2 : 1;
+}
+
+/** Column names for a header row ("Amount received Cash" for two-row headings) and the first data row. */
+export function headerColumns(rows, header) {
+  const depth = headerDepth(rows, header);
+  const top = rows[header] || [];
+  const sub = depth === 2 ? rows[header + 1] || [] : [];
+  const width = Math.max(top.length, sub.length, ...rows.slice(header + depth, header + depth + 50).map(row => row?.length || 0));
+  const text = value => (value == null ? '' : String(value));
+  const names = Array.from({ length: width }, (_, i) => {
+    const parent = text(top[i]);
+    const child = text(sub[i]);
+    return child && child !== parent ? (parent ? `${parent} ${child}` : child) : parent;
+  });
+  return { names, start: header + depth, depth };
 }

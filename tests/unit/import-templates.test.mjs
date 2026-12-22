@@ -60,8 +60,11 @@ test('old income becomes a cash / bank receipt', () => {
   assert.deepEqual(income.fields.filter(field => field.required).map(field => field.key), ['date', 'amount']);
   assert.deepEqual(income.transform({ date: '2025-01-05', amount: 500, counterparty: 'ACME', reference_type: 'Customer receipt', bank_id: 'b1' }),
     { date: '2025-01-05', amount: 500, counterparty: 'ACME', reference_type: 'Customer receipt', bank_id: 'b1', type: 'Receipt', account: 'Bank' });
-  const map = autoMap(['Date', 'Customer', 'Amount Received', 'Bank', 'Receipt No'], income.fields);
-  assert.deepEqual(Object.values(map).sort(), ['amount', 'bank_id', 'counterparty', 'date', 'source_id']);
+  const samples = [['2025-01-01', 'ACME', 100, 'KBZ', 'R1'], ['2025-01-02', 'Beta', 200, 'AYA', 'R2']];
+  const map = autoMap(['Date', 'Customer', 'Amount Received', 'Bank', 'Receipt No'], income.fields, samples);
+  assert.deepEqual(map, { 0: 'date', 1: 'counterparty', 2: 'amount', 3: 'bank_id', 4: 'source_id' }, 'a Bank column of names is the bank');
+  const amounts = autoMap(['Date', 'Customer', 'Cash', 'Bank', 'Bank Name'], income.fields, [['2025-01-01', 'A', 100, null, null], ['2025-01-02', 'B', null, 200, 'KBZ']]);
+  assert.deepEqual(amounts, { 0: 'date', 1: 'counterparty', 2: 'amount_cash', 3: 'amount_bank', 4: 'bank_id' }, 'a Bank column of amounts is money received in the bank');
 });
 
 test('old petty cash: given, returned and spent keep their meaning on the cash board', () => {
@@ -73,4 +76,43 @@ test('old petty cash: given, returned and spent keep their meaning on the cash b
   assert.equal(pc.transform({ ...row, movement: 'Spent (voucher repaid)', expense_type: 'Fuel' }).reference_type, 'Petty cash · Fuel');
   assert.equal(pc.transform({ ...row, movement: 'Spent (voucher repaid)' }).reference_type, 'Petty cash · Other');
   assert.ok(!('movement' in pc.transform({ ...row, movement: 'Given to staff' })), 'helper columns are not saved');
+});
+
+test('cash books with Cash in and Cash out columns', () => {
+  const fields = IMPORT_TARGETS['cash-entries'].fields;
+  const map = autoMap(['Sr', 'Date', 'Voucher No', 'Particulars', 'Customer / Payee', 'Cash In', 'Cash Out', 'Balance'], fields,
+    [[1, '2025-01-03', 'RV-001', 'Service', 'Sweety Home', 500000, null, 1500000], [2, '2025-01-05', 'PV-001', 'Diesel', 'Shell', null, 120000, 1380000]]);
+  assert.equal(map[5], 'cash_in');
+  assert.equal(map[6], 'cash_out');
+  assert.equal(map[1], 'date');
+  assert.equal(map[2], 'source_id');
+  assert.equal(map[3], 'description');
+  assert.equal(map[4], 'counterparty');
+  assert.ok(!Object.values(map).includes('amount'), 'no single amount column');
+  assert.deepEqual(fields.find(field => field.key === 'cash_in').part, { type: 'Receipt' });
+  assert.deepEqual(fields.find(field => field.key === 'cash_out').part, { type: 'Payment' });
+});
+
+test('a column of words is never an amount', () => {
+  const fields = IMPORT_TARGETS['petty-cash'].fields;
+  const map = autoMap(['Date', 'Staff', 'Spent on', 'Amount'], fields, [['2025-01-01', 'Ko Aung', 'Fuel', 5000], ['2025-01-02', 'Ma Hla', 'Lunch', 2000]]);
+  assert.equal(map[2], 'expense_type');
+  assert.equal(map[3], 'amount');
+});
+
+test('sheet reader: a merged title is not the header, two-row headings join up', async () => {
+  const { guessHeaderRow, headerColumns } = await import('../../src/lib/sheetReader.js');
+  const T = 'TSG POWER ENGINEERING';
+  const book = [[T, T, T, T, T, T], ['Cash Book - January 2025', 'Cash Book - January 2025', 'Cash Book - January 2025', 'Cash Book - January 2025', 'Cash Book - January 2025', 'Cash Book - January 2025'], [],
+    ['Date', 'Voucher No', 'Particulars', 'Cash In', 'Cash Out', 'Balance'], [null, null, 'Opening balance', null, null, 1000000], ['2025-01-03', 'RV-1', 'Service', 500000, null, 1500000]];
+  assert.equal(guessHeaderRow(book), 3);
+  assert.deepEqual(headerColumns(book, 3), { names: ['Date', 'Voucher No', 'Particulars', 'Cash In', 'Cash Out', 'Balance'], start: 4, depth: 1 });
+  const twoRows = [[], [null, 'Date', 'Invoice', 'Customer', 'Amount Received', 'Amount Received', 'Bank Name'], [null, 'Date', 'Invoice', 'Customer', 'Cash', 'Bank', 'Bank Name'],
+    [null, '2024-03-15', 'INV-101', 'Sweety Home', 300000, null, null], [null, '2024-03-16', 'INV-102', 'ACME', null, 750000, 'KBZ']];
+  assert.equal(guessHeaderRow(twoRows), 1, 'starts at the group heading');
+  const { names, start } = headerColumns(twoRows, 1);
+  assert.deepEqual(names, ['', 'Date', 'Invoice', 'Customer', 'Amount Received Cash', 'Amount Received Bank', 'Bank Name']);
+  assert.equal(start, 3, 'data starts under the second heading row');
+  const plain = [['Date', 'Staff', 'Amount'], ['2025-01-01', 'Ko Aung', 100]];
+  assert.deepEqual(headerColumns(plain, guessHeaderRow(plain)), { names: ['Date', 'Staff', 'Amount'], start: 1, depth: 1 });
 });

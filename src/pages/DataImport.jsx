@@ -8,7 +8,7 @@ import {
 } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import { IMPORT_ORDER, IMPORT_TARGETS, LOOKUP_SOURCES, autoMap, fieldExample, fieldHelp, isJobLinked, normalizeKey, normalizeValue, recordKey } from '../lib/importSchemas.js';
-import { guessHeaderRow, readSpreadsheet } from '../lib/sheetReader.js';
+import { guessHeaderRow, headerColumns, readSpreadsheet } from '../lib/sheetReader.js';
 import { isAdminRole } from '../lib/roles.js';
 import DocumentArchive from './dataImport/DocumentArchive.jsx';
 import OpeningBalances from './dataImport/OpeningBalances.jsx';
@@ -61,16 +61,14 @@ function rememberMapping(target, headers, mapping) {
   } catch { /* storage unavailable: nothing to remember */ }
 }
 
-function headersFor(sheetRows, header) {
-  const row = sheetRows[header] || [];
-  const width = Math.max(row.length, ...sheetRows.slice(header + 1, header + 50).map(r => r?.length || 0));
-  return Array.from({ length: width }, (_, i) => display(row[i]));
-}
+const headersFor = (sheetRows, header) => headerColumns(sheetRows, header).names;
+const dataStart = (sheetRows, header) => headerColumns(sheetRows, header).start;
 
 function buildMapping(sheetRows, header, target) {
   const headers = headersFor(sheetRows, header);
   const fields = IMPORT_TARGETS[target].fields;
-  const mapping = autoMap(headers, fields, sheetRows.slice(header + 1, header + 101));
+  const start = dataStart(sheetRows, header);
+  const mapping = autoMap(headers, fields, sheetRows.slice(start, start + 100));
   const learned = learnedFor(target);
   let remembered = 0;
   headers.forEach((header, column) => {
@@ -119,6 +117,23 @@ function guessTarget(fileName, sheetName, headers, allowed) {
     const count = Object.keys(autoMap(headers, IMPORT_TARGETS[key].fields)).length;
     if (count > bestCount) { best = key; bestCount = count; }
   }
+  return best;
+}
+
+// In a workbook with many sheets (a summary first, the data later), open the
+// sheet whose columns best match what can be imported; more rows breaks a tie.
+function bestSheet(book, targets) {
+  let best = Math.max(0, book.findIndex(sheet => sheet.rows.length > 1));
+  let bestScore = -1;
+  book.forEach((sheet, index) => {
+    if (sheet.rows.length < 2) return;
+    const header = guessHeaderRow(sheet.rows);
+    const { names, start } = headerColumns(sheet.rows, header);
+    const samples = sheet.rows.slice(start, start + 50);
+    const matched = Math.max(0, ...targets.map(key => Object.keys(autoMap(names, IMPORT_TARGETS[key].fields, samples)).length));
+    const score = matched * 1000 + Math.min(sheet.rows.length, 999);
+    if (score > bestScore) { best = index; bestScore = score; }
+  });
   return best;
 }
 
@@ -203,7 +218,8 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
   const rows = sheets[sheetIndex]?.rows || [];
   const headers = useMemo(() => headersFor(rows, headerRow).map((header, i) => header || `Column ${i + 1}`), [rows, headerRow]);
   const { dataRows, skippedRows } = useMemo(() => {
-    const all = rows.slice(headerRow + 1).map((row, i) => ({ row: row || [], line: headerRow + i + 2 })).filter(({ row }) => row.some(cell => cell != null && cell !== ''));
+    const start = dataStart(rows, headerRow);
+    const all = rows.slice(start).map((row, i) => ({ row: row || [], line: start + i + 1 })).filter(({ row }) => row.some(cell => cell != null && cell !== ''));
     const kept = all.filter(({ row }) => !isFillerRow(row));
     return { dataRows: kept, skippedRows: all.length - kept.length };
   }, [rows, headerRow]);
@@ -245,7 +261,7 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
     setReading(true);
     try {
       const book = await readSpreadsheet(picked);
-      const first = Math.max(0, book.findIndex(sheet => sheet.rows.length > 1));
+      const first = bestSheet(book, chosenTarget ? [chosenTarget] : allowedTargets);
       const header = guessHeaderRow(book[first].rows);
       const guessed = chosenTarget || guessTarget(picked.name, book[first].name, headersFor(book[first].rows, header), allowedTargets);
       setFile(picked); setSheets(book); setSheetIndex(first); setHeaderRow(header); setTarget(guessed);
@@ -262,16 +278,21 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
     if (!file) return [];
     const seen = new Set();
     const columnOf = key => Object.keys(mapping).find(col => mapping[col] === key);
-    const required = schema.fields.filter(field => field.required && columnOf(field.key) != null);
+    // Split amount columns (Cash in / Cash out, Cash / Bank, Given / Spent…) stand in for Amount.
+    const parts = schema.fields.filter(field => field.part && columnOf(field.key) != null);
+    const byParts = parts.length > 0 && columnOf('amount') == null;
+    const required = schema.fields.filter(field => field.required && columnOf(field.key) != null && !(byParts && field.key === 'amount'));
     const lastDate = {};
     const labelOf = key => schema.fields.find(field => field.key === key)?.label || key;
     return dataRows.map(({ row, line }) => {
       // A line without any of the required values is a heading, note or spacer line.
-      if (required.length && required.every(field => isBlankish(row[Number(columnOf(field.key))]))) return { line, skip: true };
+      if (required.length && required.every(field => isBlankish(row[Number(columnOf(field.key))]))
+        && (!byParts || parts.every(field => isBlankish(row[Number(columnOf(field.key))])))) return { line, skip: true };
       const record = {};
       const fromSheet = new Set();
       const errors = [];
       const warnings = [];
+      const unknown = {}; // strict choices the sheet had another word for: { key: [text, warning] }
       for (const field of schema.fields) {
         const column = columnOf(field.key);
         let raw = column != null ? row[Number(column)] : null;
@@ -295,11 +316,32 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
         const { value, warning, error } = normalizeValue(field, raw);
         if (error) errors.push(error);
         if (warning) warnings.push(warning);
+        if (warning && field.type === 'select' && field.strict) unknown[field.key] = [String(raw).trim(), warning];
         if (field.type === 'date' && value) lastDate[field.key] = value;
         if (value != null && value !== '') fromSheet.add(field.key);
         const finalValue = value ?? field.default ?? null;
         if (finalValue != null && finalValue !== '') record[field.key] = finalValue;
-        else if (field.required && !error) errors.push(`${field.label} is empty`);
+        else if (field.required && !error && !(byParts && field.key === 'amount')) errors.push(`${field.label} is empty`);
+      }
+      if (byParts) {
+        const filledParts = parts.filter(field => Number(record[field.key]) > 0);
+        if (!filledParts.length) { if (!errors.some(text => parts.some(field => text.startsWith(field.label)))) errors.push(`No amount: ${parts.map(field => field.label).join(' and ')} are empty`); }
+        else if (filledParts.length > 1) errors.push(`Both ${filledParts.map(field => field.label).join(' and ')} have an amount: put them on separate rows`);
+        else {
+          const [part] = filledParts;
+          record.amount = Number(record[part.key]);
+          // The column says what the money was (Receipt or Payment, Cash or Bank…) unless the sheet has its own column for it.
+          for (const [key, value] of Object.entries(part.part)) {
+            if (fromSheet.has(key) && !unknown[key]) continue;
+            record[key] = value;
+            // A Type column with its own words ("Customer receipt") keeps them as the reference type.
+            if (unknown[key]) {
+              warnings.splice(warnings.indexOf(unknown[key][1]), 1);
+              if (key === 'type' && schema.fields.some(field => field.key === 'reference_type') && !fromSheet.has('reference_type')) record.reference_type = unknown[key][0];
+            }
+          }
+        }
+        for (const field of parts) delete record[field.key];
       }
       if (target === 'machines' && !record.name && !record.brand && !record.model && !record.serial_no) errors.push('Needs at least a machine name, manufacturer, model or serial number');
 
@@ -343,8 +385,15 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
     warnings: prepared.filter(row => row.action !== 'error' && row.warnings.length).length,
   };
   const mappedFields = schema.fields.filter(field => Object.values(mapping).includes(field.key));
+  // In the check table, split amount columns show as the one Amount they become, with what they mean.
+  const partKeys = [...new Set(schema.fields.filter(field => field.part && Object.values(mapping).includes(field.key)).flatMap(field => Object.keys(field.part)))];
+  const checkFields = partKeys.length && !Object.values(mapping).includes('amount')
+    ? [...mappedFields.filter(field => !field.part && !partKeys.includes(field.key)),
+      ...schema.fields.filter(field => field.key === 'amount' || partKeys.includes(field.key)).map(field => (field.key === 'movement' ? { ...field, label: 'What happened' } : field))]
+    : mappedFields;
   const dateField = schema.fields.find(field => field.type === 'date' && field.required);
-  const missingRequired = schema.fields.filter(field => field.required && !field.default && !Object.values(mapping).includes(field.key) && !(field === dateField && fallbackDate));
+  const partsMapped = schema.fields.some(field => field.part && Object.values(mapping).includes(field.key));
+  const missingRequired = schema.fields.filter(field => field.required && !field.default && !Object.values(mapping).includes(field.key) && !(field === dateField && fallbackDate) && !(field.key === 'amount' && partsMapped));
   const checking = lookups.isFetching || existing.isFetching;
   const work = counts.create + counts.update;
 
@@ -537,7 +586,7 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
     || (show === 'skipped' && row.action === 'skip'));
   const preview = shownRows.slice(0, PREVIEW_LIMIT);
   const rawPreview = dataRows.slice(0, 15);
-  const usedColumns = headers.map((_, i) => i).filter(i => rows.slice(headerRow, headerRow + 60).some(row => row?.[i] != null && row[i] !== ''));
+  const usedColumns = headers.map((_, i) => i).filter(i => rows.slice(headerRow, dataStart(rows, headerRow) + 60).some(row => row?.[i] != null && row[i] !== ''));
   const current = missingRequired.length ? 3 : work ? 5 : 4;
   return <>
     <StepBar current={current} reachable={[1, 2, 3, 4, 5]} />
@@ -602,7 +651,7 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
           <input type="date" value={fallbackDate} onChange={event => setFallbackDate(event.target.value)} />
         </label>
       </div>}
-      {missingRequired.length > 0 && <p className="ins-error">Match a column to {missingRequired.map(field => field.label).join(', ')}: {missingRequired.length === 1 ? 'it is' : 'they are'} required{missingRequired.includes(dateField) ? `, or enter a ${dateField.label.toLowerCase()} above to use for every row` : ''}.</p>}
+      {missingRequired.length > 0 && <p className="ins-error">Match a column to {missingRequired.map(field => field.label + (field.key === 'amount' && schema.fields.some(item => item.part) ? ` (or to ${schema.fields.filter(item => item.part).map(item => item.label).join(' / ')})` : '')).join(', ')}: {missingRequired.length === 1 ? 'it is' : 'they are'} required{missingRequired.includes(dateField) ? `, or enter a ${dateField.label.toLowerCase()} above to use for every row` : ''}.</p>}
       <p className="ins-hint">Fields marked * are required. Your column choices are remembered for the next file with the same headings.</p>
     </section>
 
@@ -620,7 +669,7 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
           <button key={key} type="button" className={`ins-btn ${show === key ? 'primary' : ''}`} aria-pressed={show === key} onClick={() => setShow(key)}>{label} · {n.toLocaleString('en-US')}</button>)}
       </div>
       {mappedFields.length > 0 && <div className="ins-table-wrap di-preview" style={{ marginTop: 12 }}><table className="ins-table">
-        <thead><tr><th>Row</th><th>Check</th>{mappedFields.map(field => <th key={field.key}>{field.label}</th>)}</tr></thead>
+        <thead><tr><th>Row</th><th>Check</th>{checkFields.map(field => <th key={field.key}>{field.label}</th>)}</tr></thead>
         <tbody>{preview.map(row => {
           const state = row.action === 'error' ? 'error' : row.action === 'skip' ? 'dup' : row.action === 'update' ? 'update' : row.warnings.length ? 'warn' : 'ok';
           const messages = [
@@ -633,7 +682,7 @@ function ExcelImport({ initialTarget, isAdmin, notify }) {
             <td data-label="Check" className="di-check">{state === 'ok'
               ? <span className="di-ok"><CheckCircle2 size={15} />Ready</span>
               : messages.map(([kind, text]) => <span key={text} className={`di-msg di-msg-${kind}`}>{kind === 'update' ? <PencilLine size={14} /> : <AlertTriangle size={14} />}{text}</span>)}</td>
-            {mappedFields.map(field => <td key={field.key} data-label={field.label}>{field.type === 'lookup' ? (row.record[field.key] ? '✓ matched' : '') : display(row.record[field.key])}</td>)}
+            {checkFields.map(field => <td key={field.key} data-label={field.label}>{field.type === 'lookup' ? (row.record[field.key] ? '✓ matched' : '') : display(row.record[field.key])}</td>)}
           </tr>;
         })}</tbody>
       </table></div>}

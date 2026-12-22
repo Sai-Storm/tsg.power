@@ -11,6 +11,9 @@ import { serialToIsoDate } from './sheetReader.js';
 // extra: a value used by the import but not stored as a column of its own.
 // help / example: shown in the template's "How to fill" sheet and on the import page.
 // keep: columns stored even though the normal forms do not write them (old numbers).
+// part: one of several amount columns that stand in for Amount (Cash in / Cash out,
+//   Cash / Bank, Given / Spent…). A row fills one of them; the part's values
+//   (type, method, movement) are used unless the sheet has its own column for them.
 
 const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 
@@ -204,6 +207,9 @@ export const IMPORT_TARGETS = {
       f('date', 'Transaction date', 'date', { required: true, synonyms: [...new Set(['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on', 'txn date', 'value date'])] }),
       f('type', 'Type', 'select', { options: ['Receipt', 'Payment', 'Transfer'], default: 'Payment', strict: true, synonyms: ['type', 'in out', 'transaction type', 'dr cr'] }),
       f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk'] }),
+      f('cash_in', 'Cash in', 'number', { extra: true, part: { type: 'Receipt' }, synonyms: ['cash in', 'in', 'money in', 'receipt', 'receipts', 'received', 'amount received', 'debit', 'dr', 'deposit', 'deposits', 'income', 'inflow'],
+        help: 'Use Cash in and Cash out instead of Amount when the sheet has two money columns. Each row fills one of them.' }),
+      f('cash_out', 'Cash out', 'number', { extra: true, part: { type: 'Payment' }, synonyms: ['cash out', 'out', 'money out', 'payment', 'payments', 'paid', 'amount paid', 'credit', 'cr', 'withdrawal', 'withdrawals', 'expense', 'expenses', 'outflow'] }),
       f('counterparty', 'Received from / paid to', 'text', { synonyms: ['party', 'payee', 'payer', 'customer', 'supplier', 'received from', 'paid to', 'name'] }),
       f('account', 'Cash / bank account', 'text', { default: 'Cash', synonyms: ['account', 'cash account'] }),
       f('method', 'Payment method', 'select', { options: ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'], default: 'Cash', synonyms: ['method', 'mode', 'payment mode'] }),
@@ -221,6 +227,9 @@ export const IMPORT_TARGETS = {
     fields: [
       f('date', 'Date received', 'date', { required: true, synonyms: ['date', 'day', 'dated', 'dt', 'receipt date', 'received on', 'received date', 'payment date', 'paid on', 'collection date', 'entry date', 'transaction date', 'value date', 'invoice date'] }),
       f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'received', 'amount received', 'income', 'cash in', 'credit', 'collected', 'value', 'total', 'amount mmk'] }),
+      f('amount_cash', 'Received in cash', 'number', { extra: true, part: { method: 'Cash' }, synonyms: ['cash', 'in cash', 'cash amount', 'cash received', 'amount received cash', 'received cash', 'income cash', 'amount cash'],
+        help: 'Use Received in cash and Received in bank instead of Amount when the sheet has a column for each. Each row fills one of them.' }),
+      f('amount_bank', 'Received in bank', 'number', { extra: true, part: { method: 'Bank Transfer' }, synonyms: ['bank', 'in bank', 'bank amount', 'bank received', 'amount received bank', 'received bank', 'income bank', 'amount bank', 'bank transfer', 'transfer'] }),
       f('counterparty', 'Received from', 'text', { synonyms: ['customer', 'customer name', 'client', 'party', 'payer', 'received from', 'name'] }),
       f('reference_type', 'Income type', 'text', { default: 'Income (old data)', synonyms: ['income type', 'category', 'type', 'head', 'account head', 'nature'], help: 'For example Customer receipt, Service income, Rental income. Empty = Income (old data).', example: 'Customer receipt' }),
       f('method', 'Payment method', 'select', { options: ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'], default: 'Cash', synonyms: ['method', 'mode', 'payment mode', 'payment method'] }),
@@ -240,7 +249,11 @@ export const IMPORT_TARGETS = {
       f('movement', 'What happened', 'select', { extra: true, options: ['Given to staff', 'Returned by staff', 'Spent (voucher repaid)'], default: 'Spent (voucher repaid)', strict: true,
         synonyms: ['movement', 'type', 'transaction type', 'in out', 'what happened', 'entry type'], help: 'Given to staff, Returned by staff, or Spent (voucher repaid). Empty = Spent.' }),
       f('counterparty', 'Staff member', 'text', { required: true, synonyms: ['staff', 'staff name', 'employee', 'name', 'given to', 'holder', 'person'] }),
-      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk', 'spent', 'given', 'cost'] }),
+      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk', 'cost'] }),
+      f('amount_given', 'Given to staff', 'number', { extra: true, part: { movement: 'Given to staff' }, synonyms: ['given', 'given to staff', 'cash given', 'issued', 'float', 'received from office', 'received', 'cash received', 'top up', 'topup', 'in'],
+        help: 'Use Given to staff, Returned by staff and Spent instead of Amount when the sheet has a column for each. Each row fills one of them.' }),
+      f('amount_returned', 'Returned by staff', 'number', { extra: true, part: { movement: 'Returned by staff' }, synonyms: ['returned', 'return', 'refund', 'given back', 'cash returned', 'balance returned'] }),
+      f('amount_spent', 'Spent', 'number', { extra: true, part: { movement: 'Spent (voucher repaid)' }, synonyms: ['spent', 'amount spent', 'expense', 'expenses', 'paid', 'used', 'out', 'payment'] }),
       f('expense_type', 'Expense type', 'text', { extra: true, synonyms: ['expense type', 'category', 'expense', 'head', 'item', 'spent on'], help: 'For spending: Fuel, Parts, Food, Transport… Empty = Other.', example: 'Fuel' }),
       f('method', 'Payment method', 'select', { options: ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'], default: 'Cash', synonyms: ['method', 'mode', 'payment mode'] }),
       f('bank_id', 'Bank name', 'lookup', { lookup: 'banks', synonyms: ['bank', 'bank name', 'bank account'], help: 'The bank as it is named in Settings → Company → Bank accounts. Empty = cash.' }),
@@ -313,7 +326,12 @@ export function autoMap(headers, fields, samples = []) {
   headers.forEach((header, column) => {
     const h = normalizeKey(header);
     if (!h) return;
+    // What the column holds: amounts do not go into a name field, nor words into an amount.
+    const values = samples.map(row => row?.[column]).filter(value => value != null && value !== '');
+    const numeric = values.length ? values.filter(value => toNumber(value) != null).length / values.length : null;
     for (const field of fields) {
+      if (numeric != null && values.length >= 2 && field.type === 'number' && numeric < 0.5) continue;
+      if (numeric != null && values.length >= 2 && field.type === 'lookup' && numeric >= 0.8 && !/number|serial|sku|code/i.test(field.label)) continue;
       const candidates = [field.key.replace(/_id$/, '').replace(/_/g, ' '), field.label, ...(field.synonyms || [])].map(normalizeKey);
       let score = 0;
       for (const c of candidates) {
