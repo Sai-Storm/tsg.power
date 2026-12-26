@@ -12,7 +12,6 @@ import { AskHost } from './components/AskDialog.jsx';
 import { refreshCompany, setCompanyLoader } from './lib/company.js';
 import { setPreviewHost } from './lib/filePreview.js';
 import { LoadingPercent, PercentSpinner } from './components/LoadingPercent.jsx';
-import LanguageSwitch from './components/LanguageSwitch.jsx';
 import NavMenu from './components/NavMenu.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
@@ -23,7 +22,6 @@ import { initialUser, oauthErrorFromUrl } from './lib/session.js';
 import { isAdminRole, isFinanceRole } from './lib/roles.js';
 import { useSchemaCheck, useUnreadCount } from './lib/useAppStatus.js';
 import { useScrollReveal } from './lib/useScrollReveal.js';
-import { shownText } from './lib/language.js';
 import { useBellRing } from './lib/bell.js';
 import { startFloatLabels } from './lib/floatLabels.js';
 import { startMotion, switchThemeFrom } from './lib/motion.js';
@@ -243,7 +241,7 @@ export default function App() {
   const isAdmin = isAdminRole(user.role);
   const isFinance = isFinanceRole(user.role);
   const currentPage = (navigation.find(item => item.path === location.pathname && item.roles?.includes(user.role)) || navigation.find(item => item.path === location.pathname))?.label || PAGE_TITLES[location.pathname] || (location.pathname.startsWith('/historical-records') ? 'Historical records' : 'Dashboard');
-  const matchingModules = navigation.filter(item => item.path && item.roles?.includes(user.role) && `${item.label} ${shownText(item.label)}`.toLowerCase().includes(globalSearch.trim().toLowerCase())).slice(0, 6);
+  const matchingModules = navigation.filter(item => item.path && item.roles?.includes(user.role) && item.label.toLowerCase().includes(globalSearch.trim().toLowerCase())).slice(0, 6);
   const financeOnly = element => (isFinance ? element : <Navigate to="/" replace />);
   const adminOnly = element => (isAdmin ? element : <Navigate to="/" replace />);
   const unreadLabel = unread > 99 ? '99+' : String(unread);
@@ -289,7 +287,6 @@ export default function App() {
         <div className="topbar-right">
           <div className="today-label"><span className="today-dot" />System operational</div>
           <Link to="/notifications" className={`top-icon bell-icon${bellRinging ? ' ringing' : ''}${unread > 0 ? ' has-unread' : ''}`} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Bell size={19} />{unread > 0 && <i className="top-count">{unreadLabel}</i>}</Link>
-          <LanguageSwitch onError={message => notify(message, 'error')} />
           <button className="top-icon theme-toggle" onClick={event => {
             const next = theme === 'dark' ? 'light' : 'dark';
             switchThemeFrom(event.currentTarget, () => { document.documentElement.dataset.theme = next; setTheme(next); });

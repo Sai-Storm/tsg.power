@@ -172,8 +172,8 @@ function ExcelPreview({ item, notify, onClose }) {
   return <PreviewWindow title={item.title} icon={FileSpreadsheet} onDownload={download} onClose={onClose}
     note={sheet.rows.length > MAX_ROWS ? `Showing the first ${MAX_ROWS} of ${sheet.rows.length.toLocaleString('en-US')} rows. The downloaded file has all of them.` : null}>
     <div className="preview-sheet" tabIndex={0} aria-label={sheet.name}>
-      {sheet.title && <h3 translate="no">{sheet.title}</h3>}
-      {sheet.subtitle && <p translate="no">{sheet.subtitle}</p>}
+      {sheet.title && <h3>{sheet.title}</h3>}
+      {sheet.subtitle && <p>{sheet.subtitle}</p>}
       {picks.length > 0 && <div className="preview-picks" data-no-float role="group" aria-label="Choose what to show">
         {picks.map(({ column, header, options }) => <label key={column}><span>{header}</span>
           <select value={picked[column] || ''} onChange={event => setPicked(old => ({ ...old, [column]: event.target.value }))} aria-label={header}>
@@ -181,7 +181,7 @@ function ExcelPreview({ item, notify, onClose }) {
           </select></label>)}
         <span className="preview-pick-count">{sheet.rows.length.toLocaleString('en-US')} {sheet.rows.length === 1 ? 'entry' : 'entries'}</span>
       </div>}
-      <table translate="no">
+      <table>
         <thead><tr>{sheet.columns.map((column, i) => <th key={i}>{column.header}</th>)}</tr></thead>
         <tbody>
           {view.rows.map((row, r) => <tr key={r}>{row.map((value, i) => <td key={i} className={kind(i) || (String(value).length <= 10 ? 'short' : undefined)}>{value}</td>)}</tr>)}
@@ -190,7 +190,7 @@ function ExcelPreview({ item, notify, onClose }) {
         {view.totals && <tfoot><tr>{view.totals.map((value, i) => <td key={i} className={i ? kind(i) : undefined}>{value}</td>)}</tr></tfoot>}
       </table>
     </div>
-    {item.sheets.length > 1 && <div className="preview-tabs" translate="no" role="tablist" aria-label="Sheets">
+    {item.sheets.length > 1 && <div className="preview-tabs" role="tablist" aria-label="Sheets">
       {item.sheets.map((each, i) => <button key={i} type="button" role="tab" aria-selected={i === index} className={i === index ? 'active' : ''} onClick={() => openSheet(i)}>{each.name}</button>)}
     </div>}
   </PreviewWindow>;
