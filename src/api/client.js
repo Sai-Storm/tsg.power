@@ -1,6 +1,7 @@
 import { supabase, requireSupabase } from './supabase.js';
 import { signInWithPassword } from './auth.js';
 import { BIRTHDAY_SETTING_KEYS, birthdaySettingsFrom, birthdaySettingsToValues } from '../lib/birthdaySettings.js';
+import { listColumns } from '../lib/exportColumns.js';
 import { humanizeKey, printableValue } from '../lib/format.js';
 import { DROPDOWN_KEYS } from '../lib/dropdownLists.js';
 import { COMPANY_SETTING_KEYS, applyCompany, companyFromSettings, companyToSettings, refreshCompany } from '../lib/company.js';
@@ -174,16 +175,9 @@ const PRINT_COLUMNS = {
 };
 
 // Excel exports carry every business field (the PDF list above stays short to fit the page).
+// Lists that also have a blank sheet for old data are in lib/exportColumns.js.
 const EXCEL_COLUMNS = {
-  jobs: ['number', 'job_date', 'customer_name', 'customer_phone', 'title', 'status', 'site_location', 'machine_code', 'machine_label', 'quotation_number', 'team_leader_name', 'assigned_to_name', 'supporting_staff', 'vehicle_label', 'planned_start_date', 'planned_end_date', 'job_amount', 'service_charge', 'travel_fee', 'additional_charges', 'payment_terms'],
-  'service-reports': ['report', 'job_order', 'customer', 'service_date', 'delivered', 'prepared_by', 'customer_representative', 'customer_acceptance', 'status'],
   'material-requests': ['request', 'job_order', 'job_title', 'requested_by', 'date', 'items_display', 'status'],
-  expenses: ['reference', 'job_order', 'type', 'category', 'employee_source', 'date', 'amount', 'status', 'description', 'historical'],
-  invoices: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
-  income: ['number', 'job_order', 'customer', 'issued', 'due_date', 'invoice_amount', 'received', 'outstanding', 'status', 'payment_terms', 'po_number', 'attention'],
-  'cash-entries': ['number', 'type', 'date', 'account', 'method', 'bank_name', 'source_id', 'reference_type', 'job_order', 'team_leader_name', 'counterparty', 'amount', 'status', 'description', 'remarks', 'historical'],
-  'petty-cash-claims': ['number', 'job_number', 'staff_name', 'claim_date', 'job_purpose', 'expense_type', 'description', 'amount', 'status'],
-  staff: ['staff_member', 'short_name', 'employee_id', 'designation', 'phone', 'email', 'join_date', 'date_of_birth', 'age', 'blood_group', 'emergency_contact', 'national_id', 'active_jobs', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
   salaries: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
   accounts: ['user', 'short_name', 'username', 'email', 'phone', 'role', 'last_login', 'created', 'status'],
@@ -872,13 +866,15 @@ export async function exportModule(module, format, filters = {}) {
     const { downloadXlsx, guessColumnType } = await import('../excel.js');
     const title = (reportId || resource).replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
     const stamp = new Date().toLocaleString();
-    const sheetOf = (name, sheetTitle, keys, list, extra = []) => {
-      const headers = [...keys.map(humanizeKey), ...extra.map(([header]) => header)];
-      const values = list.map(row => [...keys.map(key => printableValue(row[key])), ...extra.map(([, value]) => value(row))]);
+    // Lists that have a blank sheet for old data use its column names and order.
+    const sheetOf = (name, sheetTitle, source, list, extra = []) => {
+      const own = listColumns(source, list) || printKeys(list, source, EXCEL_COLUMNS).map(key => ({ header: humanizeKey(key), value: row => row[key] }));
+      const shown = [...own.map(column => ({ ...column, value: row => printableValue(column.value(row)) })), ...extra.map(([header, value]) => ({ header, value }))];
+      const values = list.map(row => shown.map(column => column.value(row)));
       return {
         name, title: `TSG Power Engineering · ${sheetTitle}`,
         subtitle: `Exported ${stamp} · ${list.length} record${list.length === 1 ? '' : 's'}`,
-        columns: headers.map((header, index) => ({ header, type: guessColumnType(header, values.map(row => row[index])) })),
+        columns: shown.map(({ header, type }, index) => ({ header, type: type || guessColumnType(header, values.map(row => row[index])) })),
         rows: values,
       };
     };
@@ -896,15 +892,11 @@ export async function exportModule(module, format, filters = {}) {
         ['Petty cash claims', job => sum(of('Petty cash claims', job).filter(row => row.status !== 'Rejected'), 'amount')],
         ['Service reports', job => of('Service reports', job).length],
       ];
-      const linkedSheets = related.filter(item => item.rows.length).map(item => {
-        const keys = printKeys(item.rows, item.resource, EXCEL_COLUMNS);
-        const ordered = ['job_order', ...keys.filter(key => key !== 'job_order')].filter(key => key in item.rows[0]);
-        return sheetOf(item.name, `${item.name} linked to these job orders`, ordered, item.rows);
-      });
-      downloadXlsx(fileName, [sheetOf(title, title, printKeys(rows, resource, EXCEL_COLUMNS), rows, totals), ...linkedSheets]);
+      const linkedSheets = related.filter(item => item.rows.length).map(item => sheetOf(item.name, `${item.name} linked to these job orders`, item.resource, item.rows));
+      downloadXlsx(fileName, [sheetOf(title, title, resource, rows, totals), ...linkedSheets]);
       return;
     }
-    downloadXlsx(fileName, [sheetOf(title, title, printKeys(rows, resource, EXCEL_COLUMNS), rows)]);
+    downloadXlsx(fileName, [sheetOf(title, title, resource, rows)]);
     return;
   }
   downloadCsv(rows, `${reportId || resource}.csv`);
@@ -982,9 +974,14 @@ export async function listImportBatches() {
 
 // Historical records: old transactions typed or pasted per module (income,
 // cash-bank, expenses, petty-cash), saved together as one undoable batch.
-export const saveHistoricalRecords = (module, payload, checkOnly = false) => rpc('save_historical_records', { p_module: module, p_payload: payload, p_check_only: checkOnly });
+// An older database would drop the bank / slip reference and the bank of an expense without saying so.
+const OLD_DATA_SCHEMA = '20261231960000';
+async function requireOldDataColumns() {
+  if (String(await rpc('schema_version') || '') < OLD_DATA_SCHEMA) throw new Error('The database needs its latest update before old records can be saved. Ask the admin to run the newest file in supabase/migrations.');
+}
+export const saveHistoricalRecords = async (module, payload, checkOnly = false) => (await requireOldDataColumns(), rpc('save_historical_records', { p_module: module, p_payload: payload, p_check_only: checkOnly }));
 export const historicalRecords = module => rpc('historical_records', { p_module: module });
-export const updateHistoricalRecord = (module, id, row, reason) => rpc('update_historical_record', { p_module: module, p_id: id, p_row: row, p_reason: reason });
+export const updateHistoricalRecord = async (module, id, row, reason) => (await requireOldDataColumns(), rpc('update_historical_record', { p_module: module, p_id: id, p_row: row, p_reason: reason }));
 export const deleteHistoricalRecord = (module, id, reason) => rpc('delete_historical_record', { p_module: module, p_id: id, p_reason: reason });
 export const historicalAudit = (module, limit = 200) => rpc('historical_audit', { p_module: module, p_limit: limit });
 // Historical records of the other modules (job orders, customers…): their saves and rows.

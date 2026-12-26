@@ -1,5 +1,5 @@
 import { resolveArchiveUrl } from '../../api/client.js';
-import { IMPORT_ORDER, isJobLinked, templateGuide, templateHeader } from '../../lib/importSchemas.js';
+import { IMPORT_ORDER, isJobLinked, templateGuide } from '../../lib/importSchemas.js';
 
 export const MAX_FILE_MB = 25;
 export const MODULE_LABELS = {
@@ -26,8 +26,8 @@ export async function openArchived(doc, notify) {
 
 /**
  * The blank Excel sheet of one historical-records module, made from the same
- * columns as its page (config: an entry of HISTORY_MODULES). A "Fill in" sheet with the right column
- * headers (required ones end with *), a "How to fill" sheet that explains every
+ * columns as its page (config: an entry of HISTORY_MODULES). The working Excel files use the same column
+ * names. A "Fill in" sheet with the column names, a "How to fill" sheet that explains every
  * column, and the order to import in so job order numbers and names link up.
  */
 export async function downloadTemplate(target, config) {
@@ -36,13 +36,13 @@ export async function downloadTemplate(target, config) {
   const typeOf = field => (field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text');
   const notes = [
     schema.note,
-    isJobLinked(schema) && 'Job order number links each row to its job order: write it exactly as it is in the ERP.',
-    'Fill in the "Fill in" sheet, copy it with its column names and paste it on the page. Columns marked * are required. Columns you do not need can be left empty or deleted.',
+    isJobLinked(schema) && 'The job order links each row: write its number exactly as it is in the ERP.',
+    `Fill in the "Fill in" sheet, copy it with its column names and paste it on the page. These columns must be filled in: ${schema.fields.filter(field => field.required).map(field => field.label).join(', ')}. Columns you do not need can be left empty or deleted.`,
   ].filter(Boolean).join(' ');
   downloadXlsx(`${target}-old-records`, [
     {
       name: 'Fill in',
-      columns: schema.fields.map(field => ({ header: templateHeader(field), type: typeOf(field) })),
+      columns: schema.fields.map(field => ({ header: field.label, type: typeOf(field) })),
       rows: [],
     },
     {

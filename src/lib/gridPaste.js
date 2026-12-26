@@ -29,6 +29,8 @@ export function parseTsv(text) {
 }
 
 const isValue = cell => toNumber(cell) != null || toIsoDate(cell) != null;
+// "Opening balance" and "Closing balance" lines of a cash book have no date.
+const BALANCE = /^(opening|closing)\s+(cash\s+)?balance$|^balance\s+(b\/?f|c\/?f|(brought|carried)\s+forward)$/i;
 const TOTAL = /^((grand|sub|monthly|net)[\s-]*)?totals?(\s*(amount|for|of|in)\b.*)?[\s:.=]*$/i;
 
 // "No" / "Sr" columns that only count the lines 1, 2, 3 are not a reference.
@@ -137,12 +139,14 @@ export function parseGrid(text, fields, { order = fields, startCol = 0, header, 
 
   const columns = Array.from({ length: width }, (_, column) => all.find(field => field.key === mapping[column]) || null);
   const dateColumn = columns.findIndex(field => field?.type === 'date' && field.required);
+  const book = !all.some(field => field.type === 'entry');
   let removed = 0;
   body = body.filter(line => {
     if (line.every(isBlank)) return !hasHeader;   // a gap in a plain block keeps its place
     const repeated = hasHeader && line.every((value, i) => value === (cells[at][i] ?? ''));
     const total = line.some(value => TOTAL.test(value)) && (dateColumn < 0 ? line.every(value => isBlank(value) || TOTAL.test(value) || toNumber(value) != null) : toIsoDate(line[dateColumn]) == null);
-    if (repeated || total) { removed += 1; return false; }
+    const balance = book && dateColumn >= 0 && isBlank(line[dateColumn]) && line.some(value => BALANCE.test(String(value ?? '').trim()));
+    if (repeated || total || balance) { removed += 1; return false; }
     return true;
   });
   columns.forEach((field, column) => {

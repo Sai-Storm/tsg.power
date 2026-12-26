@@ -3,6 +3,9 @@
 // network), so they can be unit tested; the figures come from the database
 // function master_cash_book() and the petty cash lists.
 
+import { historyColumn, historyColumns, historyRow } from './historyFields.js';
+import { IMPORT_TARGETS } from './importSchemas.js';
+
 const num = value => Number(value) || 0;
 
 export function groupSum(rows, keyOf, fields) {
@@ -56,8 +59,8 @@ export function masterDataSheets(book, label) {
   const closing = rows.length ? rows[rows.length - 1].balance : opening;
   const columns = [
     { header: 'Date', type: 'date' }, { header: 'Year', width: 7 }, { header: 'Month', width: 9 },
-    { header: 'Reference no.', width: 17 }, { header: 'Transaction type', width: 22 }, { header: 'Nature', width: 16 }, { header: 'Category', width: 20 },
-    { header: 'Description', width: 34 }, { header: 'Customer / staff', width: 24 }, { header: 'Job order', width: 16 }, { header: 'Job type', width: 18 },
+    { header: 'Reference', width: 17 }, { header: 'Type', width: 22 }, { header: 'Nature', width: 16 }, { header: 'Category', width: 20 },
+    { header: 'Description', width: 34 }, { header: 'Party', width: 24 }, { header: 'Job order', width: 16 }, { header: 'Job type', width: 18 },
     { header: 'Team leader', width: 18 }, { header: 'Payment method', width: 15 }, { header: 'Bank', width: 16 }, { header: 'Bank / slip ref.', width: 16 },
     { header: 'Remarks', width: 24 }, { header: 'Cash in', type: 'number', width: 15 }, { header: 'Cash out', type: 'number', width: 15 },
     { header: 'Net', type: 'number', width: 15 }, { header: 'Balance', type: 'number', width: 15 },
@@ -102,8 +105,8 @@ export function masterDataSheets(book, label) {
       rows: pnl(r => r.job_type || (r.job_order ? 'Job (no type)' : 'Not for a job')), totals: { label: 'Total', columns: [1, 2, 3, 4] } },
     { name: 'By month & bank', title: `By month & bank · ${label}`, table: true, pick: [0, 1],
       subtitle: 'Choose a month and a bank to see their money in and out. In Excel, use the filter buttons on Month and Bank. “Cash” is money without a bank.',
-      columns: [{ header: 'Month', width: 9 }, { header: 'Bank', width: 18 }, { header: 'Date', type: 'date' }, { header: 'Reference no.', width: 17 },
-        { header: 'Transaction type', width: 22 }, { header: 'Nature', width: 16 }, { header: 'Category', width: 20 }, { header: 'Customer / staff', width: 24 },
+      columns: [{ header: 'Month', width: 9 }, { header: 'Bank', width: 18 }, { header: 'Date', type: 'date' }, { header: 'Reference', width: 17 },
+        { header: 'Type', width: 22 }, { header: 'Nature', width: 16 }, { header: 'Category', width: 20 }, { header: 'Party', width: 24 },
         { header: 'Job order', width: 16 }, { header: 'Payment method', width: 15 }, { header: 'Bank / slip ref.', width: 16 }, { header: 'Description', width: 32 },
         { header: 'Cash in', type: 'number', width: 15 }, { header: 'Cash out', type: 'number', width: 15 }, { header: 'Net', type: 'number', width: 15 }],
       rows: rows.map((row, order) => ({ row, order, month: monthKey(row.date), bank: row.bank || 'Cash' }))
@@ -121,23 +124,25 @@ export function masterDataSheets(book, label) {
 export function cashBookSheets(book, label, subtitle = '') {
   const rows = bookLines(book);
   const opening = num(book?.opening);
-  const base = [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Type', width: 22 }, { header: 'Category', width: 20 }, { header: 'Job order', width: 15 },
-    { header: 'Party', width: 24 }, { header: 'Description', width: 32 }, { header: 'Payment method', width: 15 }, { header: 'Bank', width: 15 }, { header: 'Bank / slip ref.', width: 15 }];
-  const line = row => [row.date, row.reference || '', row.type || '', row.category, row.job_order || '', row.party || '', row.description || '', row.method || 'Not recorded', row.bank || '', row.bank_reference || ''];
+  // The columns come from historyFields.js, so they are the same as the blank sheets for old data.
+  const line = (module, row, extra) => historyRow(module, { date: row.date, reference: row.reference || '', category: row.category, income_type: row.category, job: row.job_order || '',
+    party: row.party || '', paid_to: row.party || '', description: row.description || '', method: row.method || 'Not recorded', paid_by: row.method || 'Not recorded',
+    bank: row.bank || '', bank_reference: row.bank_reference || '', ...extra });
   const income = rows.filter(row => row.nature === 'Income');
   const expense = rows.filter(row => row.nature === 'Expense');
   const closing = rows.length ? rows[rows.length - 1].balance : opening;
   const plain = value => Math.round(value).toLocaleString('en-US');
   const note = 'Petty cash given and returned, staff advances and loans are not income or expense: see the Cash book and Master data.';
   return [
-    { name: 'Income', title: `Income · ${label}`, subtitle: subtitle ? `${subtitle} · ${note}` : note, table: true, columns: [...base, { header: 'Amount', type: 'number' }],
-      rows: income.map(row => [...line(row), num(row.debit) - num(row.credit)]), totals: { label: 'Total income', columns: [10] } },
-    { name: 'Expense', title: `Expense · ${label}`, subtitle: subtitle ? `${subtitle} · ${note}` : note, table: true, columns: [...base, { header: 'Amount', type: 'number' }],
-      rows: expense.map(row => [...line(row), num(row.credit) - num(row.debit)]), totals: { label: 'Total expense', columns: [10] } },
+    { name: 'Income', title: `Income · ${label}`, subtitle: subtitle ? `${subtitle} · ${note}` : note, table: true, columns: historyColumns('income'),
+      rows: income.map(row => line('income', row, { amount: num(row.debit) - num(row.credit) })), totals: { label: 'Total income', columns: [historyColumn('income', 'amount')] } },
+    { name: 'Expense', title: `Expense · ${label}`, subtitle: subtitle ? `${subtitle} · ${note}` : note, table: true, columns: historyColumns('expenses'),
+      rows: expense.map(row => line('expenses', row, { amount: num(row.credit) - num(row.debit) })), totals: { label: 'Total expense', columns: [historyColumn('expenses', 'amount')] } },
     { name: 'Cash book', title: `Cash book · ${label}`, subtitle: `Opening balance ${plain(opening)} · Closing balance ${plain(closing)}`,
-      columns: [...base, { header: 'Nature', width: 16 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Balance', type: 'number' }],
-      rows: [['', '', 'Opening balance', '', '', '', '', '', '', '', '', '', '', opening], ...rows.map(row => [...line(row), row.nature, num(row.debit) || '', num(row.credit) || '', row.balance])],
-      totals: { label: 'Total', columns: [11, 12] } },
+      columns: [...historyColumns('cash-bank'), { header: 'Balance', type: 'number' }, { header: 'Type', width: 22 }, { header: 'Nature', width: 16 }],
+      rows: [[...historyRow('cash-bank', { description: 'Opening balance' }), opening, '', ''],
+        ...rows.map(row => [...line('cash-bank', row, { cash_in: num(row.debit) || '', cash_out: num(row.credit) || '' }), row.balance, row.type || '', row.nature])],
+      totals: { label: 'Total', columns: [historyColumn('cash-bank', 'cash_in'), historyColumn('cash-bank', 'cash_out')] } },
   ];
 }
 
@@ -180,7 +185,36 @@ export function pettyCashTotals(floats = [], claims = [], from, to) {
   };
 }
 
-/** Petty cash, its claims, per staff member and spending by expense type. */
+/**
+ * Petty cash book: one line for each time money was given, spent or returned,
+ * with the same columns as the blank sheet for old petty cash.
+ */
+export function pettyCashBookSheet(floats = [], claims = [], from = '', to = '9999-12-31', label = '') {
+  const lines = [
+    ...floats.filter(f => f.status !== 'Cancelled' && between(f.issue_date, from, to)).map(f => ({ order: 0, date: f.issue_date, voucher: (f.import_batch && f.reference) || f.number, entry: f.is_opening ? 'Opening balance' : 'Given',
+      job: f.job_number, staff: f.staff_name, description: f.purpose, method: f.method, bank: f.bank_name, amount: num(f.approved_amount) })),
+    ...claims.filter(c => SPENT.has(c.status) && between(c.claim_date, from, to)).map(c => ({ order: 1, date: c.claim_date, voucher: c.number, entry: 'Spent', expense_type: c.expense_type,
+      job: c.job_number, staff: c.staff_name, description: c.description || c.purpose_other || c.job_purpose, amount: num(c.amount) })),
+    ...floats.filter(f => f.status === 'Closed' && num(f.returned_amount) > 0 && between(f.returned_on, from, to)).map(f => ({ order: 2, date: f.returned_on, voucher: f.number, entry: 'Returned',
+      job: f.job_number, staff: f.staff_name, description: f.close_note, method: f.return_method, amount: num(f.returned_amount) })),
+  ].sort((x, y) => String(x.date).localeCompare(String(y.date)) || x.order - y.order);
+  return { name: 'Petty cash book', title: `Petty cash book · ${label}`, table: true, subtitle: 'Every time petty cash was given, spent (approved claims) and returned. Same columns as the blank sheet for old petty cash.',
+    columns: historyColumns('petty-cash'), rows: lines.map(line => historyRow('petty-cash', line)) };
+}
+
+// Columns only the blank sheet has: they are not known for a list of open invoices.
+const RECEIVABLE_FIELDS = IMPORT_TARGETS.receivables.fields.filter(field => !['payment_terms', 'note'].includes(field.key));
+/** Open invoices, with the same columns as the blank sheet for old unpaid invoices. */
+export function receivablesSheet(receivables = [], subtitle = '') {
+  const value = { old_ref: 'number', job_id: 'job_number', customer_id: 'customer', date: 'date', due_date: 'due_date', original_amount: 'total', received: 'received', total: 'outstanding' };
+  const at = key => RECEIVABLE_FIELDS.findIndex(field => field.key === key);
+  return { name: 'Receivables', title: 'Accounts receivable (open invoices)', subtitle, table: true,
+    columns: [...RECEIVABLE_FIELDS.map(field => ({ header: field.label, ...(field.type === 'number' || field.type === 'date' ? { type: field.type } : { width: field.key === 'customer_id' ? 28 : 16 }) })), { header: 'Days overdue', type: 'number', width: 13 }],
+    rows: receivables.map(item => [...RECEIVABLE_FIELDS.map(field => (field.type === 'number' ? num(item[value[field.key]]) : item[value[field.key]] || '')), num(item.days_overdue)]),
+    totals: { label: 'Total', columns: [at('original_amount'), at('received'), at('total')] } };
+}
+
+/** Petty cash book, petty cash, its claims, per staff member and spending by expense type. */
 export function pettyCashSheets(floats = [], claims = [], from, to, label) {
   const scope = pettyCashInPeriod(floats, claims, from, to);
   const spentOf = f => num(f.submitted) + num(f.approved_unpaid) + num(f.repaid);
@@ -208,6 +242,7 @@ export function pettyCashSheets(floats = [], claims = [], from, to, label) {
   }
   const money = header => ({ header, type: 'number' });
   return [
+    pettyCashBookSheet(floats, claims, from, to, label),
     { name: 'Petty cash', title: `Petty cash · ${label}`, table: true,
       subtitle: 'Given in the period, returned in the period, or still open. In hand = given − claimed and not yet repaid. To return = what the staff member hands back at sign-off.',
       columns: [{ header: 'Petty cash no.', width: 17 }, { header: 'Staff', width: 22 }, { header: 'Issue date', type: 'date' }, { header: 'Month', width: 9 },

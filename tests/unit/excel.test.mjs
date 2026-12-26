@@ -76,7 +76,7 @@ test('master data: one flat table with nature, category, month and running balan
   const [master, byCategory, byType] = sheets;
   assert.equal(master.table, true, 'an Excel table (filters, PivotTable source)');
   assert.equal(master.rows.length, 3, 'no opening row inside the data: it is in the subtitle');
-  assert.deepEqual(master.columns.map(c => c.header).slice(0, 7), ['Date', 'Year', 'Month', 'Reference no.', 'Transaction type', 'Nature', 'Category']);
+  assert.deepEqual(master.columns.map(c => c.header).slice(0, 7), ['Date', 'Year', 'Month', 'Reference', 'Type', 'Nature', 'Category']);
   assert.deepEqual(master.rows.map(r => r[19]), [1000000, 4000000, 3700000], 'balance = opening + cash in - cash out');
   assert.deepEqual(master.rows[1].slice(0, 7), ['2026-11-10', '2026', '2026-11', 'OR-TA-Nov-001', 'Invoice payment', 'Income', 'Invoice payment']);
   assert.deepEqual(master.rows[0].slice(5, 7), ['Staff advance', 'Staff advance'], 'an advance is not an expense');
@@ -112,15 +112,15 @@ test('nature and category: petty cash floats are not income or expense, claims a
 
 test('income and expense hold profit and loss lines; the cash book holds every line', () => {
   const [income, expense, cash] = cashBookSheets(book, 'November 2026', 'sub');
-  assert.deepEqual(income.columns.map(c => c.header).slice(7, 11), ['Payment method', 'Bank', 'Bank / slip ref.', 'Amount']);
-  assert.deepEqual(income.rows, [['2026-11-10', 'OR-TA-Nov-001', 'Invoice payment', 'Invoice payment', '', 'ACME', 'TI-TA-Nov-001', 'Bank Transfer', 'KBZ', 'SLIP-77', 3000000]]);
+  assert.deepEqual(income.columns.map(c => c.header), ['Date', 'Reference', 'Category', 'Job order', 'Party', 'Description', 'Payment method', 'Bank', 'Bank / slip ref.', 'Amount']);
+  assert.deepEqual(income.rows, [['2026-11-10', 'OR-TA-Nov-001', 'Invoice payment', '', 'ACME', 'TI-TA-Nov-001', 'Bank Transfer', 'KBZ', 'SLIP-77', 3000000]]);
   assert.equal(expense.rows.length, 0, 'advances are money moved to staff, not expense');
   assert.equal(income.table && expense.table, true);
-  assert.equal(cash.rows[0][13], 2000000, 'opening balance');
-  assert.deepEqual(cash.rows.slice(1).map(r => [r[10], r[13]]), [['Staff advance', 1000000], ['Income', 4000000], ['Staff advance', 3700000]]);
+  assert.equal(cash.rows[0][11], 2000000, 'opening balance');
+  assert.deepEqual(cash.rows.slice(1).map(r => [r[13], r[11]]), [['Staff advance', 1000000], ['Income', 4000000], ['Staff advance', 3700000]]);
   assert.match(cash.subtitle, /Opening balance 2,000,000 · Closing balance 3,700,000/);
   const [noMethod] = cashBookSheets({ opening: 0, rows: [{ date: '2026-11-01', type: 'Other income', debit: 5 }] }, 'x');
-  assert.equal(noMethod.rows[0][7], 'Not recorded');
+  assert.equal(noMethod.rows[0][6], 'Not recorded');
 });
 
 test('master data with no transactions keeps the opening balance', () => {
@@ -160,7 +160,7 @@ test('petty cash figures for a period', () => {
 });
 
 test('petty cash sheets: floats, claims, per staff and spending by type', () => {
-  const [pc, pcc, byStaff, spending] = pettyCashSheets(floats, claims, '2026-12-01', '2026-12-31', 'December 2026');
+  const [, pc, pcc, byStaff, spending] = pettyCashSheets(floats, claims, '2026-12-01', '2026-12-31', 'December 2026');
   assert.deepEqual([pc.name, pcc.name, byStaff.name, spending.name], ['Petty cash', 'Petty cash claims', 'Petty cash by staff', 'Petty cash spending']);
   assert.equal(pc.table && pcc.table, true);
   assert.deepEqual(pc.rows[0].slice(0, 7), ['PC-1', 'Ko Aung', '2026-12-01', '2026-12', 'Site', 'TSG-1', 3000000]);
@@ -231,7 +231,7 @@ test('full month workbook (summary, master data, petty cash) writes and reads ba
     ...pettyCashSheets(floats, claims, '2026-11-01', '2026-11-30', 'November 2026')];
   const files = await unzip(buildXlsx(sheets));
   assert.deepEqual(sheetNames(files), ['Summary', 'Master data', 'Income', 'Expense', 'Cash book', 'By category', 'By type', 'By job order', 'By job type', 'By month & bank',
-    'Petty cash', 'Petty cash claims', 'Petty cash by staff', 'Petty cash spending']);
+    'Petty cash book', 'Petty cash', 'Petty cash claims', 'Petty cash by staff', 'Petty cash spending']);
   const summary = cells(files['xl/worksheets/sheet1.xml']);
   assert.equal(summary.A3, 'Item');
   assert.equal(summary.A4, 'CASH AND BANK');
@@ -244,6 +244,6 @@ test('full month workbook (summary, master data, petty cash) writes and reads ba
   assert.equal(data['R8:value'], 1300000);
   assert.ok(files['xl/tables/table1.xml'], 'master data is an Excel table');
   const income = cells(files['xl/worksheets/sheet3.xml']);
-  assert.equal(income.H4, 'Payment method');
-  assert.equal(income.H5, 'Bank Transfer');
+  assert.equal(income.G4, 'Payment method');
+  assert.equal(income.G5, 'Bank Transfer');
 });

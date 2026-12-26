@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillRows, parseGrid, parseTsv } from '../../src/lib/gridPaste.js';
 import { HISTORY_FIELDS, missingColumns } from '../../src/lib/historyFields.js';
-import { IMPORT_TARGETS, templateHeader, toIsoDate } from '../../src/lib/importSchemas.js';
+import { IMPORT_TARGETS, toIsoDate } from '../../src/lib/importSchemas.js';
 
+const templateHeader = field => field.label;
 const MODULES = { ...IMPORT_TARGETS, ...HISTORY_FIELDS };
 const keep = (field, raw) => String(raw ?? '').trim();
 const blank = () => ({ id: 'x' });
@@ -37,7 +38,7 @@ test('sheets filled in with the earlier templates still go into the right column
     'cash-bank': [['Transaction date *', 'Type', 'Amount *', 'Cash in', 'Cash out', 'Received from / paid to', 'Cash / bank account', 'Payment method', 'Bank name', 'Reference type', 'Reference number', 'Job order number', 'Description', 'Status'],
       ['date', 'type', 'amount', 'cash_in', 'cash_out', 'party', null, 'method', 'bank', 'category', 'reference', 'job', 'description', null]],
     'petty-cash': [['Date *', 'What happened', 'Staff member *', 'Amount *', 'Given to staff', 'Returned by staff', 'Spent', 'Expense type', 'Payment method', 'Bank name', 'Voucher / reference number', 'Job order number', 'Description', 'Status'],
-      ['date', 'entry', 'staff', 'amount', 'amount_given', 'amount_returned', 'amount_spent', 'expense_type', null, null, 'voucher', 'job', 'description', null]],
+      ['date', 'entry', 'staff', 'amount', 'amount_given', 'amount_returned', 'amount_spent', 'expense_type', 'method', 'bank', 'voucher', 'job', 'description', null]],
   };
   for (const [module, [headers, keys]] of Object.entries(old)) {
     assert.deepEqual(keysOf(parse(module, [headers, headers.map(() => 'x')])), keys, module);
@@ -80,12 +81,12 @@ test('two-row headings and cells with line breaks', () => {
 });
 
 test('a paste without names is only accepted when the values fit the columns', () => {
-  const good = parse('income', [['2025-01-01', 'ACME', 'Service income', '500', 'Cash']]);
+  const good = parse('income', [['2025-01-01', 'RV-1', 'Service income', '', 'ACME', 'Repair', 'Cash', '', '', '500']]);
   assert.equal(good.sure, true);
   const wrong = parse('income', [['ACME', '2025-01-01', '500'], ['Beta', '2025-01-02', '600']]);
   assert.equal(wrong.sure, false, 'a name under Date must be checked by a person');
   assert.equal(parse('income', [['2025-01-01', '500']], { startCol: 0, columns: { 0: 'date', 1: 'amount' } }).columns[1].key, 'amount', 'chosen by hand');
-  assert.deepEqual(keysOf(parse('income', [['Amount'], ['100'], ['200']], { startCol: 3 })), ['amount']);
+  assert.deepEqual(keysOf(parse('income', [['Amount'], ['100'], ['200']], { startCol: 9 })), ['amount']);
   assert.equal(parse('income', [HISTORY_FIELDS.income.fields.map(templateHeader)]).body.length, 0, 'column names alone are not a record');
 });
 
@@ -97,4 +98,18 @@ test('dates with times, weekdays and month-first columns', () => {
   const dates = values => parse('income', [['Date', 'Amount'], ...values.map(value => [value, '1'])]).body.map(line => toIsoDate(line[0]));
   assert.deepEqual(dates(['01/02/2024', '01/25/2024']), ['2024-01-02', '2024-01-25'], 'month first');
   assert.deepEqual(dates(['01/02/2024', '25/01/2024']), ['2024-02-01', '2024-01-25'], 'day first');
+});
+
+test('sheets filled in with the last templates (columns in the old order and names) still fit', () => {
+  const last = {
+    income: [['Date *', 'Received from', 'Income type', 'Amount *', 'Method', 'Bank', 'Reference', 'Job order', 'Description'], ['date', 'party', 'income_type', 'amount', 'method', 'bank', 'reference', 'job', 'description']],
+    expenses: [['Date *', 'Category', 'Paid to', 'Amount *', 'Paid by', 'Job order', 'Reference', 'Description'], ['date', 'category', 'paid_to', 'amount', 'paid_by', 'job', 'reference', 'description']],
+    'petty-cash': [['Date *', 'Staff member *', 'Entry', 'Expense type', 'Amount *', 'Job order', 'Voucher', 'Description'], ['date', 'staff', 'entry', 'expense_type', 'amount', 'job', 'voucher', 'description']],
+    receivables: [['Customer (name or code) *', 'Old invoice number', 'Invoice date *', 'Due date', 'Amount still unpaid *', 'Original invoice amount', 'Job order number', 'Payment terms', 'Note'], ['customer_id', 'old_ref', 'date', 'due_date', 'total', 'original_amount', 'job_id', 'payment_terms', 'note']],
+    jobs: [['Job order number', 'Job date *', 'Customer (name or code) *', 'Job title *', 'Machine (serial number or name)', 'Team leader (staff name)', 'Lead technician (staff name)'], ['number', 'job_date', 'customer_id', 'title', 'machine_id', 'team_leader', 'assigned_to']],
+    'service-reports': [['Service report number', 'Job order number *', 'Service date *', 'Technician (staff name)'], ['number', 'job_id', 'service_date', 'technician']],
+    inventory: [['Item code *', 'Item name *', 'Opening quantity'], ['sku', 'name', 'opening_qty']],
+    'opening-stock': [['Item (code or name) *', 'Quantity *', 'Note'], ['item_id', 'quantity', 'note']],
+  };
+  for (const [module, [headers, keys]] of Object.entries(last)) assert.deepEqual(keysOf(parse(module, [headers, headers.map(() => 'x')])), keys, module);
 });

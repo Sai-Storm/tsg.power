@@ -10,6 +10,7 @@ import { confirmDialog, promptDialog } from '../components/AskDialog.jsx';
 import { PhotoPicker, PhotoStrip } from '../components/Photos.jsx';
 import { isAdminRole, isFinanceRole } from '../lib/roles.js';
 import { listOrDefaults } from '../lib/dropdownLists.js';
+import { pettyCashBookSheet } from '../lib/financeSheets.js';
 import { lookupLabel, lookupRecords } from '../lib/records.js';
 import '../insights.css';
 import '../hr.css';
@@ -31,7 +32,7 @@ const money = value => `MMK ${Math.round(Number(value) || 0).toLocaleString('en-
 const fmt = value => (value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 const PILL = { Open: 'hr-pill wait', Closed: 'hr-pill ok', Cancelled: 'hr-pill off', Submitted: 'hr-pill wait', Approved: 'hr-pill ok', Repaid: 'hr-pill ok', Rejected: 'hr-pill off' };
 const CLAIM_WORDS = { Submitted: 'Waiting for check', Approved: 'Approved, to repay', Repaid: 'Repaid', Rejected: 'Rejected' };
-const exportSheet = async (filename, sheet) => { const { downloadXlsx } = await import('../excel.js'); downloadXlsx(filename, [sheet]); };
+const exportSheets = async (filename, sheets) => { const { downloadXlsx } = await import('../excel.js'); downloadXlsx(filename, sheets); };
 const needsUpdate = error => (/petty_cash|schema cache/i.test(error?.message || '') ? 'Petty cash needs the latest database update.' : error?.message);
 
 function useJobs() {
@@ -129,12 +130,12 @@ function Floats({ floats, claims, notify }) {
   };
   const EXCEL = [['number', 'No.'], ['staff_name', 'Staff'], ['issue_date', 'Issue date', 'date'], ['purpose', 'Purpose'], ['job_number', 'Job order'], ['approved_amount', 'Approved', 'number'],
     ['submitted', 'Waiting', 'number'], ['approved_unpaid', 'To repay', 'number'], ['repaid', 'Repaid', 'number'], ['in_hand', 'In hand', 'number'], ['to_return', 'To return', 'number'], ['status', 'Status'], ['returned_amount', 'Returned', 'number']];
-  const excel = () => exportSheet(`TSG-petty-cash-${today()}`, {
+  const excel = () => exportSheets(`TSG-petty-cash-${today()}`, [pettyCashBookSheet(rows, claims.filter(claim => rows.some(row => row.id === claim.petty_cash_id)), '', undefined, status || 'All'), {
     name: 'Petty cash', title: `Petty cash · ${status || 'All'}`,
     columns: EXCEL.map(([, header, type]) => ({ header, ...(type ? { type } : { width: 18 }) })),
     rows: rows.map(row => EXCEL.map(([key, , type]) => (type === 'number' ? Number(row[key]) || 0 : row[key] ?? ''))),
     totals: { label: 'Total', columns: [5, 6, 7, 8, 9, 10, 12] },
-  });
+  }]);
 
   return <>
     <Tiles floats={floats} />

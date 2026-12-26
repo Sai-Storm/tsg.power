@@ -5,7 +5,7 @@ import { supabase } from '../api/supabase.js';
 
 // The database version this build of the app expects (see schema_version() in
 // supabase/migrations). Bump it together with every new migration.
-export const REQUIRED_SCHEMA = '20261231950000';
+export const REQUIRED_SCHEMA = '20261231960000';
 
 /** Unread notifications for the signed-in user, kept live through Realtime. */
 export function useUnreadCount(user) {

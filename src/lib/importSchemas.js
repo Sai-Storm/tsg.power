@@ -55,7 +55,7 @@ export const IMPORT_TARGETS = {
   machines: {
     label: 'Machines', resource: 'machines', unique: ['serial_no'], adminOnly: true,
     fields: [
-      f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', synonyms: ['customer', 'customer name', 'owner', 'client'] }),
+      f('customer_id', 'Customer', 'lookup', { lookup: 'customers', synonyms: ['customer', 'customer (name or code)', 'customer name', 'owner', 'client'] }),
       f('name', 'Machine name', 'text', { synonyms: ['machine', 'equipment', 'equipment name', 'description'] }),
       f('site_location', 'Service site', 'text', { synonyms: ['site', 'location', 'site location', 'address'] }),
       f('machine_type', 'Equipment type', 'select', { options: ['Generator', 'Engine', 'Alternator', 'Pump', 'Compressor', 'Chiller', 'Other'], default: 'Generator', strict: true, synonyms: ['type', 'equipment type', 'machine type'] }),
@@ -88,14 +88,14 @@ export const IMPORT_TARGETS = {
       f('cost_price', 'Cost price', 'number', { synonyms: ['cost', 'unit cost', 'purchase price', 'buying price'] }),
       f('sell_price', 'Selling price', 'number', { synonyms: ['price', 'sell price', 'sale price', 'unit price', 'selling price', 'rate'] }),
       f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
-      f('opening_qty', 'Opening quantity', 'number', { extra: true, synonyms: ['qty', 'quantity', 'on hand', 'qty on hand', 'stock', 'balance', 'closing stock', 'opening stock', 'balance qty'] }),
+      f('opening_qty', 'On hand', 'number', { extra: true, help: 'The opening quantity.', synonyms: ['qty', 'quantity', 'opening quantity', 'qty on hand', 'stock', 'balance', 'closing stock', 'opening stock', 'balance qty'] }),
     ],
   },
   'opening-stock': {
     label: 'Opening stock (existing items)', resource: 'opening-stock', adminOnly: true,
     note: 'Adds the quantity to items already in the ERP, as an "Opening stock" movement. Undo takes it off again.',
     fields: [
-      f('item_id', 'Item (code or name)', 'lookup', { lookup: 'inventory', required: true, synonyms: ['item', 'item code', 'sku', 'code', 'part code', 'item name', 'description'] }),
+      f('item_id', 'Item', 'lookup', { lookup: 'inventory', required: true, synonyms: ['item', 'item (code or name)', 'item code', 'sku', 'code', 'part code', 'item name', 'description'] }),
       f('quantity', 'Quantity', 'number', { required: true, positive: true, synonyms: ['qty', 'on hand', 'qty on hand', 'stock', 'balance', 'closing stock', 'opening stock', 'balance qty'] }),
       f('note', 'Note', 'text', { synonyms: ['remark', 'remarks', 'location', 'notes'] }),
     ],
@@ -115,7 +115,7 @@ export const IMPORT_TARGETS = {
       f('useful_life', 'Useful life (years)', 'number', { synonyms: ['life', 'useful life', 'years'] }),
       f('depreciation_method', 'Depreciation method', 'select', { options: ['Straight line', 'Declining balance', 'Not depreciated'], default: 'Straight line', strict: true, synonyms: ['depreciation'] }),
       f('location', 'Location', 'text', { synonyms: ['site', 'office'] }),
-      f('assigned_to', 'Custodian (staff name)', 'lookup', { lookup: 'staff', synonyms: ['custodian', 'assigned to', 'user', 'holder'] }),
+      f('assigned_to', 'Custodian', 'lookup', { lookup: 'staff', synonyms: ['custodian', 'custodian (staff name)', 'assigned to', 'user', 'holder'] }),
       f('condition', 'Condition', 'select', { options: ['New', 'Good', 'Needs repair', 'Retired'], default: 'Good', strict: true }),
       f('status', 'Status', 'select', { options: ['Active', 'Maintenance', 'Disposed'], default: 'Active', strict: true }),
       f('warranty_until', 'Warranty expiry', 'date', { synonyms: ['warranty', 'warranty end'] }),
@@ -135,22 +135,22 @@ export const IMPORT_TARGETS = {
   },
   jobs: {
     label: 'Job orders (history)', resource: 'jobs', unique: ['number'], adminOnly: true, keep: ['number'],
-    note: 'Write your old job order numbers in "Job order number": expenses, cash / bank, unpaid invoices and service reports imported later link to the job order by that number. Leave it empty and the ERP gives a new number.',
+    note: 'Write your old job order numbers in "Job order": expenses, cash / bank, unpaid invoices and service reports imported later link to the job order by that number. Leave it empty and the ERP gives a new number.',
     fields: [
-      f('number', 'Job order number', 'text', { synonyms: ['job', 'job no', 'job order', 'job order no', 'job number', 'jo no', 'jo', 'work order', 'wo no'], help: 'Your old job order number. Keep it the same as in your other sheets so they link to this job.', example: 'TSG-NP-Jan-001' }),
+      f('number', 'Job order', 'text', { synonyms: ['job', 'job order number', 'job no', 'job order', 'job order no', 'job number', 'jo no', 'jo', 'work order', 'wo no'], help: 'Your old job order number. Keep it the same as in your other sheets so they link to this job.', example: 'TSG-NP-Jan-001' }),
       f('job_date', 'Job date', 'date', { required: true, synonyms: ['date', 'job date', 'order date', 'opened', 'received date'] }),
-      f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', required: true, synonyms: ['customer', 'customer name', 'client', 'client name'] }),
+      f('customer_id', 'Customer', 'lookup', { lookup: 'customers', required: true, synonyms: ['customer', 'customer (name or code)', 'customer name', 'client', 'client name'] }),
       f('title', 'Job title', 'text', { required: true, synonyms: ['title', 'job title', 'job', 'subject', 'work'], help: 'A short name for the work.', example: '500 kVA generator overhaul' }),
       f('job_type', 'Job type', 'select', { options: ['Repair', 'Maintenance', 'Installation', 'Inspection', 'Other'], default: 'Repair', strict: true, synonyms: ['type', 'job type', 'service type', 'work type'] }),
       f('status', 'Status', 'select', { options: ['New', 'Assigned', 'Scheduled', 'In Progress', 'On Hold', 'Waiting for Parts', 'Completed', 'Invoice Generated', 'Closed - Paid', 'Closed - Pending Payment', 'Cancelled'], default: 'Completed', strict: true, synonyms: ['status', 'job status', 'state'] }),
       f('department', 'Department', 'select', { options: ['Service', 'Installation', 'Maintenance', 'Electrical', 'Mechanical'], synonyms: ['dept', 'section', 'division'] }),
       f('site_location', 'Site location', 'text', { synonyms: ['site', 'location', 'site address', 'address'], example: 'Thilawa SEZ, Yangon' }),
-      f('machine_id', 'Machine (serial number or name)', 'lookup', { lookup: 'machines', synonyms: ['machine', 'machine serial', 'serial no', 'serial number', 'equipment', 'generator'] }),
+      f('machine_id', 'Machine', 'lookup', { lookup: 'machines', synonyms: ['machine', 'machine code', 'machine (serial number or name)', 'machine serial', 'serial no', 'serial number', 'equipment', 'generator'] }),
       f('equipment_type', 'Equipment type', 'text', { synonyms: ['equipment type', 'machine type'], example: 'Generator' }),
       f('equipment_model', 'Equipment model', 'text', { synonyms: ['model', 'model no'], example: 'Cummins C500D5' }),
       f('serial_number', 'Equipment serial number', 'text', { synonyms: ['equipment serial', 'engine no'], help: 'Only when the machine is not registered in Machines.' }),
-      f('team_leader', 'Team leader (staff name)', 'lookup', { lookup: 'staff', synonyms: ['team leader', 'leader', 'supervisor', 'engineer in charge'] }),
-      f('assigned_to', 'Lead technician (staff name)', 'lookup', { lookup: 'staff', synonyms: ['technician', 'lead technician', 'assigned to', 'engineer'] }),
+      f('team_leader', 'Team leader', 'lookup', { lookup: 'staff', synonyms: ['team leader', 'team leader (staff name)', 'leader', 'supervisor', 'engineer in charge'] }),
+      f('assigned_to', 'Lead technician', 'lookup', { lookup: 'staff', synonyms: ['technician', 'lead technician (staff name)', 'lead technician', 'assigned to', 'engineer'] }),
       f('planned_start_date', 'Start date', 'date', { synonyms: ['start', 'start date', 'planned start', 'from'] }),
       f('planned_end_date', 'Completion date', 'date', { synonyms: ['end', 'end date', 'completion', 'completed on', 'finish date', 'due date', 'to'] }),
       f('job_amount', 'Job amount', 'number', { synonyms: ['amount', 'job amount', 'job value', 'contract amount', 'value', 'price', 'total'], example: '2,500,000' }),
@@ -165,10 +165,10 @@ export const IMPORT_TARGETS = {
     label: 'Service reports (history)', resource: 'service-reports', unique: ['number'], adminOnly: true, keep: ['number'],
     note: 'Every report belongs to a job order: write the job order number exactly as it is in the ERP (import the job orders first).',
     fields: [
-      f('number', 'Service report number', 'text', { synonyms: ['report', 'report no', 'service report', 'service report no', 'sr no', 'sr'], help: 'Your old report number. Leave empty for a new one.', example: 'SR-NP-Jan-001' }),
-      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', required: true, synonyms: ['job', 'job no', 'job order', 'job order no', 'job number', 'jo no'] }),
+      f('number', 'Service report', 'text', { synonyms: ['report', 'service report number', 'report no', 'service report', 'service report no', 'sr no', 'sr'], help: 'Your old report number. Leave empty for a new one.', example: 'SR-NP-Jan-001' }),
+      f('job_id', 'Job order', 'lookup', { lookup: 'jobs', required: true, synonyms: ['job', 'job order number', 'job no', 'job order', 'job order no', 'job number', 'jo no'] }),
       f('service_date', 'Service date', 'date', { required: true, synonyms: ['date', 'service date', 'visit date', 'delivered', 'report date'] }),
-      f('technician', 'Technician (staff name)', 'lookup', { lookup: 'staff', extra: true, synonyms: ['technician', 'engineer', 'prepared by', 'serviced by'] }),
+      f('technician', 'Technician', 'lookup', { lookup: 'staff', extra: true, synonyms: ['technician', 'technician (staff name)', 'engineer', 'prepared by', 'serviced by'] }),
       f('customer_complaint', 'Customer complaint', 'text', { synonyms: ['complaint', 'problem', 'issue', 'fault'] }),
       f('findings', 'Findings', 'text', { synonyms: ['inspection', 'inspection findings', 'diagnosis', 'cause'] }),
       f('work_done', 'Work performed', 'text', { synonyms: ['work done', 'work performed', 'action taken', 'action', 'repair done', 'description'] }),
@@ -185,21 +185,22 @@ export const IMPORT_TARGETS = {
     label: 'Opening receivables (unpaid invoices)', resource: 'receivables', unique: ['customer_id', 'date', 'total'],
     note: 'Each row becomes an issued invoice for the amount still unpaid, so Receivables and customer statements are right from day one. Old payments are not recorded as cash received.',
     fields: [
-      f('customer_id', 'Customer (name or code)', 'lookup', { lookup: 'customers', required: true, synonyms: ['customer', 'customer name', 'client', 'party', 'name'] }),
-      f('old_ref', 'Old invoice number', 'text', { extra: true, synonyms: ['invoice', 'invoice no', 'invoice number', 'inv no', 'bill no', 'reference', 'ref', 'ref no'] }),
-      f('date', 'Invoice date', 'date', { required: true, synonyms: ['date', 'invoice date', 'bill date', 'issued', 'issue date'] }),
+      f('old_ref', 'Invoice', 'text', { extra: true, help: 'Your old invoice number.', example: 'INV-2025-014', synonyms: ['old invoice number', 'invoice no', 'invoice number', 'inv no', 'bill no', 'reference', 'ref', 'ref no'] }),
+      f('job_id', 'Job order', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order number', 'job order no', 'job number', 'jo no'] }),
+      f('customer_id', 'Customer', 'lookup', { lookup: 'customers', required: true, synonyms: ['customer (name or code)', 'customer name', 'client', 'party', 'name'] }),
+      f('date', 'Invoice date', 'date', { required: true, synonyms: ['date', 'bill date', 'issued', 'issue date'] }),
       f('due_date', 'Due date', 'date', { synonyms: ['due', 'due on', 'payment due'] }),
-      f('total', 'Amount still unpaid', 'number', { required: true, positive: true, synonyms: ['outstanding', 'balance', 'balance due', 'amount due', 'unpaid', 'due amount', 'receivable', 'outstanding amount', 'balance amount'] }),
-      f('original_amount', 'Original invoice amount', 'number', { extra: true, synonyms: ['invoice amount', 'amount', 'total', 'invoice total', 'gross'] }),
-      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order', 'job order no', 'job number', 'jo no'] }),
+      f('original_amount', 'Invoice amount', 'number', { extra: true, help: 'The full amount of the old invoice.', synonyms: ['original invoice amount', 'amount', 'total', 'invoice total', 'gross'] }),
+      f('received', 'Received', 'number', { extra: true, help: 'What the customer already paid before. Only written on the invoice, not added to cash.', synonyms: ['paid', 'amount received', 'amount paid', 'collected'] }),
+      f('total', 'Outstanding', 'number', { required: true, positive: true, help: 'The amount still unpaid.', synonyms: ['amount still unpaid', 'balance', 'balance due', 'amount due', 'unpaid', 'due amount', 'receivable', 'outstanding amount', 'balance amount'] }),
       f('payment_terms', 'Payment terms', 'text', { synonyms: ['terms', 'credit terms'] }),
       f('note', 'Note', 'text', { extra: true, synonyms: ['remark', 'remarks', 'description', 'details'] }),
     ],
     // The invoice the ERP stores for one opening-balance row.
-    transform: ({ old_ref, original_amount, note, ...invoice }) => ({
+    transform: ({ old_ref, original_amount, received, note, ...invoice }) => ({
       ...invoice,
       items: [{
-        description: ['Opening balance', old_ref && `old invoice ${old_ref}`, original_amount && `original amount ${Number(original_amount).toLocaleString('en-US')}`, note].filter(Boolean).join(' · '),
+        description: ['Opening balance', old_ref && `old invoice ${old_ref}`, original_amount && `original amount ${Number(original_amount).toLocaleString('en-US')}`, received && `already received ${Number(received).toLocaleString('en-US')}`, note].filter(Boolean).join(' · '),
         qty: 1, unit: 'lot', unit_price: invoice.total, discount: 0,
       }],
       subtotal: invoice.total, tax_rate: 0, tax: 0, status: 'Issued',
@@ -213,7 +214,7 @@ export const LOOKUP_SOURCES = {
   suppliers: { table: 'suppliers', columns: ['name', 'number'] },
   staff: { table: 'staff', columns: ['name', 'employee_id', 'email'] },
   jobs: { table: 'jobs', columns: ['number'] },
-  machines: { table: 'machines', columns: ['serial_no', 'name'] },
+  machines: { table: 'machines', columns: ['serial_no', 'number', 'name'] },
   inventory: { table: 'inventory_items', columns: ['sku', 'name'] },
   banks: { table: 'banks', columns: ['name', 'account_number'] },
 };
@@ -243,7 +244,7 @@ export function autoMap(headers, fields, samples = []) {
     const numeric = values.length ? values.filter(value => toNumber(value) != null).length / values.length : null;
     for (const field of fields) {
       if (numeric != null && values.length >= 2 && field.type === 'number' && numeric < 0.5) continue;
-      if (numeric != null && values.length >= 2 && field.type === 'lookup' && numeric >= 0.8 && !/number|serial|sku|code/i.test(field.label)) continue;
+      if (numeric != null && values.length >= 2 && field.type === 'lookup' && numeric >= 0.8 && !/number|serial|sku|code/i.test([field.label, ...(field.synonyms || [])].join(' '))) continue;
       // names: a bank's name or account number, not amounts of money received in the bank.
       if (field.names && values.length && values.filter(value => toNumber(value) != null && !/^\d{9,}$/.test(String(value).trim())).length / values.length >= 0.8) continue;
       const candidates = [field.key.replace(/_id$/, '').replace(/_/g, ' '), field.label, ...(field.synonyms || [])].map(normalizeKey);
@@ -434,13 +435,10 @@ export function fieldExample(field) {
   }
 }
 
-/** Column header in a template: required columns end with " *". */
-export const templateHeader = field => `${field.label}${field.required ? ' *' : ''}`;
-
 /** Rows of the "How to fill" sheet for one target. */
 export function templateGuide(schema) {
   return schema.fields.map(field => [
-    templateHeader(field),
+    field.label,
     field.required ? 'Required' : 'Optional',
     fieldHelp(field),
     (field.options || field.choices || []).join(', '),

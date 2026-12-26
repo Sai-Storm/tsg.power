@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, FileDown, Landmark, ReceiptText, Scale, Search, Wallet } from 'lucide-react';
 import { apiRequest, listBanks, listPettyCash, listPettyCashClaims, masterCashBook } from './api/client.js';
 import { downloadXlsx } from './excel.js';
-import { cashBookSheets, masterDataSheets, pettyCashSheets, summarySheet } from './lib/financeSheets.js';
+import { cashBookSheets, masterDataSheets, pettyCashSheets, receivablesSheet, summarySheet } from './lib/financeSheets.js';
 import './cashboard.css';
 
 const pad = n => String(n).padStart(2, '0');
@@ -53,14 +53,15 @@ function ByMonthBank({ month: boardMonth, notify }) {
   const lines = bank ? rows.filter(row => (row.bank || 'Cash') === bank) : [];
   const exportBank = () => {
     try {
+      // The lines of the chosen bank, with the same columns as the cash book.
+      const cashBook = cashBookSheets({ rows: lines }, longMonth(month))[2];
       downloadXlsx(`TSG-by-month-bank-${month}${bank ? `-${bank}` : ''}`, [{
         name: 'By month & bank', title: `Cash in and out by bank · ${longMonth(month)}`,
         columns: [{ header: 'Bank', width: 24 }, { header: 'Entries', type: 'number', width: 9 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }],
         rows: shown.map(row => [row.name, row.count, row.cashIn, row.cashOut, row.net]), totals: { label: 'Total', columns: [1, 2, 3, 4] },
       }, ...(bank ? [{
         name: bank.slice(0, 28), title: `${bank} · ${longMonth(month)}`,
-        columns: [{ header: 'Date', type: 'date' }, { header: 'Reference', width: 17 }, { header: 'Type', width: 22 }, { header: 'Party', width: 24 }, { header: 'Job order', width: 15 }, { header: 'Method', width: 14 }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }],
-        rows: lines.map(row => [row.date, row.reference || '', row.type || '', row.party || '', row.job_order || '', row.method || '', num(row.debit) || '', num(row.credit) || '']), totals: { label: 'Total', columns: [6, 7] },
+        columns: cashBook.columns.slice(0, -3), rows: cashBook.rows.slice(1).map(row => row.slice(0, -3)), totals: cashBook.totals,
       }] : [])]);
     } catch (error) { notify?.(error.message, 'error'); }
   };
@@ -161,7 +162,7 @@ export default function CashBoard({ notify }) {
       { name: 'Months', title: `Month by month · ${label}`, subtitle: 'Cash in and out as shown on the cash board.', columns: [{ header: 'Month', width: 12 }, { header: 'Opening', type: 'number' }, { header: 'Cash in', type: 'number' }, { header: 'Cash out', type: 'number' }, { header: 'Net', type: 'number' }, { header: 'Closing', type: 'number' }, { header: 'Invoiced', type: 'number' }, { header: 'Collected', type: 'number' }, { header: 'Receivable (AR)', type: 'number', width: 17 }], rows: monthRows, totals: { label: 'Total', columns: [2, 3, 4, 6, 7] } },
       ...(([masterSheet, ...analysis]) => [masterSheet, ...cashBookSheets(master, label, subtitle), ...analysis])(masterDataSheets(master, label)),
       ...pettyCashSheets(floats || [], claims || [], from, to, label),
-      { name: 'Receivables', title: 'Accounts receivable (open invoices)', subtitle: `As of ${shortDate(data.to < new Date().toISOString().slice(0, 10) ? data.to : new Date().toISOString().slice(0, 10))}`, table: true, columns: [{ header: 'Invoice', width: 16 }, { header: 'Job order', width: 12 }, { header: 'Customer', width: 28 }, { header: 'Invoice date', type: 'date' }, { header: 'Due date', type: 'date' }, { header: 'Invoice amount', type: 'number' }, { header: 'Received', type: 'number' }, { header: 'Outstanding', type: 'number' }, { header: 'Days overdue', type: 'number', width: 13 }], rows: receivables.map(item => [item.number, item.job_number || '', item.customer || '', item.date, item.due_date, num(item.total), num(item.received), num(item.outstanding), num(item.days_overdue)]), totals: { label: 'Total', columns: [5, 6, 7] } },
+      receivablesSheet(receivables, `As of ${shortDate(data.to < new Date().toISOString().slice(0, 10) ? data.to : new Date().toISOString().slice(0, 10))}`),
     ]);
   };
 

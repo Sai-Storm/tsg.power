@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HISTORY_FIELDS } from '../../src/lib/historyFields.js';
-import { IMPORT_ORDER, IMPORT_TARGETS, LOOKUP_SOURCES, autoMap, fieldHelp, isJobLinked, templateGuide, templateHeader } from '../../src/lib/importSchemas.js';
+import { IMPORT_ORDER, IMPORT_TARGETS, LOOKUP_SOURCES, autoMap, fieldHelp, isJobLinked, templateGuide } from '../../src/lib/importSchemas.js';
 
 // Every module of "Import old data", with the columns of its page and its blank Excel sheet.
 const MODULES = { ...IMPORT_TARGETS, ...HISTORY_FIELDS };
@@ -18,10 +18,9 @@ test('every import target explains every column', () => {
   }
 });
 
-test('required columns are marked and still map back when the template is filled in', () => {
+test('every template column maps back to its own field', () => {
   for (const [key, schema] of Object.entries(MODULES)) {
-    const headers = schema.fields.map(templateHeader);
-    assert.ok(schema.fields.filter(field => field.required).every(field => templateHeader(field).endsWith(' *')), key);
+    const headers = schema.fields.map(field => field.label);
     const mapping = autoMap(headers, schema.fields);
     assert.equal(Object.keys(mapping).length, schema.fields.length, `${key}: every template column maps to its field`);
     headers.forEach((_, column) => assert.equal(mapping[column], schema.fields[column].key, `${key}: ${headers[column]}`));
