@@ -102,7 +102,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#c6d9fb' : '#0a2353');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#cce3f5' : '#10324d');
     try { localStorage.setItem('tsg-theme', theme); } catch { /* Theme preference is session-only when storage is unavailable. */ }
   }, [theme]);
   useEffect(() => {

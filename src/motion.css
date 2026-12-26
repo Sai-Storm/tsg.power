@@ -10,8 +10,8 @@
 html .cb-toggle{position:relative;isolation:isolate}
 html .cb-toggle>button{position:relative;transition:color .2s ease}
 html .cb-toggle>button.active{background:transparent!important}
-html .cb-toggle>button.active::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#1769e0;transform-origin:0 0}
-html[data-theme="dark"] .cb-toggle>button.active::before{background:#2f7cf0}
+html .cb-toggle>button.active::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#1f6299;transform-origin:0 0}
+html[data-theme="dark"] .cb-toggle>button.active::before{background:#2470ae}
 
 /* Side menu groups open and close smoothly. */
 .app-shell .nav-sub-wrap{display:grid;grid-template-rows:0fr;visibility:hidden}

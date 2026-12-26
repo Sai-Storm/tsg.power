@@ -61,7 +61,7 @@ export function MiniBarChart({ series, emptyText, cash = false }) {
   );
 }
 
-const DONUT_PALETTE = ['#2f88f5', '#18b89b', '#f2ad4b', '#8f78f6', '#ec7182', '#82a0b8'];
+const DONUT_PALETTE = ['#2472b1', '#18b89b', '#f2ad4b', '#8f78f6', '#ec7182', '#82a0b8'];
 
 export function JobStatusDonut({ counts, emptyText }) {
   const entries = (Array.isArray(counts)

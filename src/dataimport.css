@@ -69,7 +69,7 @@
 
 
 /* What to fill (template guide) */
-.di-guide{margin-top:14px;border:1px solid var(--in-line,rgba(148,163,184,.3));border-radius:12px;padding:10px 14px}
+.di-guide{margin-top:14px;border:1px solid var(--in-line,rgba(148,168,184,.3));border-radius:12px;padding:10px 14px}
 .di-guide summary{cursor:pointer;font-weight:600;color:var(--in-text)}
 .di-guide[open] summary{margin-bottom:10px}
 .di-guide-table td{vertical-align:top;font-size:13.5px}
@@ -78,7 +78,7 @@
 .di-guide-now{font-weight:700;color:var(--in-text)}
 .di-req,.di-opt{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .di-req{background:#fff1d6;color:#9a5b00}
-.di-opt{background:rgba(148,163,184,.16);color:var(--in-muted)}
+.di-opt{background:rgba(148,168,184,.16);color:var(--in-muted)}
 /* The 7 import steps */
 .di-steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:16px 0 0;padding:0;list-style:none;counter-reset:none}
 .di-step button{display:flex;align-items:flex-start;gap:8px;width:100%;height:100%;padding:10px;border:1px solid var(--in-line);border-radius:12px;background:var(--in-surface);color:var(--in-muted);text-align:left;font:inherit;cursor:pointer}

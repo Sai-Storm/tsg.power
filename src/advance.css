@@ -2,21 +2,21 @@
    Selectors use ".modal.advx-modal" so the app-wide ".modal" rules (500px width,
    padding, scrolling) can never override this layout. */
 .modal.advx-modal{
-  --ax-bg:#ffffff;--ax-soft:#f3f6fa;--ax-line:#d5dee8;--ax-field:#ffffff;
-  --ax-text:#0f1b2a;--ax-muted:#4a5a6c;
-  --ax-blue:#0b57c2;--ax-blue-bg:#e6f0fe;
+  --ax-bg:#ffffff;--ax-soft:#eef5fb;--ax-line:#d5dfe8;--ax-field:#ffffff;
+  --ax-text:#14293d;--ax-muted:#4a5d6c;
+  --ax-blue:#1f6299;--ax-blue-bg:#d8e9f8;
   --ax-amber:#8a4b00;--ax-amber-bg:#fff3dc;--ax-amber-line:#e09400;
   --ax-green:#0b6b45;--ax-green-bg:#e1f6ec;
   --ax-red:#a51b0f;--ax-red-bg:#fdeae8;
   width:min(940px,calc(100vw - 24px));max-width:none;height:auto;max-height:calc(100dvh - 24px);
   display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:16px;
   background:var(--ax-bg)!important;color:var(--ax-text);font-size:15px;line-height:1.5;
-  border:1px solid var(--ax-line);box-shadow:0 24px 70px rgba(10,30,55,.28)
+  border:1px solid var(--ax-line);box-shadow:0 24px 70px rgba(11,35,54,.28)
 }
 html[data-theme="dark"] .modal.advx-modal{
-  --ax-bg:#0f2132;--ax-soft:#162c42;--ax-line:#2f4b66;--ax-field:#0b1a29;
-  --ax-text:#f2f7fb;--ax-muted:#bccddd;
-  --ax-blue:#9cc4ff;--ax-blue-bg:#1b3a62;
+  --ax-bg:#0f2232;--ax-soft:#162e42;--ax-line:#2f4d66;--ax-field:#0b1b29;
+  --ax-text:#f2f7fb;--ax-muted:#bccedd;
+  --ax-blue:#add1ee;--ax-blue-bg:#1b4262;
   --ax-amber:#ffd48c;--ax-amber-bg:#3a2c12;--ax-amber-line:#e0a23a;
   --ax-green:#86e8bb;--ax-green-bg:#163d30;
   --ax-red:#ffb1a8;--ax-red-bg:#47201d
@@ -107,9 +107,9 @@ html[data-theme="dark"] .modal.advx-modal .advx-form-grid input,html[data-theme=
 .modal.advx-modal .advx-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ax-line);background:var(--ax-field);color:var(--ax-text);font:700 15px 'DM Sans',sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap}
 .modal.advx-modal .advx-btn:hover:not(:disabled){border-color:var(--ax-blue);color:var(--ax-blue)}
 .modal.advx-modal .advx-btn.primary{background:var(--ax-blue);border-color:var(--ax-blue);color:#fff}
-html[data-theme="dark"] .modal.advx-modal .advx-btn.primary{color:#0b1a29}
+html[data-theme="dark"] .modal.advx-modal .advx-btn.primary{color:#0b1b29}
 .modal.advx-modal .advx-btn.primary:hover:not(:disabled){filter:brightness(1.08);color:#fff}
-html[data-theme="dark"] .modal.advx-modal .advx-btn.primary:hover:not(:disabled){color:#0b1a29}
+html[data-theme="dark"] .modal.advx-modal .advx-btn.primary:hover:not(:disabled){color:#0b1b29}
 .modal.advx-modal .advx-btn.small{min-height:34px;padding:0 11px;font-size:13.5px;border-radius:8px}
 .modal.advx-modal .advx-btn.danger{color:var(--ax-red)}
 .modal.advx-modal .advx-btn.danger:hover:not(:disabled){border-color:var(--ax-red);color:var(--ax-red)}
