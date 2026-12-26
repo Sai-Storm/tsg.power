@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, Boxes, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, Wallet, WifiOff, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, WifiOff, X } from 'lucide-react';
 import { sendPasswordReset } from '../api/auth.js';
 import { AuthBackdrop, AuthInput } from './authParts.jsx';
 import { prepareWelcomeVoice } from '../lib/welcomeVoice.js';
@@ -122,8 +122,6 @@ function useInstallPrompt() {
 
 const EMAIL_KEY = 'tsg-login-email';
 const savedEmail = () => { try { return localStorage.getItem(EMAIL_KEY) || ''; } catch { return ''; } };
-const greeting = () => { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'; };
-const POINTS = [[Wrench, 'Jobs & service reports'], [Wallet, 'Cash, invoices & petty cash'], [Boxes, 'Stock, machines & staff']];
 
 export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLoginNotice, notice }) {
   const [mode, setMode] = useState('signin');           // 'signin' | 'forgot'
@@ -202,13 +200,6 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
       <AuthBackdrop />
       <aside className="auth-brand">
         <img className="auth-brand-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
-        <div className="auth-brand-copy">
-          <span className="auth-greet">{greeting()}</span>
-          <p className="auth-brand-title">Run service, cash and stock in one place.</p>
-          <ul className="auth-points">
-            {POINTS.map(([Icon, text]) => <li key={text}><span><Icon size={18} /></span>{text}</li>)}
-          </ul>
-        </div>
       </aside>
 
       <main className="auth-main">
