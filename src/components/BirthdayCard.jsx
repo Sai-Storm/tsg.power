@@ -5,6 +5,7 @@ import { Cake, Download, PartyPopper, RotateCcw, Save, Share2, X } from 'lucide-
 import { birthdaySettings, saveBirthdaySettings, staffBirthdayCard, todaysBirthdays } from '../api/client.js';
 import { birthdayCardBlob, birthdayFileName } from '../lib/birthdayCard.js';
 import { BIRTHDAY_DEFAULTS, BIRTHDAY_THEMES, birthdayTitle } from '../lib/birthdaySettings.js';
+import { PercentSpinner } from './LoadingPercent.jsx';
 import '../birthday.css';
 
 const myanmarToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Yangon' });
@@ -56,7 +57,7 @@ export function BirthdayCardDialog({ card, celebrate = false, onClose, notify })
         <button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>
       <div className="bday-picture">
-        {state.url ? <img src={state.url} alt={`Birthday card for ${card.name}`} /> : state.error ? <p className="form-error">{state.error}</p> : <span className="bday-making"><span className="page-spinner" />Making the card…</span>}
+        {state.url ? <img src={state.url} alt={`Birthday card for ${card.name}`} /> : state.error ? <p className="form-error">{state.error}</p> : <span className="bday-making"><PercentSpinner />Making the card…</span>}
       </div>
       <div className="modal-footer">
         {canShare && <button className="secondary-button" onClick={share}><Share2 size={15} />Share</button>}
@@ -171,7 +172,7 @@ export function BirthdayCardSettings({ user, notify }) {
     <section className="ins-panel bday-preview">
       <h2 className="ins-title">Preview</h2>
       <div className="bday-picture">
-        {preview.url ? <img src={preview.url} alt="Birthday card preview" /> : preview.error ? <p className="form-error">{preview.error}</p> : <span className="bday-making"><span className="page-spinner" />Making the card…</span>}
+        {preview.url ? <img src={preview.url} alt="Birthday card preview" /> : preview.error ? <p className="form-error">{preview.error}</p> : <span className="bday-making"><PercentSpinner />Making the card…</span>}
       </div>
       <p className="ins-hint">Shown with your name as an example.</p>
     </section>

@@ -30,6 +30,7 @@
       .app-splash-ring.slow{inset:9px;border-width:3px;border-color:transparent;border-bottom-color:#38d6c4;animation-duration:1.6s;animation-direction:reverse}
       html[data-theme="light"] .app-splash-ring{border-color:rgba(31,99,216,.14);border-top-color:#1f63d8;border-right-color:#1f63d8}
       html[data-theme="light"] .app-splash-ring.slow{border-color:transparent;border-bottom-color:#0ea5a4}
+      .app-splash .loading-percent{font-size:34px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
       .app-splash-text{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
       .app-splash-text b{font-size:17px;font-weight:700;letter-spacing:.01em}
       .app-splash-text span{font-size:13.5px;opacity:.7}
@@ -39,5 +40,5 @@
       @media (prefers-reduced-motion:reduce){.app-splash-ring{animation-duration:2.4s}.app-splash-ring.slow{animation-duration:3.6s}}
     </style>
   </head>
-  <body><div id="root"><div class="app-splash" role="status" aria-live="polite"><div class="app-splash-mark"><span class="app-splash-ring"></span><span class="app-splash-ring slow"></span><img src="/tsg-mark.png" alt="TSG Power" /></div><div class="app-splash-text"><b class="app-splash-dots">Loading TSG Power</b><span>Getting things ready for you</span></div></div></div><script type="module" src="/src/main.jsx"></script></body>
+  <body><div id="root"><div class="app-splash" role="status" aria-live="polite"><div class="app-splash-mark"><span class="app-splash-ring"></span><span class="app-splash-ring slow"></span><img src="/tsg-mark.png" alt="TSG Power" /></div><span class="loading-percent" id="boot-percent" aria-hidden="true">0%</span><div class="app-splash-text"><b class="app-splash-dots">Loading TSG Power</b><span>Getting things ready for you</span></div></div></div><script>(function(){var el=document.getElementById('boot-percent');function show(){if(!el.isConnected){clearInterval(timer);return}el.textContent=Math.min(99,Math.floor(100*(1-Math.exp(-performance.now()/1200))))+'%'}var timer=setInterval(show,80);show()})()</script><script type="module" src="/src/main.jsx"></script></body>
 </html>

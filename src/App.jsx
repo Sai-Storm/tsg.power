@@ -11,6 +11,7 @@ import { navigation } from './data.js';
 import { AskHost } from './components/AskDialog.jsx';
 import { refreshCompany, setCompanyLoader } from './lib/company.js';
 import { setPreviewHost } from './lib/filePreview.js';
+import { LoadingPercent, PercentSpinner } from './components/LoadingPercent.jsx';
 import NavMenu from './components/NavMenu.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
@@ -65,6 +66,7 @@ const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-
 export function AppSplash({ title = 'Loading TSG Power', detail = 'Getting things ready for you' }) {
   return <div className="app-splash" role="status" aria-live="polite">
     <div className="app-splash-mark"><span className="app-splash-ring" /><span className="app-splash-ring slow" /><img src="/tsg-mark.png" alt="TSG Power" /></div>
+    <LoadingPercent since={0} />
     <div className="app-splash-text"><b className="app-splash-dots">{title}</b><span>{detail}</span></div>
   </div>;
 }
@@ -78,7 +80,7 @@ function PageLoading() {
     try { await Promise.all((await navigator.serviceWorker.getRegistrations()).map(item => item.unregister())); } catch { /* no worker */ }
     window.location.reload();
   };
-  return <div className="page-loading" role="status" aria-live="polite"><span className="page-spinner" aria-hidden="true" /><span className="app-splash-dots">Loading page</span>
+  return <div className="page-loading" role="status" aria-live="polite"><PercentSpinner /><span className="app-splash-dots">Loading page</span>
     {slow && <span>Taking too long. <button type="button" className="secondary-button" onClick={reload}>Reload page</button></span>}
   </div>;
 }
