@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Boxes, CheckCircle2, Download, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, Wallet, WifiOff, Wrench, X } from 'lucide-react';
 import { sendPasswordReset } from '../api/auth.js';
 import { AuthBackdrop, AuthInput } from './authParts.jsx';
 import { prepareWelcomeVoice } from '../lib/welcomeVoice.js';
@@ -120,9 +120,15 @@ function useInstallPrompt() {
   return { canInstall: available, installed, install };
 }
 
+const EMAIL_KEY = 'tsg-login-email';
+const savedEmail = () => { try { return localStorage.getItem(EMAIL_KEY) || ''; } catch { return ''; } };
+const greeting = () => { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'; };
+const POINTS = [[Wrench, 'Jobs & service reports'], [Wallet, 'Cash, invoices & petty cash'], [Boxes, 'Stock, machines & staff']];
+
 export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLoginNotice, notice }) {
   const [mode, setMode] = useState('signin');           // 'signin' | 'forgot'
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(savedEmail);
+  const [remember, setRemember] = useState(() => Boolean(savedEmail()));
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -142,6 +148,7 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
     onClearLoginNotice();
     try {
       await onLogin({ email: email.trim(), password });
+      try { if (remember) localStorage.setItem(EMAIL_KEY, email.trim()); else localStorage.removeItem(EMAIL_KEY); } catch { /* storage blocked */ }
       // Success: the app opens the dashboard straight away.
     } catch (err) {
       onLoginError(err.message || 'Could not sign in. Check your details and try again.');
@@ -184,18 +191,32 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
   };
   const switchMode = next => { onClearLoginNotice(); setResetSent(false); setMode(next); };
 
+  // A soft light follows the pointer across the page.
+  const glow = event => {
+    event.currentTarget.style.setProperty('--px', `${event.clientX}px`);
+    event.currentTarget.style.setProperty('--py', `${event.clientY}px`);
+  };
+
   return (
-    <div className="auth-page">
+    <div className="auth-page" onPointerMove={glow}>
       <AuthBackdrop />
+      <aside className="auth-brand">
+        <img className="auth-brand-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
+        <div className="auth-brand-copy">
+          <span className="auth-greet">{greeting()}</span>
+          <p className="auth-brand-title">Run service, cash and stock in one place.</p>
+          <ul className="auth-points">
+            {POINTS.map(([Icon, text]) => <li key={text}><span><Icon size={18} /></span>{text}</li>)}
+          </ul>
+        </div>
+      </aside>
+
       <main className="auth-main">
         <div className="auth-card">
-          <div className="auth-mobile-brand">
-            <img className="auth-mobile-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
-          </div>
-
           {mode === 'signin' ? <>
             <header className="auth-head">
                             <h2>Sign in</h2>
+              <p>Welcome back. Enter your details.</p>
             </header>
 
             <form onSubmit={submit} key={failed} className={`auth-form${failed ? ' login-form-shake' : ''}`}>
@@ -222,8 +243,9 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </AuthInput>
+                {capsLock && <small id="login-caps" className="login-hint"><AlertTriangle size={13} />Caps Lock is on</small>}
                 <div className="auth-field-row">
-                  {capsLock ? <small id="login-caps" className="login-hint"><AlertTriangle size={13} />Caps Lock is on</small> : <span />}
+                  <label className="auth-check"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /><span>Remember me</span></label>
                   <button type="button" className="auth-link" onClick={() => switchMode('forgot')}>Forgot password?</button>
                 </div>
               </div>
