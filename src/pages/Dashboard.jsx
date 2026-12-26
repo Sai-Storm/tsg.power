@@ -14,6 +14,7 @@ import useMyWork from './dashboard/useMyWork.js';
 import { MetricCard } from './dashboard/widgets.jsx';
 import { AdminCharts, RecentPayments } from './dashboard/AdminPanels.jsx';
 import { JobStatusPanel, RecentJobs } from './dashboard/EmployeePanels.jsx';
+import '../operations.css';
 
 // Admin sees the company; Staff and Finance see their own work (Finance also
 // gets shortcuts to the money pages).
