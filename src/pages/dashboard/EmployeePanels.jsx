@@ -24,13 +24,13 @@ export function RecentJobs() {
     <section className="panel jobs-panel">
       <PanelHeading title="Recent job orders" subtitle="Latest five" to="/jobs" linkLabel="View all" />
       <div className="table-scroll">
-        <table className="data-table dashboard-table">
+        <table className="data-table dashboard-table phone-cards">
           <thead><tr><th>JOB ORDER</th><th>CUSTOMER / MACHINE</th><th>ASSIGNED TO</th><th>STATUS</th><th>DUE</th></tr></thead>
           <tbody>
             {rows.slice(0, 5).map(row => (
               <tr key={row._id || row[0]}>
-                <td><b className="record-link">{row[0]}</b></td><td>{row[1]}</td><td>{row[2]}</td>
-                <td><Status value={row[5] || 'New'} /></td><td>{row[3]}</td>
+                <td data-label="Job order"><b className="record-link">{row[0]}</b></td><td data-label="Customer / machine">{row[1]}</td><td data-label="Assigned to">{row[2]}</td>
+                <td data-label="Status"><Status value={row[5] || 'New'} /></td><td data-label="Due">{row[3]}</td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={5} className="empty-state">{rowsState(query, rows)}</td></tr>}

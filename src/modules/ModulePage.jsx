@@ -488,8 +488,8 @@ ${{ Admin: 'Admins can approve, pay and manage everything.', Finance: 'Finance c
           <button className={`secondary-button filter-button ${filterOpen ? 'filter-selected' : ''}`} onClick={() => setFilterOpen(value => !value)}><Filter size={15} /> Filters {statusFilter && <span className="filter-count">1</span>}</button>
           {slug !== 'notifications' && <>
             <span className="toolbar-separator" />
-            {slug !== 'service-reports' && manages && <button className="secondary-button export-button" onClick={() => onExport('xlsx')}><FileDown size={15} /> Export Excel</button>}
-            <button className="secondary-button export-button" onClick={() => onExport('pdf')}><Download size={15} /> Export list PDF</button>
+            {slug !== 'service-reports' && manages && <button className="secondary-button export-button" onClick={() => onExport('xlsx')}><FileDown size={15} /> <span><span className="wide-word">Export </span>Excel</span></button>}
+            <button className="secondary-button export-button" onClick={() => onExport('pdf')}><Download size={15} /> <span><span className="wide-word">Export list </span>PDF</span></button>
           </>}
         </div>
       </div>

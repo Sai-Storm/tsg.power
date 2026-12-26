@@ -252,7 +252,7 @@ export default function ReportsPage({ notify }) {
           <span className="report-count">{loading ? 'Loading…' : `${rows.length} records`}</span>
         </div>
         <div className="table-scroll">
-          <table className="data-table">
+          <table className="data-table phone-cards">
             <thead>
               <tr>
                 {sourceInfo.columns.map(column => (
@@ -264,7 +264,7 @@ export default function ReportsPage({ notify }) {
               {rows.map((row, index) => (
                 <tr key={`${row[0]}-${index}`}>
                   {row.map((cell, i) => (
-                    <td key={i}>{isStatus(cell) ? <Status value={cell} /> : cell}</td>
+                    <td key={i} data-label={sourceInfo.columns[i]}>{isStatus(cell) ? <Status value={cell} /> : cell}</td>
                   ))}
                 </tr>
               ))}

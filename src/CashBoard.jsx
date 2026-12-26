@@ -80,10 +80,10 @@ function ByMonthBank({ month: boardMonth, notify }) {
         <td className={`num ${row.net < 0 ? 'out' : 'in'}`}><b>{row.net < 0 ? '−' : ''}{plain(Math.abs(row.net))}</b></td></tr>)}
         {!shown.length && <tr><td colSpan={5} className="empty-state">{book.isLoading ? 'Loading…' : 'No money in or out this month.'}</td></tr>}</tbody>
     </table></div>
-    {bank && <div className="table-scroll"><table className="data-table cb-table">
+    {bank && <div className="table-scroll"><table className="data-table cb-table phone-cards">
       <thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>Party</th><th>Job order</th><th>Method</th><th className="num">Cash in</th><th className="num">Cash out</th></tr></thead>
-      <tbody>{lines.map((row, index) => <tr key={`${row.reference}-${index}`}><td>{shortDate(row.date)}</td><td><b>{row.reference || '—'}</b></td><td>{row.type}</td><td>{row.party || '—'}</td><td>{row.job_order || '—'}</td><td>{row.method || '—'}</td>
-        <td className="num in">{num(row.debit) ? plain(row.debit) : ''}</td><td className="num out">{num(row.credit) ? plain(row.credit) : ''}</td></tr>)}
+      <tbody>{lines.map((row, index) => <tr key={`${row.reference}-${index}`}><td data-label="Date">{shortDate(row.date)}</td><td data-label="Reference"><b>{row.reference || '—'}</b></td><td data-label="Type">{row.type}</td><td data-label="Party">{row.party || '—'}</td><td data-label="Job order">{row.job_order || '—'}</td><td data-label="Method">{row.method || '—'}</td>
+        <td data-label="Cash in" className="num in">{num(row.debit) ? plain(row.debit) : ''}</td><td data-label="Cash out" className="num out">{num(row.credit) ? plain(row.credit) : ''}</td></tr>)}
         {!lines.length && <tr><td colSpan={8} className="empty-state">No entries for {bank} in {longMonth(month)}.</td></tr>}</tbody>
     </table></div>}
   </section>;
@@ -200,13 +200,13 @@ export default function CashBoard({ notify }) {
             <label className="cb-search"><Search size={14} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search reference, job, party" aria-label="Search cash book" /></label>
           </div>
         </div>
-        <div className="table-scroll"><table className="data-table cb-table">
+        <div className="table-scroll"><table className="data-table cb-table phone-cards">
           <thead><tr><th>Date</th><th>Reference</th><th>Category</th><th>Job order</th><th>Party</th><th>Description</th><th className="num">Cash in</th><th className="num">Cash out</th><th className="num">Balance</th></tr></thead>
           <tbody>
             <tr className="cb-fixed"><td>{shortDate(`${month}-01`)}</td><td colSpan={7}><b>Opening balance</b></td><td className="num"><b>{plain(summary.opening)}</b></td></tr>
-            {visibleEntries.map((entry, index) => <tr key={`${entry.reference}-${index}`}><td>{shortDate(entry.date)}</td><td><b>{entry.reference}</b></td><td>{entry.category}</td><td>{entry.job_number || '—'}</td><td>{entry.party || '—'}</td><td className="cb-desc">{entry.description || '—'}</td><td className="num in">{num(entry.cash_in) ? plain(entry.cash_in) : ''}</td><td className="num out">{num(entry.cash_out) ? plain(entry.cash_out) : ''}</td><td className="num">{plain(entry.balance)}</td></tr>)}
+            {visibleEntries.map((entry, index) => <tr key={`${entry.reference}-${index}`}><td data-label="Date">{shortDate(entry.date)}</td><td data-label="Reference"><b>{entry.reference}</b></td><td data-label="Category">{entry.category}</td><td data-label="Job order">{entry.job_number || '—'}</td><td data-label="Party">{entry.party || '—'}</td><td data-label="Description" className="cb-desc">{entry.description || '—'}</td><td data-label="Cash in" className="num in">{num(entry.cash_in) ? plain(entry.cash_in) : ''}</td><td data-label="Cash out" className="num out">{num(entry.cash_out) ? plain(entry.cash_out) : ''}</td><td data-label="Balance" className="num">{plain(entry.balance)}</td></tr>)}
             {!visibleEntries.length && <tr><td colSpan={9} className="empty-state">{monthEntries.length ? 'No entries match this filter.' : 'No cash movements this month.'}</td></tr>}
-            <tr className="cb-fixed total"><td colSpan={6}><b>Closing balance</b></td><td className="num in"><b>{plain(summary.income)}</b></td><td className="num out"><b>{plain(summary.expense)}</b></td><td className="num"><b>{plain(closing)}</b></td></tr>
+            <tr className="cb-fixed total"><td colSpan={6}><b>Closing balance</b></td><td data-label="Cash in" className="num in"><b>{plain(summary.income)}</b></td><td data-label="Cash out" className="num out"><b>{plain(summary.expense)}</b></td><td data-label="Balance" className="num"><b>{plain(closing)}</b></td></tr>
           </tbody>
         </table></div>
       </section>
@@ -220,9 +220,9 @@ export default function CashBoard({ notify }) {
               <b>{plain(value)}</b><small>{label}</small>
             </div>)}
           </div>
-          <div className="table-scroll"><table className="data-table cb-table">
+          <div className="table-scroll"><table className="data-table cb-table phone-cards">
             <thead><tr><th>Invoice</th><th>Job order</th><th>Customer</th><th>Due</th><th className="num">Invoice</th><th className="num">Received</th><th className="num">Outstanding</th></tr></thead>
-            <tbody>{receivables.map(item => <tr key={item.number}><td><b>{item.number}</b></td><td>{item.job_number || '—'}</td><td>{item.customer || '—'}</td><td className={num(item.days_overdue) > 0 ? 'out' : ''}>{shortDate(item.due_date)}{num(item.days_overdue) > 0 ? ` · ${item.days_overdue}d late` : ''}</td><td className="num">{plain(item.total)}</td><td className="num in">{plain(item.received)}</td><td className="num"><b>{plain(item.outstanding)}</b></td></tr>)}
+            <tbody>{receivables.map(item => <tr key={item.number}><td data-label="Invoice"><b>{item.number}</b></td><td data-label="Job order">{item.job_number || '—'}</td><td data-label="Customer">{item.customer || '—'}</td><td data-label="Due" className={num(item.days_overdue) > 0 ? 'out' : ''}>{shortDate(item.due_date)}{num(item.days_overdue) > 0 ? ` · ${item.days_overdue}d late` : ''}</td><td data-label="Invoice amount" className="num">{plain(item.total)}</td><td data-label="Received" className="num in">{plain(item.received)}</td><td data-label="Outstanding" className="num"><b>{plain(item.outstanding)}</b></td></tr>)}
               {!receivables.length && <tr><td colSpan={7} className="empty-state">No outstanding invoices.</td></tr>}</tbody>
           </table></div>
         </section>

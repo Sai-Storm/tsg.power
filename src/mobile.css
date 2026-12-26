@@ -1,0 +1,169 @@
+/* Phones (720px and narrower) ------------------------------------------------------
+   Everything here is only for phones; tablets and computers never use it.
+   Page styles are loaded after this file, so each rule starts with html[data-theme]
+   (or uses !important) to stay in charge. */
+@media (max-width:720px){
+
+/* ---- Top bar: shows which page you are on; buttons are big enough for a thumb ---- */
+html[data-theme] .app-shell .topbar{gap:8px}
+html[data-theme] .app-shell .topbar-left{flex:1;min-width:0;gap:10px}
+html[data-theme] .app-shell .breadcrumbs{display:block!important;flex:1;min-width:0}
+html[data-theme] .app-shell .breadcrumbs>:not(b){display:none}
+html[data-theme] .app-shell .breadcrumbs b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700}
+html[data-theme] .app-shell .topbar-right{flex:none;gap:2px}
+html[data-theme] .app-shell .topbar-right .top-icon{width:42px;height:42px}
+html[data-theme] .app-shell .top-count{font-size:12px}
+html[data-theme] .app-shell .avatar{font-size:12px}
+
+/* ---- Slide-out menu: rows keep their full height and the list scrolls ---- */
+html[data-theme] .app-shell .sidebar nav>*{flex:none}
+
+/* ---- Text that was too small to read ---- */
+html[data-theme] .app-shell :is(.page-footer,.eyebrow,.status-badge,.stat-delta,.attention-count,.hr-pill,.panel-heading p,.record-avatar-fallback,.table-footer,.report-count,.summary-card small,.cb-stat em){font-size:12px}
+html[data-theme] .app-shell :is(.page-content small,.data-table th,.data-table td.num){font-size:max(12px,.85em)}
+html[data-theme] .app-shell .module-table td[data-label]::before{font-size:12px;letter-spacing:.03em}
+html[data-theme] .app-shell .cb-aging-bars small{font-size:12px;white-space:normal;line-height:1.2}
+html[data-theme] .app-shell .dashboard-quick .quick-links>a{font-size:13px}
+html[data-theme] .app-shell .page-footer{flex-wrap:wrap;gap:4px 12px}
+
+/* ---- Fields: 16px text stops iPhones from zooming in when you tap a box ---- */
+html[data-theme] :is(.app-shell,.modal) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){font-size:16px!important}
+html[data-theme="dark"] input:is([type=date],[type=month],[type=time],[type=datetime-local]){color-scheme:dark}
+html[data-theme="light"] input:is([type=date],[type=month],[type=time],[type=datetime-local]){color-scheme:light}
+
+/* ---- Small links and buttons get a larger touch area ---- */
+html[data-theme] .more-text-toggle{display:inline-flex;align-items:center;min-height:36px;margin:-6px 0 -8px;padding:0 10px 0 0;font-size:13.5px}
+html[data-theme] .auth-link{min-height:40px}
+html[data-theme] .app-shell .nid-reminder>span{flex:1 1 70%;min-width:0}
+html[data-theme] .app-shell .nid-reminder a{display:inline-flex;align-items:center;min-height:40px}
+html[data-theme] .app-shell :is(.ins-expand,.pagination button){width:42px;height:42px;font-size:14px}
+html[data-theme] .app-shell .chart-empty :is(b,span){font-size:13px}
+html[data-theme] .app-shell :is(.cb-toggle,.news-filters) button{min-height:40px}
+html[data-theme] .app-shell .page-content :is(.icon-button,.ops-link,.news-admin button){min-height:40px;min-width:40px}
+
+/* ---- Page header: small, with its buttons side by side ---- */
+html[data-theme] .app-shell .page-header-card{padding:14px}
+html[data-theme] .app-shell .page-header-side{width:100%}
+html[data-theme] .app-shell .page-header-side .page-header-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+html[data-theme] .app-shell .page-header-side .page-header-actions>*{flex:1 1 calc(50% - 4px);min-width:0;min-height:44px;padding-inline:8px;font-size:13.5px;line-height:1.2;white-space:normal;text-align:center;justify-content:center}
+html[data-theme] .app-shell .page-heading{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;text-align:left}
+html[data-theme] .app-shell .page-heading>*{width:100%;margin-inline:0}
+
+/* ---- Lists: search on one row, the buttons together on the next ---- */
+html[data-theme] .app-shell .list-toolbar{padding:12px;gap:8px}
+html[data-theme] .app-shell .list-toolbar .search-box{width:100%;min-height:46px}
+html[data-theme] .app-shell .list-actions{display:flex;flex-wrap:nowrap;gap:8px;width:100%}
+html[data-theme] .app-shell .list-actions .toolbar-separator,
+html[data-theme] .app-shell .list-actions .wide-word{display:none}
+html[data-theme] .app-shell .list-actions>button{flex:1 1 0;width:auto;min-width:0;min-height:44px;padding:0 8px;justify-content:center;font-size:14px}
+html[data-theme] .app-shell .filter-panel{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+html[data-theme] .app-shell .filter-panel label{min-width:0}
+html[data-theme] .app-shell .filter-panel>label:first-child,
+html[data-theme] .app-shell .filter-panel>:not(label){grid-column:1/-1}
+html[data-theme] .app-shell .filter-panel .row-action-button{min-height:44px}
+
+/* Record cards: separate from each other and from the panel edge */
+html[data-theme] .app-shell .module-panel .table-scroll{padding:10px 10px 0;overflow:visible}
+html[data-theme] .app-shell .module-table tbody tr{border:1px solid var(--ui-line)!important;border-radius:14px;background:var(--ui-card-2)!important;row-gap:6px}
+html[data-theme] .app-shell .module-table td{font-size:15px;height:auto;min-height:0}
+html[data-theme] .app-shell .module-table td.cell-key{font-size:16.5px}
+html[data-theme] .app-shell .module-table td.actions-cell{padding-top:10px}
+html[data-theme] .app-shell .module-table .row-actions{display:flex;width:100%;gap:8px;justify-content:flex-end}
+html[data-theme] .app-shell .module-table .row-view-button{min-height:42px;padding:0 18px;font-size:14px}
+html[data-theme] .app-shell .module-table .row-more-button{width:46px;height:42px}
+
+/* ---- The "…" menu opens from the bottom of the screen ---- */
+html[data-theme] .row-actions-dismiss{z-index:999;background:rgba(2,10,20,.55)}
+html[data-theme] .row-action-popover{z-index:1000;top:auto!important;left:0!important;right:0;bottom:0;width:auto;max-height:75dvh;
+  padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-width:1px 0 0}
+html[data-theme] .row-action-popover>strong{padding:8px 12px 12px;font-size:14px}
+html[data-theme] .row-action-popover>button{flex:none;min-height:50px;padding:0 12px;border-radius:12px;font-size:16px}
+
+/* ---- Dialogs use the full width and sit at the bottom, near the thumb ---- */
+html[data-theme] .modal-backdrop:has(>.modal){padding:0;align-items:end;place-items:end stretch}
+html[data-theme] .modal-backdrop>.modal{width:100%;max-width:none;max-height:94dvh;margin:0;border-radius:20px 20px 0 0;overscroll-behavior:contain}
+html[data-theme] .modal>.modal-footer{flex-direction:row;flex-wrap:wrap;gap:8px;border-radius:0;padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+html[data-theme] .modal>.modal-footer>button{flex:1 1 calc(50% - 4px);width:auto;min-width:0;min-height:48px;padding-inline:10px;font-size:15px;line-height:1.2;white-space:normal;justify-content:center}
+html[data-theme] .modal .detail-value{min-height:0;height:auto;padding:10px 12px;border-radius:10px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+html[data-theme] .modal :is(.eyebrow,.status-badge,small){font-size:12.5px}
+
+/* ---- Tabs stay on one row; swipe sideways to see the rest ---- */
+html[data-theme] .app-shell :is(.hr-tabs,.di-tabs){display:flex;flex-wrap:nowrap;width:100%;max-width:100%;overflow-x:auto;scrollbar-width:none!important;
+  background:var(--ui-card);border-color:var(--ui-line)}
+html[data-theme] .app-shell :is(.hr-tabs,.di-tabs)::-webkit-scrollbar{display:none}
+html[data-theme] .app-shell :is(.hr-tabs,.di-tabs)>button{flex:1 0 auto;justify-content:center;min-height:42px;padding:0 14px;font-size:14px;white-space:nowrap}
+html[data-theme] .app-shell .hr-tabs>button:not(.active){color:var(--ui-muted)}
+html[data-theme] .app-shell .hist-modules a{min-height:42px}
+
+/* ---- Figures: two in a row instead of one long column ---- */
+html[data-theme] .app-shell .ins-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-theme] .app-shell .ins-tiles>:last-child:nth-child(odd){grid-column:1/-1}
+html[data-theme] .app-shell .ins-tile{padding:12px;min-width:0}
+html[data-theme] .app-shell .ins-tile b{font-size:18px;white-space:normal;overflow-wrap:anywhere}
+html[data-theme] .app-shell .ins-tile span{font-size:13px}
+html[data-theme] .app-shell .ins-two{grid-template-columns:minmax(0,1fr)}
+html[data-theme] .app-shell .ins-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-theme] .app-shell .ins-title{flex-wrap:wrap;gap:4px 8px;font-size:17px}
+html[data-theme] .app-shell .di-hist-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+
+/* ---- Filters: full width, two in a row where they fit ---- */
+html[data-theme] .app-shell .ins-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html[data-theme] .app-shell .ins-filters>*{min-width:0;max-width:100%}
+html[data-theme] .app-shell .ins-filters>:is(.ins-grow,.ops-search,.ins-check,button,.ins-actions){grid-column:1/-1}
+html[data-theme] .app-shell .ins-filters>span.ins-grow:empty{display:none}
+html[data-theme] .app-shell .ins-filters :is(input:not([type=checkbox]),select){width:100%;min-width:0}
+html[data-theme] .app-shell .ins-filters>label:only-of-type,
+html[data-theme] .app-shell .ins-filters>.ops-search+label:last-of-type{grid-column:1/-1}
+html[data-theme] .app-shell .cb-search{flex:1 1 100%;min-height:44px}
+html[data-theme] .app-shell .ins-filters>label:has(+ .ins-check){grid-column:1/-1}
+html[data-theme] .app-shell .cb-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;align-items:end}
+html[data-theme] .app-shell .cb-filters>:is(.cb-toggle,.cb-search,button){grid-column:1/-1;min-width:0}
+html[data-theme] .app-shell .cb-filters :is(.cb-month,.cb-month input,.cb-month select){width:100%;min-width:0}
+html[data-theme] .app-shell .cb-panel .panel-heading{flex-direction:column;align-items:stretch;gap:12px}
+html[data-theme] .app-shell .cb-toggle{display:flex;width:100%}
+html[data-theme] .app-shell .cb-toggle>button{flex:1 0 auto;justify-content:center}
+html[data-theme] .app-shell .report-filters{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px 10px}
+html[data-theme] .app-shell .report-filters>label{min-width:0;width:auto}
+html[data-theme] .app-shell .report-filters>label input{width:100%;min-width:0}
+html[data-theme] .app-shell .report-count{white-space:nowrap}
+html[data-theme] .app-shell .hr-field :is(input:not([type=checkbox]),select,textarea){min-height:46px;color:var(--ui-ink);background:var(--ui-card-2);border-color:var(--ui-line)}
+
+/* ---- Wide tables (cash book, receivables, reports, recent jobs) become cards ---- */
+html[data-theme] .app-shell .table-scroll:has(>.phone-cards){overflow:visible;padding:10px}
+html[data-theme] .app-shell table.phone-cards{display:block;width:100%;min-width:0}
+html[data-theme] .app-shell .phone-cards thead{display:none}
+html[data-theme] .app-shell .phone-cards tbody{display:grid;gap:10px}
+html[data-theme] .app-shell .phone-cards tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:12px 14px;border:1px solid var(--ui-line);border-radius:14px;background:var(--ui-card-2)}
+html[data-theme] .app-shell .phone-cards td{display:block;position:static;width:auto;max-width:none;min-width:0;height:auto;padding:0!important;border:0!important;box-shadow:none;background:transparent!important;text-align:left;font-size:15px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+html[data-theme] .app-shell .phone-cards td :is(b,strong){font-size:inherit}
+html[data-theme] .app-shell .phone-cards td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:700;color:var(--ui-muted)}
+html[data-theme] .app-shell .phone-cards td:is(:empty){display:none}
+html[data-theme] .app-shell .phone-cards td:is(.cb-desc,.empty-state,[colspan="6"]){grid-column:1/-1}
+html[data-theme] .app-shell .phone-cards td.empty-state{text-align:center;padding:14px 0!important}
+
+/* Comparison tables stay tables: the first column stays put while you swipe */
+html[data-theme] .app-shell .cb-table:not(.phone-cards) :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--ui-card)!important}
+
+/* Row cards on HR, stock and money pages: a name and its small note go under each other */
+html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;justify-items:end;align-items:start}
+html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]::before{grid-row:1/span 6}
+html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]>*{grid-column:2}
+html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]:empty{display:none}
+
+/* Grey text straight on the page background was too pale */
+html[data-theme] .app-shell :is(.page-heading p,.page-heading .eyebrow,.page-footer){color:var(--ui-muted)}
+html[data-theme] .app-shell .settings-tabs{margin-bottom:14px}
+html[data-theme] .app-shell .dash-panels .panel :is(b,strong){font-size:max(13px,1em)}
+
+/* Unpaid money by age: a plain list, because large amounts ran into each other under the bars */
+html[data-theme] .app-shell .cb-aging-bars{grid-template-columns:minmax(0,1fr);gap:0;padding:0 14px 6px}
+html[data-theme] .app-shell .cb-aging-bars>div{flex-direction:row-reverse;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--ui-line)}
+html[data-theme] .app-shell .cb-aging-bars .age-bar{display:none}
+html[data-theme] .app-shell .cb-aging-bars :is(b,small){font-size:14px}
+html[data-theme] .app-shell .cb-table:not(.phone-cards) :is(th,td){padding-inline:8px;letter-spacing:0}
+
+/* Dashboard: labels are shown in full and a status stays on one line */
+html[data-theme] .app-shell .pending-bar-row{grid-template-columns:minmax(0,1fr) 40px 26px 14px}
+html[data-theme] .app-shell .pending-bar-label{white-space:normal;line-height:1.25}
+html[data-theme] .app-shell .status-badge{display:inline-flex;align-items:center;white-space:nowrap}
+}

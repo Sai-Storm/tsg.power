@@ -6,6 +6,7 @@ import App from './App.jsx';
 import './index.css';
 import './functional.css';
 import './ux.css';
+import './mobile.css';
 
 try { document.documentElement.dataset.theme = localStorage.getItem('tsg-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }
 try { const themeMeta = document.querySelector('meta[name="theme-color"]'); if (themeMeta) themeMeta.setAttribute('content', document.documentElement.dataset.theme === 'light' ? '#c6d9fb' : '#0a2353'); } catch { /* Ignore missing theme meta. */ }
