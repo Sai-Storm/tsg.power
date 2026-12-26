@@ -3,6 +3,7 @@
 // JavaScript error or on a page that does not show its heading.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { buildXlsx } from '../src/excel.js';
 
 const user = role => ({ id: `test-${role}`, name: `Test ${role}`, username: role.toLowerCase(), role, avatar: '', email: `${role.toLowerCase()}@example.test`, phone: '' });
 
@@ -78,7 +79,7 @@ async function withErp(page) {
   const answer = (part, value) => page.route(url => url.href.includes(part), route => (route.request().method() === 'OPTIONS' ? route.fallback() : route.fulfill(json(value))));
   await answer('/rest/v1/jobs', [{ number: 'TSG-1' }]);
   await answer('/rest/v1/customers', [{ id: 'c1', name: 'ACME' }]);
-  await answer('/rpc/schema_version', '20261231960000');
+  await answer('/rpc/schema_version', '20261231970000');
   await page.route(/rpc\/save_historical_records/, route => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     const body = route.request().postDataJSON(); sent.push(body);
@@ -99,7 +100,7 @@ test('income: make a table, fill it by hand, link, review and save', async ({ pa
   await page.getByRole('button', { name: 'Move Amount earlier' }).click();
   await cell(page, 'Name of your own column').fill('Truck no.');
   await cell(page, 'Name of your own column').press('Enter');
-  await page.getByRole('button', { name: 'Create table' }).click();
+  await page.getByRole('button', { name: 'Create table', exact: true }).click();
   await expect(page.locator('.hist-grid tbody tr')).toHaveCount(4);
   await expect(page.locator('.hist-grid thead th')).toHaveText(['#', 'Date*', 'Job order', 'Amount*', 'Party', 'Truck no.', 'Running total', '']);
 
@@ -134,7 +135,7 @@ test('income: make a table, fill it by hand, link, review and save', async ({ pa
   expect(sent.at(-1).p_payload.rows).toEqual([{ date: '2024-01-15', job: 'tsg-1', amount: 1250000, description: 'Truck no.: 7K-1' }, { date: '2024-01-20', amount: 500 }]);
   // The saved rows are not offered a second time.
   await page.getByRole('tab', { name: 'Add historical records' }).click();
-  await expect(page.getByRole('button', { name: 'Create table' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create table', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove column Truck no.' }), 'the columns are remembered').toBeVisible();
   expect(errors, 'no JavaScript errors').toEqual([]);
 });
@@ -143,7 +144,7 @@ test('job orders: a customer links by name, and removing a filled column asks fi
   const errors = await openAs(page, 'Admin', '/data-import');
   await withErp(page);
   await page.getByRole('link', { name: 'Job orders', exact: true }).click();
-  await page.getByRole('button', { name: 'Create table' }).click();
+  await page.getByRole('button', { name: 'Create table', exact: true }).click();
   await cell(page, 'Job date row 1').fill('2024-01-15'); await cell(page, 'Customer row 1').fill('Nobody'); await cell(page, 'Job title row 1').fill('Overhaul');
   await expect(cell(page, 'Customer row 1')).toHaveClass(/hist-missing/);
   await expect(page.locator('.hist-grid tbody tr').first()).toContainText('Fix');
@@ -166,8 +167,83 @@ test('every module can make its table', async ({ page }) => {
   expect(links).toHaveLength(14);
   for (const link of links) {
     await page.locator(`a.hist-card[href="${link}"], .hist-modules a[href="${link}"]`).first().click();
-    await page.getByRole('button', { name: 'Create table' }).click();
+    await page.getByRole('button', { name: 'Create table', exact: true }).click();
     await expect(page.locator('.hist-grid tbody tr').first(), link).toBeVisible();
   }
   expect(errors, 'no JavaScript errors').toEqual([]);
+});
+
+const workbook = sheets => { const file = buildXlsx(sheets); return { name: 'old-income.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: file }; };
+async function choose(page, sheets) {
+  const { bytes, ...file } = workbook(sheets);
+  const buffer = Buffer.from(bytes instanceof Blob ? await bytes.arrayBuffer() : bytes);
+  await page.getByLabel('Excel file').setInputFiles({ ...file, buffer });
+}
+
+test('income: the table is made exactly from an Excel file, then saved', async ({ page }) => {
+  const errors = await openAs(page, 'Finance', '/data-import');
+  const sent = await withErp(page);
+  await page.getByRole('link', { name: 'Income', exact: true }).click();
+  await choose(page, [
+    { name: 'Notes', columns: [{ header: 'About' }], rows: [['x']] },
+    { name: 'January', title: 'TSG POWER ENGINEERING', columns: [{ header: 'Received on', type: 'date' }, { header: 'Customer' }, { header: 'Truck no.' }, { header: 'Amount', type: 'number' }, { header: 'Job order' }],
+      rows: [['2024-01-15', 'ACME', '7K-1', 1250000, 'TSG-1'], ['2024-01-20', 'Beta', '', 500, '']] }]);
+  await cell(page, 'Sheet').selectOption({ label: 'January' });
+  await expect(page.getByText('The ERP needs: Date')).toBeVisible();
+  await cell(page, 'Received on goes to').selectOption({ label: 'Date *' });
+  await cell(page, 'Customer goes to').selectOption({ label: 'Party' });
+  await expect(page.getByText('The ERP needs:')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Create table with/ }).click();
+  await expect(page.locator('.hist-grid thead th')).toHaveText(['#', 'Date*', 'Party', 'Truck no.', 'Amount*', 'Job order', 'Running total', '']);
+  await expect(cell(page, 'Date row 1')).toHaveValue('2024-01-15');
+  await expect(cell(page, 'Amount row 1')).toHaveValue('1250000');
+  await expect(cell(page, 'Job order row 1')).toHaveClass(/hist-linked/);
+  await expect(cell(page, 'Period to')).toHaveValue('2024-01-20');
+  // A total line comes in as a row and is taken out by hand.
+  const lines = await page.locator('.hist-grid tbody tr').count();
+  if (lines === 3) await page.getByRole('button', { name: 'Delete row 3' }).click();
+  await page.getByRole('button', { name: 'Review the records' }).click();
+  await page.getByRole('button', { name: 'Save historical records' }).click();
+  await page.locator('.modal, [role=dialog]').getByRole('button', { name: 'Save historical records' }).click();
+  await expect(page.getByRole('tab', { name: 'Saved records' })).toHaveAttribute('aria-selected', 'true');
+  expect(sent.at(-1).p_payload.rows).toEqual([{ date: '2024-01-15', party: 'ACME', amount: 1250000, job: 'TSG-1', description: 'Truck no.: 7K-1' }, { date: '2024-01-20', party: 'Beta', amount: 500 }]);
+  await page.getByRole('tab', { name: 'Add historical records' }).click();
+  await expect(page.getByRole('button', { name: 'Create table from Excel' }), 'saved rows are not offered again').toBeVisible();
+  expect(errors, 'no JavaScript errors').toEqual([]);
+});
+
+test('a big Excel file is shown in pages, and rows to fix are found', async ({ page }) => {
+  const errors = await openAs(page, 'Admin', '/data-import');
+  await withErp(page);
+  await page.getByRole('link', { name: 'Suppliers', exact: true }).click();
+  const rows = Array.from({ length: 1500 }, (_, i) => [i === 1234 ? '' : `Supplier ${i + 1}`, '0' + (9000000 + i), `old ${i}`]);
+  await choose(page, [{ name: 'S', columns: [{ header: 'Supplier name' }, { header: 'Phone' }, { header: 'Old code' }], rows }]);
+  await page.getByRole('button', { name: 'Create table with 1,500 row(s)' }).click();
+  await expect(page.getByText('Rows 1–100 of 1,500').first()).toBeVisible();
+  await expect(cell(page, 'Phone row 1')).toHaveValue('09000000');
+  await page.getByRole('button', { name: 'Next row to fix (1)' }).click();
+  await expect(cell(page, 'Supplier name row 1235')).toBeFocused();
+  const started = Date.now();
+  await cell(page, 'Supplier name row 1235').pressSequentially('Fixed name');
+  console.log('ms per key, 1500 rows:', Math.round((Date.now() - started) / 10));
+  await expect(page.getByRole('button', { name: /Next row to fix/ })).toHaveCount(0);
+  expect(errors, 'no JavaScript errors').toEqual([]);
+});
+
+test('a file that is not a workbook gives a clear message', async ({ page }) => {
+  await openAs(page, 'Admin', '/historical-records/income');
+  await page.getByLabel('Excel file').setInputFiles({ name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a workbook at all, only words') });
+  await expect(page.getByText(/not a valid .xlsx workbook/)).toBeVisible();
+});
+
+test('phone: a long table is still visible after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAs(page, 'Admin', '/historical-records/income');
+  await cell(page, 'Number of rows').fill('100');
+  await page.getByRole('button', { name: 'Create table', exact: true }).click();
+  await cell(page, 'Party row 50').fill('ACME');
+  await page.reload();
+  await cell(page, 'Party row 50').scrollIntoViewIfNeeded();
+  await expect(cell(page, 'Party row 50')).toHaveValue('ACME');
+  await expect.poll(() => page.locator('#hist-step-3').evaluate(panel => getComputedStyle(panel).opacity)).toBe('1');
 });

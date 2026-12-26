@@ -63,16 +63,16 @@ const WRITE_COLUMNS = {
   customers: ['name', 'trading_name', 'customer_type', 'tax_number', 'contact_person', 'designation', 'phone', 'email', 'additional_contacts', 'billing_address', 'service_sites', 'payment_terms', 'credit_limit', 'status', 'notes'],
   quotations: ['date', 'valid_until', 'customer_id', 'machine_id', 'attention', 'job_type', 'prepared_by', 'scope_of_work', 'items', 'service_charge', 'travel_fee', 'tax_rate', 'advance_percent', 'payment_terms', 'terms', 'acceptance_evidence', 'subtotal', 'tax', 'total', 'status'],
   jobs: ['job_date', 'job_type', 'status', 'department', 'customer_id', 'site_location', 'quotation_id', 'customer_approval', 'payment_terms', 'title', 'machine_id', 'equipment_type', 'equipment_model', 'serial_number', 'description', 'scope_of_work', 'expected_result', 'special_instructions', 'planned_start_date', 'planned_end_date', 'site_visit_date', 'team_leader', 'assigned_to', 'assigned_employees', 'supporting_staff', 'vehicle_id', 'assignment_date', 'responsibilities', 'job_amount', 'service_charge', 'travel_fee', 'additional_charges', 'note', 'notes', 'cancellation_reason'],
-  'service-reports': ['job_id', 'service_date', 'started_at', 'finished_at', 'technicians', 'customer_complaint', 'findings', 'work_done', 'parts_used', 'test_results', 'recommendations', 'attachments', 'customer_representative', 'customer_acceptance', 'acceptance_notes', 'technician_signature', 'customer_signature', 'status'],
-  machines: ['name', 'customer_id', 'site_location', 'machine_type', 'brand', 'model', 'serial_no', 'capacity', 'capacity_unit', 'fuel_type', 'meter_hours', 'install_date', 'warranty_start', 'warranty_until', 'next_service_date', 'status', 'attachments'],
-  inventory: ['sku', 'name', 'category', 'specification', 'unit', 'warehouse', 'supplier_id', 'reorder_level', 'cost_price', 'sell_price', 'status', 'attachments'],
+  'service-reports': ['job_id', 'service_date', 'started_at', 'finished_at', 'technicians', 'customer_complaint', 'findings', 'work_done', 'parts_used', 'test_results', 'recommendations', 'attachments', 'customer_representative', 'customer_acceptance', 'acceptance_notes', 'technician_signature', 'customer_signature', 'status', 'notes'],
+  machines: ['name', 'customer_id', 'site_location', 'machine_type', 'brand', 'model', 'serial_no', 'capacity', 'capacity_unit', 'fuel_type', 'meter_hours', 'install_date', 'warranty_start', 'warranty_until', 'next_service_date', 'status', 'attachments', 'notes'],
+  inventory: ['sku', 'name', 'category', 'specification', 'unit', 'warehouse', 'supplier_id', 'reorder_level', 'cost_price', 'sell_price', 'status', 'attachments', 'notes'],
   'material-requests': ['job_id', 'required_date', 'requester_id', 'warehouse', 'items', 'note', 'status'],
-  suppliers: ['name', 'supplier_type', 'tax_number', 'contact', 'phone', 'email', 'address', 'payment_terms', 'currency', 'bank_beneficiary', 'bank_name', 'bank_account', 'bank_verified', 'status', 'documents'],
+  suppliers: ['name', 'supplier_type', 'tax_number', 'contact', 'phone', 'email', 'address', 'payment_terms', 'currency', 'bank_beneficiary', 'bank_name', 'bank_account', 'bank_verified', 'status', 'documents', 'notes'],
   invoices: ['customer_id', 'attention', 'po_number', 'job_id', 'quotation_id', 'service_report_id', 'date', 'due_date', 'payment_terms', 'items', 'tax_rate', 'subtotal', 'tax', 'service_charge', 'travel_fee', 'additional_charges', 'discount', 'total', 'status'],
   expenses: ['category', 'office_type', 'job_id', 'supplier_id', 'supplier_name', 'employee_id', 'date', 'amount', 'currency', 'description', 'payment_source', 'advance_id', 'receipt_file', 'exception_reason', 'status', 'approved_by', 'approved_at', 'reimbursed_at'],
   'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
-  'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'quantity', 'unit_cost', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
-  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth', 'reports_to'],
+  'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'quantity', 'unit_cost', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments', 'notes'],
+  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth', 'reports_to', 'notes'],
   salary: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   salaries: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   users: ['name', 'username', 'avatar', 'phone', 'role', 'is_active'],
@@ -952,6 +952,7 @@ export async function importExistingRows(target, columns) {
 
 export async function createImportBatch(payload) {
   requireSupabase();
+  if (NOTES_MODULES.includes(payload.target)) await requireOldDataColumns(NOTES_SCHEMA);
   const created_by = await currentUserId();
   const { data, error } = await supabase.from('import_batches').insert({ ...clean(payload), created_by, status: 'Running' }).select('id').single();
   if (error) throw new Error(/import_batches/.test(error.message || '') ? 'The import tables are missing. Run the newest files in supabase/migrations, then reload.' : errorMessage(error));
@@ -977,8 +978,10 @@ export async function listImportBatches() {
 // cash-bank, expenses, petty-cash), saved together as one undoable batch.
 // An older database would drop the bank / slip reference and the bank of an expense without saying so.
 const OLD_DATA_SCHEMA = '20261231960000';
-async function requireOldDataColumns() {
-  if (String(await rpc('schema_version') || '') < OLD_DATA_SCHEMA) throw new Error('The database needs its latest update before old records can be saved. Ask the admin to run the newest file in supabase/migrations.');
+const NOTES_SCHEMA = '20261231970000';
+const NOTES_MODULES = ['suppliers', 'machines', 'inventory', 'fixed-assets', 'staff', 'service-reports'];
+async function requireOldDataColumns(needed = OLD_DATA_SCHEMA) {
+  if (String(await rpc('schema_version') || '') < needed) throw new Error('The database needs its latest update before old records can be saved. Ask the admin to run the newest file in supabase/migrations.');
 }
 export const saveHistoricalRecords = async (module, payload, checkOnly = false) => (await requireOldDataColumns(), rpc('save_historical_records', { p_module: module, p_payload: payload, p_check_only: checkOnly }));
 export const historicalRecords = module => rpc('historical_records', { p_module: module });
@@ -997,7 +1000,8 @@ export async function historicalBatches(target) {
 export async function historicalBatchRows(target, batchId) {
   const table = IMPORT_TABLE[target];
   if (!table || target === 'opening-stock') return [];
-  return fetchAllRows(table, '*', query => query.eq('import_batch', batchId));
+  // Not every staff column may be read from the table itself (salary, notes).
+  return fetchAllRows(table, target === 'staff' ? 'id,name,phone,email,designation,join_date,status' : '*', query => query.eq('import_batch', batchId));
 }
 // Names to choose from when a column links to another module.
 const LOOKUP_NAME_COLUMNS = { customers: 'name', suppliers: 'name', staff: 'name', jobs: 'number', machines: 'serial_no, name', inventory: 'sku, name', banks: 'name' };

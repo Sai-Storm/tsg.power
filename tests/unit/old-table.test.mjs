@@ -20,7 +20,7 @@ test('every module starts with a table that can be saved', () => {
 
 test('a remembered table keeps its order; unknown columns go and required ones come back', () => {
   assert.deepEqual(cleanLayout(['amount', 'gone', 'party', 'party', 'own:Truck no.'], income), ['date', 'amount', 'party', 'own:Truck no.']);
-  assert.deepEqual(cleanLayout(['own:Truck no.', 'name'], IMPORT_TARGETS.staff.fields), ['name'], 'staff has no note to keep it in');
+  assert.deepEqual(cleanLayout(['own:', 'name'], IMPORT_TARGETS.staff.fields), ['name'], 'a column without a name is dropped');
   for (const bad of [null, [], 'x', {}]) assert.deepEqual(cleanLayout(bad, income), startLayout(income));
 });
 
@@ -40,7 +40,7 @@ test('own columns are saved in the description or note, never lost', () => {
   assert.equal(withOwnColumns({ description: 'Diesel', 'own:Truck no.': '7K-1', 'own:Driver': 'Ko Aung' }, layout, income).description, 'Diesel · Truck no.: 7K-1 · Driver: Ko Aung');
   assert.equal(ownTarget(IMPORT_TARGETS.customers.fields).key, 'notes');
   assert.equal(ownTarget(IMPORT_TARGETS.jobs.fields).key, 'note');
-  assert.equal(ownTarget(IMPORT_TARGETS.staff.fields), undefined);
+  for (const [key, { fields }] of Object.entries(MODULES)) assert.ok(ownTarget(fields), `${key} can keep own columns`);
   assert.equal(layoutColumns(layout, income)[1].label, 'Truck no.');
 });
 

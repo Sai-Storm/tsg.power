@@ -134,6 +134,7 @@ export const formSchemas = {
     { key: 'parts_used', label: 'Materials used', type: 'materials', resource: 'inventory' },
     area('test_results', 'Test results / readings', true),
     area('recommendations', 'Recommendations'),
+    area('notes', 'Notes'),
     upload('attachments', 'Photos and attachments', 'image/*,.pdf', true),
     section('Acceptance and review'),
     text('customer_representative', 'Customer representative', true),
@@ -161,6 +162,7 @@ export const formSchemas = {
     date('warranty_until', 'Warranty end'),
     date('next_service_date', 'Next service date'),
     select('status', 'Status', ['Operational', 'Under Repair', 'Retired'], true),
+    area('notes', 'Notes'),
     upload('attachments', 'Machine photos / manuals', 'image/*,.pdf', true),
   ],
   inventory: [
@@ -179,6 +181,7 @@ export const formSchemas = {
     { key: 'issued', label: 'Issued to jobs (not returned)', type: 'readonly' },
     { key: 'stock_value', label: 'Stock value (calculated)', type: 'readonly' },
     select('status', 'Status', ['Active', 'Inactive'], true),
+    area('notes', 'Notes'),
   ],
   'material-requests': [
     section('Request details'),
@@ -210,6 +213,7 @@ export const formSchemas = {
     text('bank_account', 'Bank account'),
     select('bank_verified', 'Bank details verified', ['No', 'Pending verification', 'Verified']),
     select('status', 'Status', ['Active', 'Inactive', 'On hold'], true),
+    area('notes', 'Notes'),
     upload('documents', 'Registration / tax documents', 'image/*,.pdf', true),
   ],
   invoices: [
@@ -281,6 +285,7 @@ export const formSchemas = {
     select('condition', 'Condition', ['New', 'Good', 'Needs repair', 'Retired'], true, { settingOptions: 'asset_conditions' }),
     select('status', 'Status', ['Active', 'Maintenance', 'Disposed'], true),
     date('warranty_until', 'Warranty expiry'),
+    area('notes', 'Notes'),
     upload('attachments', 'Invoice / warranty / photos', 'image/*,.pdf', true),
   ],
   staff: [
@@ -297,6 +302,7 @@ export const formSchemas = {
     text('emergency_contact', 'Emergency contact (ID card), e.g. Daw Mya · 09 123456789'),
     money('salary', 'Salary'),
     select('status', 'Status', ['Active', 'Inactive'], true),
+    area('notes', 'Notes'),
   ],
   settings: [
     text('company_name', 'Company name', true),

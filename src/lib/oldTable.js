@@ -8,6 +8,7 @@ import { normalizeKey } from './importSchemas.js';
 
 export const MAX_ROWS = 100;
 const OWN = 'own:';
+export const ownKey = name => OWN + name;
 const START_COLUMNS = 10;
 
 /** The field that keeps the values of own columns, or undefined when the module has none. */

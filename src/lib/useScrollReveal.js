@@ -46,7 +46,8 @@ export function useScrollReveal(ref, resetKey) {
         el.addEventListener('transitionend', done);
         window.setTimeout(done, 900 + MAX_STEPS * STEP_MS);   // in case transitionend never fires
       });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      // No share of the block is asked for: one taller than twelve screens would never reach it and stay hidden.
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
 
     const scan = () => {
       const fold = window.innerHeight;

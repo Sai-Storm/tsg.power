@@ -92,6 +92,21 @@ html[data-theme="dark"] .hist-legend .no{background:#3a2c12}
 .hist-no span{display:none}
 html[data-theme="dark"] .hist-grid input[type=date]{color-scheme:dark}
 
+/* A table made from an Excel sheet */
+.hist-excel{display:grid;gap:10px;padding:12px;border:1.5px dashed var(--in-line);border-radius:12px}
+.hist-excel p{margin:0}
+.hist-excel .ins-actions{align-items:center}
+.hist-excel-name{font-weight:700;overflow-wrap:anywhere}
+.hist-excel-from{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.hist-excel-from label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:700}
+.hist-excel-from input{width:80px}
+.hist-excel select{min-height:42px;max-width:100%;padding:0 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:600 15px 'DM Sans',sans-serif}
+.hist-excel-table td{overflow-wrap:anywhere}
+.hist-excel-table td:nth-child(2){color:var(--in-muted)}
+.hist-excel-table tr.is-out{opacity:.6}
+.hist-maker-or{margin:0;font-size:14px;font-weight:700;color:var(--in-muted)}
+.hist-pager{display:flex;align-items:center;gap:10px;margin-top:12px}
+
 /* Phones: every row is a card with the column name beside each box. */
 @media (max-width:720px){
   .hist-grid-wrap{max-height:none;overflow:visible;border:0!important}
@@ -111,6 +126,8 @@ html[data-theme="dark"] .hist-grid input[type=date]{color-scheme:dark}
   .hist-del{justify-content:center}
   .ins-table.hist-grid tbody tr:hover td{background:none}
   .ins-table.hist-grid tr{position:relative}
+  .hist-excel{padding:10px}
+  .hist-excel-table select{width:100%}
   .hist-maker-list{display:grid}
   .hist-maker-move svg:is(.lucide-arrow-left,.lucide-arrow-right){transform:rotate(90deg)}
   .hist-maker-list li span{flex:1;order:-1;padding-left:12px}

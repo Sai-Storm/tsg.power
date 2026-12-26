@@ -225,6 +225,11 @@ function Editor({ module, config, choices, userId, notify, onSaved }) {
     return [[module === 'income' ? 'Received' : 'Spent', sum('amount')]];
   }, [used, module, petty]);
 
+  // A table made from Excel: when no period is chosen yet, it is taken from the dates.
+  const takePeriod = values => {
+    const dates = values.map(row => toIsoDate(row.date)).filter(date => date && date <= today()).sort();
+    if (!form.from && !form.to && dates.length) setPeriod({ from: dates[0], to: dates[dates.length - 1] });
+  };
   // Job orders, staff and banks link to the ERP by name; the review checks them again on the server.
   const marks = index => Object.fromEntries(fields.filter(field => choices?.known?.[field.list] && String(rows[index][field.key] ?? '').trim())
     .map(field => [field.key, choices.known[field.list].has(String(rows[index][field.key]).trim().toLowerCase()) ? 'linked' : 'missing']));
@@ -280,7 +285,7 @@ function Editor({ module, config, choices, userId, notify, onSaved }) {
 
     <section className="ins-panel" id="hist-step-3">
       <StepTitle n={3} extra={table.created && <small>{used.length} of {rows.length} row(s) filled</small>}>{table.created ? 'Fill in your table' : 'Make your table'}</StepTitle>
-      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={config.oneOf} table={table} onDone={() => setChoosing(false)} />}
+      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={config.oneOf} table={table} onDone={() => setChoosing(false)} onFilled={takePeriod} />}
       {table.created && !choosing && <EntryTable table={table} marks={marks} bad={index => Boolean(local[index] || issuesByIndex[index])} onColumns={() => setChoosing(true)}
         end={{ label: balanceLabel, className: () => 'hist-balance', text: index => (index in balance.byRow ? money(balance.byRow[index]) : '') }} />}
       {Object.keys(local).length > 0 && <ul className="hist-list hist-local">{Object.entries(local).slice(0, 8).map(([index, list]) => <li key={index}>Row {Number(index) + 1}: {list.join('; ')}</li>)}</ul>}

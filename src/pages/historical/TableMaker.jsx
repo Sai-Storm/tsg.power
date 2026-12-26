@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Link2, Plus, Table2, X } from 'lucide-react';
 import { MAX_ROWS, addOwnColumn, layoutColumns, moveColumn, ownTarget, rowCount } from '../../lib/oldTable.js';
+import ExcelTable from './ExcelTable.jsx';
 import { confirmDialog } from '../../components/AskDialog.jsx';
 
 export const isLinked = field => field.type === 'lookup' || ['jobs', 'staff', 'banks'].includes(field.list);
 
-// "Make your table": how many rows, which columns, and in which order.
-export default function TableMaker({ fields, oneOf, note, table, onDone }) {
+// "Make your table": from an Excel sheet, or by hand: how many rows, which columns, and in which order.
+export default function TableMaker({ fields, oneOf, note, table, onDone, onFilled }) {
   const editing = table.created;
   const [count, setCount] = useState(() => (window.matchMedia?.('(max-width:720px)').matches ? '3' : '10'));
   const [layout, setLayout] = useState(table.layout);
   const [own, setOwn] = useState('');
+  const [excel, setExcel] = useState(false);   // an Excel file is open: only its columns are shown
   const columns = layoutColumns(layout, fields);
   const more = fields.filter(field => !layout.includes(field.key));
   const target = ownTarget(fields);
@@ -26,7 +28,9 @@ export default function TableMaker({ fields, oneOf, note, table, onDone }) {
 
   return <div className="hist-maker" data-no-float>
     {note && <p className="ins-hint">{note}</p>}
-    {!editing && <label className="hist-maker-rows">Number of rows
+    {!editing && <><ExcelTable fields={fields} oneOf={oneOf} onOpen={setExcel} onCreate={({ layout: next, rows }) => { table.fill(next, rows); onFilled?.(rows); onDone?.(); }} />
+      {!excel && <p className="hist-maker-or">or make it by hand</p>}</>}
+    {!excel && <>{!editing && <label className="hist-maker-rows">Number of rows
       <input type="number" inputMode="numeric" min="1" max={MAX_ROWS} value={count} aria-label="Number of rows" onChange={event => setCount(event.target.value)} onBlur={() => setCount(String(rowCount(count)))} />
       <small>Up to {MAX_ROWS}. You can add more later.</small></label>}
     <h3>Your columns, in this order</h3>
@@ -49,6 +53,6 @@ export default function TableMaker({ fields, oneOf, note, table, onDone }) {
     <div className="ins-actions">
       <button type="button" className="ins-btn primary" disabled={needsOne} onClick={finish}>{editing ? <><Check size={15} />Use these columns</> : <><Table2 size={15} />Create table</>}</button>
       {editing && <button type="button" className="ins-btn" onClick={onDone}>Cancel</button>}
-    </div>
+    </div></>}
   </div>;
 }

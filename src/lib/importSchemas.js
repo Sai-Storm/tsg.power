@@ -49,6 +49,7 @@ export const IMPORT_TARGETS = {
       f('bank_name', 'Bank name', 'text'),
       f('bank_account', 'Bank account', 'text'),
       f('status', 'Status', 'select', { options: ['Active', 'Inactive', 'On hold'], default: 'Active', strict: true }),
+      f('notes', 'Notes', 'text'),
     ],
   },
   machines: {
@@ -70,6 +71,7 @@ export const IMPORT_TARGETS = {
       f('warranty_until', 'Warranty end', 'date'),
       f('next_service_date', 'Next service date', 'date'),
       f('status', 'Status', 'select', { options: ['Operational', 'Under Repair', 'Retired'], default: 'Operational', strict: true }),
+      f('notes', 'Notes', 'text'),
     ],
   },
   inventory: {
@@ -88,6 +90,7 @@ export const IMPORT_TARGETS = {
       f('sell_price', 'Selling price', 'number'),
       f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
       f('opening_qty', 'On hand', 'number', { extra: true, help: 'The opening quantity.' }),
+      f('notes', 'Notes', 'text'),
     ],
   },
   'opening-stock': {
@@ -118,6 +121,7 @@ export const IMPORT_TARGETS = {
       f('condition', 'Condition', 'select', { options: ['New', 'Good', 'Needs repair', 'Retired'], default: 'Good', strict: true }),
       f('status', 'Status', 'select', { options: ['Active', 'Maintenance', 'Disposed'], default: 'Active', strict: true }),
       f('warranty_until', 'Warranty expiry', 'date'),
+      f('notes', 'Notes', 'text'),
     ],
   },
   staff: {
@@ -130,6 +134,7 @@ export const IMPORT_TARGETS = {
       f('join_date', 'Join date', 'date'),
       f('salary', 'Salary', 'number'),
       f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
+      f('notes', 'Notes', 'text'),
     ],
   },
   jobs: {
@@ -176,6 +181,7 @@ export const IMPORT_TARGETS = {
       f('customer_representative', 'Customer representative', 'text'),
       f('customer_acceptance', 'Customer acceptance', 'select', { options: ['Accepted', 'Rejected', 'Pending'], default: 'Accepted', strict: true }),
       f('status', 'Status', 'select', { options: ['Draft', 'Submitted', 'Reviewed', 'Approved', 'Rejected'], default: 'Approved', strict: true }),
+      f('notes', 'Notes', 'text'),
     ],
     transform: ({ technician, ...report }) => ({ ...report, technicians: technician ? [technician] : [] }),
   },

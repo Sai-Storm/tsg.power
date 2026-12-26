@@ -206,7 +206,7 @@ export function RecordsSaved({ module, config, notify }) {
 function BatchRows({ module, config, batchId }) {
   const rows = useQuery({ queryKey: ['historical-batches', module, batchId], queryFn: () => historicalBatchRows(module, batchId) });
   const columns = [...(config.schema.fields.some(field => field.key === 'number') ? [] : [{ key: 'number', label: 'No.' }]),
-    ...config.schema.fields.filter(field => field.type !== 'lookup' && !field.extra).slice(0, 6)];
+    ...config.schema.fields.filter(field => field.type !== 'lookup' && !field.extra && !(module === 'staff' && field.key === 'salary')).slice(0, 6)];
   if (rows.isLoading) return <p className="ins-empty">Loading…</p>;
   if (rows.error) return <p className="ins-error">{rows.error.message}</p>;
   if (!rows.data?.length) return <p className="ins-empty">All records of this save were deleted.</p>;
