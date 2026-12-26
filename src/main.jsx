@@ -6,6 +6,8 @@ import App from './App.jsx';
 import './index.css';
 import './functional.css';
 import './ux.css';
+import './i18n/burmese.css';
+import { startLanguage } from './lib/language.js';
 
 try { document.documentElement.dataset.theme = localStorage.getItem('tsg-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }
 try { const themeMeta = document.querySelector('meta[name="theme-color"]'); if (themeMeta) themeMeta.setAttribute('content', document.documentElement.dataset.theme === 'light' ? '#c6d9fb' : '#0a2353'); } catch { /* Ignore missing theme meta. */ }
@@ -37,8 +39,9 @@ if ('serviceWorker' in navigator) {
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } } });
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+// Load the chosen language first, so the page does not open in English and then change.
+startLanguage().finally(() => ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>
   </React.StrictMode>,
-);
+));
