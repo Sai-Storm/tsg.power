@@ -184,56 +184,18 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
   };
   const switchMode = next => { onClearLoginNotice(); setResetSent(false); setMode(next); };
 
-  // A soft light follows the pointer across the card.
-  const spotlight = event => {
-    const box = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty('--mx', `${event.clientX - box.left}px`);
-    event.currentTarget.style.setProperty('--my', `${event.clientY - box.top}px`);
-  };
-
-  // The T leans gently towards the pointer.
-  const tilt = event => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - box.left) / box.width - 0.5;
-    const y = (event.clientY - box.top) / box.height - 0.5;
-    event.currentTarget.style.setProperty('--ry', `${(x * 18).toFixed(2)}deg`);
-    event.currentTarget.style.setProperty('--rx', `${(-y * 18).toFixed(2)}deg`);
-  };
-  const untilt = event => { event.currentTarget.style.setProperty('--ry', '0deg'); event.currentTarget.style.setProperty('--rx', '0deg'); };
-
   return (
     <div className="auth-page">
       <AuthBackdrop />
-      <aside className="auth-brand" onPointerMove={tilt} onPointerLeave={untilt}>
-        <div className="auth-emblem">
-          <span className="auth-ripple" aria-hidden="true" />
-          <span className="auth-ripple auth-ripple-2" aria-hidden="true" />
-          <span className="auth-ripple auth-ripple-3" aria-hidden="true" />
-          <span className="auth-conic" aria-hidden="true" />
-          <span className="auth-orbit-ring auth-orbit-ring-1" aria-hidden="true"><i /></span>
-          <span className="auth-orbit-ring auth-orbit-ring-2" aria-hidden="true"><i /></span>
-          <span className="auth-orbit-ring auth-orbit-ring-3" aria-hidden="true"><i /></span>
-          <span className="auth-emblem-glow" aria-hidden="true" />
-          <div className="auth-emblem-mark">
-            <div className="auth-emblem-t">
-              <img src="/tsg-mark.png" alt="TSG Power Engineering" />
-              <span className="auth-emblem-shine" aria-hidden="true" />
-            </div>
-          </div>
-        </div>
-      </aside>
-
       <main className="auth-main">
-        <div className="auth-card" onPointerMove={spotlight}>
+        <div className="auth-card">
           <div className="auth-mobile-brand">
             <img className="auth-mobile-logo" src="/tsg-mark.png" alt="TSG Power Engineering" />
           </div>
 
           {mode === 'signin' ? <>
             <header className="auth-head">
-              <span className="auth-hello">Welcome back <span aria-hidden="true">👋</span></span>
-              <h2>Sign in</h2>
-              <p>Use the account your admin created for you.</p>
+                            <h2>Sign in</h2>
             </header>
 
             <form onSubmit={submit} key={failed} className={`auth-form${failed ? ' login-form-shake' : ''}`}>
@@ -283,7 +245,7 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
           </> : <>
             <header className="auth-head">
               <h2>Reset password</h2>
-              <p>Enter your work email. We will send you a link to set a new password.</p>
+              <p>Enter your email to get a reset link.</p>
             </header>
             {resetSent ? (
               <div className="auth-success" role="status">
@@ -303,7 +265,7 @@ export default function Login({ onLogin, onGoogleLogin, onLoginError, onClearLog
           </>}
 
           <footer className="auth-card-foot">
-            <span><ShieldCheck size={15} />Accounts are created by your admin.</span>
+            <span><ShieldCheck size={15} />Accounts are created by your admin</span>
             {!installed && <button type="button" className="auth-link" onClick={handleInstall}><Download size={15} />Install app</button>}
           </footer>
           {installMessage && <p className="auth-install-note">{installMessage}</p>}
