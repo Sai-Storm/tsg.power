@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, IdCard, ImagePlus, LockKeyhole, Trash2, X } from 'lucide-react';
 import { removeNationalIdSide, saveNationalIdSide, staffDocumentUrl, staffNationalId } from '../api/client.js';
 import { confirmDialog } from './AskDialog.jsx';
+import { canUseCamera } from './Photos.jsx';
 import '../insights.css';
 import '../hr.css';
 import '../operations.css';
@@ -13,7 +14,6 @@ import '../operations.css';
 // private folder: only the person and the admin can open them.
 
 const SIDES = [['front', 'Front'], ['back', 'Back']];
-const canUseCamera = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 const fmt = value => (value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 function Side({ staffId, side, label, path, notify, onSaved }) {

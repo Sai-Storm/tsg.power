@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight, ImagePlus, Megaphone, Newspaper, Pencil, Pin, PinOff, Plus, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { FieldProblem, MissingSummary, useMissingFields } from '../components/MissingFields.jsx';
-import { deleteNews, listNews, PICTURE_MAX_MB, publishNews, resolveAttachmentUrl, uploadPicture } from '../api/client.js';
+import { deleteNews, listNews, PICTURE_MAX_MB, publishNews, uploadPicture } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import { useSignedUrl } from '../components/Photos.jsx';
 import { isAdminRole } from '../lib/roles.js';
 import '../news.css';
 
@@ -14,20 +15,6 @@ const KINDS = [['all', 'All'], ['Newsletter', 'Newsletters'], ['Moment', 'Moment
 
 const fmtDate = value => (value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const fmtWhen = value => (value ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
-
-// Pictures live in private storage: turn the stored link into one that opens.
-function useSignedUrl(url) {
-  const [state, setState] = useState({ from: '', to: '' });
-  useEffect(() => {
-    let alive = true;
-    if (!url || /^(blob:|data:)/.test(url)) return undefined;
-    resolveAttachmentUrl(url).then(resolved => alive && setState({ from: url, to: resolved || url })).catch(() => alive && setState({ from: url, to: url }));
-    return () => { alive = false; };
-  }, [url]);
-  if (!url) return '';
-  if (/^(blob:|data:)/.test(url)) return url;
-  return state.from === url ? state.to : '';
-}
 
 function Picture({ url, alt, className, onClick, more = 0 }) {
   const src = useSignedUrl(url);

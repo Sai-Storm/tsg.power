@@ -10,16 +10,13 @@ import { confirmDialog } from '../../components/AskDialog.jsx';
 import { LOOKUP_SOURCES, normalizeKey, recordKey, toIsoDate, toNumber } from '../../lib/importSchemas.js';
 import { fillRows, parseGrid } from '../../lib/gridPaste.js';
 import { entryCounts, prepareEntryRows } from '../../lib/recordEntry.js';
-import { downloadTemplate, shortDate } from '../dataImport/shared.js';
+import { blankRow, downloadTemplate, filled, shortDate, today } from '../dataImport/shared.js';
 
 // Historical records for job orders, customers, machines, staff, stock…:
 // rows typed or pasted from Excel are stored in their own module, and names in
 // linking columns (customer, machine, staff, job order, supplier, item) are
 // matched to the records already in the ERP.
 
-const blankRow = () => ({ id: Math.random().toString(36).slice(2) });
-const filled = row => Object.entries(row).some(([key, value]) => key !== 'id' && String(value ?? '').trim());
-const today = () => new Date().toISOString().slice(0, 10);
 const StepTitle = ({ n, children, extra }) => <h2 className="ins-title di-step-title"><span className="di-step-no">{n}</span>{children}{extra}</h2>;
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 const DEFAULT_COLUMNS = 8;

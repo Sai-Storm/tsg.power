@@ -8,7 +8,7 @@ import { resolveAttachmentUrl, uploadAttachment } from '../api/client.js';
 
 // Phones and tablets can open the camera; on a computer "Take photo" would only
 // open the same file window again, so it is not shown there.
-const canUseCamera = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+export const canUseCamera = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 const fileKey = file => `${file.name}|${file.size}`;
 
 export const isImageLink = url => /\.(png|jpe?g|gif|webp|heic|heif|bmp|avif)(\?|#|$)/i.test(String(url || ''));

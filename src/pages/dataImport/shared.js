@@ -63,3 +63,8 @@ export async function downloadTemplate(target) {
     },
   ]);
 }
+
+// Grid helpers shared by the historical-records editors.
+export const blankRow = () => ({ id: Math.random().toString(36).slice(2) });
+export const filled = row => Object.entries(row).some(([key, value]) => key !== 'id' && String(value ?? '').trim());
+export const today = () => new Date().toISOString().slice(0, 10);

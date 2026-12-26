@@ -10,7 +10,7 @@ import { IMPORT_TARGETS, toIsoDate, toNumber } from '../lib/importSchemas.js';
 import { fillRows, parseGrid } from '../lib/gridPaste.js';
 import { isAdminRole } from '../lib/roles.js';
 import RecordsEditor, { RecordsSaved } from './historical/RecordsEditor.jsx';
-import { money, shortDate } from './dataImport/shared.js';
+import { blankRow, filled, money, shortDate, today } from './dataImport/shared.js';
 import '../insights.css';
 import '../dataimport.css';
 import '../historical.css';
@@ -95,9 +95,6 @@ export const MODULE_GROUPS = [
 export const canUseModule = (key, admin) => Boolean(HISTORY_MODULES[key]) && (admin || !HISTORY_MODULES[key].adminOnly);
 const PETTY_EDITABLE = ['description', 'expense_type', 'job'];
 
-const blankRow = () => ({ id: Math.random().toString(36).slice(2) });
-const filled = row => Object.entries(row).some(([key, value]) => key !== 'id' && String(value ?? '').trim());
-const today = () => new Date().toISOString().slice(0, 10);
 const monthBounds = month => {
   const [y, m] = month.split('-').map(Number);
   const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
