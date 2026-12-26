@@ -424,6 +424,14 @@ ${{ Admin: 'Admins can approve, pay and manage everything.', Finance: 'Finance c
   const closeDialog = () => { setDialog(null); setTypedConfirm(''); };
   const confirmWith = payload => { Object.assign(dialog, payload); confirmAction(); };
 
+  // On phones the whole card opens the record; its buttons and links keep their own job.
+  const openCard = (event, row) => {
+    if (!window.matchMedia('(max-width:720px)').matches) return;
+    if (!event.currentTarget.contains(event.target) || event.target.closest('button,a,input,select,label')) return;
+    if (String(window.getSelection?.() || '')) return;
+    setDialog({ type: 'view', row, module: slug });
+  };
+
   const rowMenu = row => <>
     <button className="row-actions-dismiss" aria-label="Close actions menu" onClick={() => setOpenRowActions(null)} />
     <div className="row-action-popover" role="menu" style={{ top: openRowActions.top, left: openRowActions.left }}>
@@ -512,7 +520,7 @@ ${{ Admin: 'Admins can approve, pay and manage everything.', Finance: 'Finance c
             const id = String(row._id || row[0]);
             const avatar = slug === 'accounts' ? rowAvatar(row) : '';
             const cardOpen = openCards.has(id);
-            return <tr key={`${id}-${ri}`} className={cardOpen ? 'card-open' : ''}>
+            return <tr key={`${id}-${ri}`} className={cardOpen ? 'card-open' : ''} onClick={event => openCard(event, row)}>
               {row.map((value, ci) => {
                 const status = isStatus(value);
                 const kind = ci === 0 ? 'cell-key' : status ? 'cell-status' : LONG_TEXT.test(info.columns[ci]) ? 'cell-long cell-extra' : keyColumns.has(ci) ? 'cell-main' : 'cell-extra';

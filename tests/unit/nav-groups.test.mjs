@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { navigation } from '../../src/data.js';
 import { navGroups } from '../../src/lib/navGroups.js';
+import { bottomNavItems } from '../../src/lib/bottomNav.js';
 
 const shape = role => navGroups(navigation, role).map(entry => (entry.group ? `${entry.group}: ${entry.items.map(item => item.label).join(', ')}` : entry.label));
 
@@ -27,4 +28,12 @@ test('every page in the menu is reachable exactly once', () => {
     assert.equal(new Set(paths).size, paths.length, role);
     assert.equal(paths.length, navigation.filter(item => item.path && item.roles.includes(role)).length, role);
   }
+});
+
+test('phone bottom bar: Home and three pages the role can open', () => {
+  const bar = role => bottomNavItems(navigation, role).map(item => item.path);
+  assert.deepEqual(bar('Admin'), ['/', '/cash-board', '/income', '/schedule']);
+  assert.deepEqual(bar('Finance'), ['/', '/cash-board', '/income', '/jobs']);
+  assert.deepEqual(bar('Staff'), ['/', '/jobs', '/service-reports', '/petty-cash']);
+  for (const role of ['Admin', 'Finance', 'Staff']) assert.ok(bottomNavItems(navigation, role).every(item => item.icon && item.label.length <= 10), role);
 });

@@ -13,6 +13,7 @@ import { refreshCompany, setCompanyLoader } from './lib/company.js';
 import { setPreviewHost } from './lib/filePreview.js';
 import { LoadingPercent, PercentSpinner } from './components/LoadingPercent.jsx';
 import NavMenu from './components/NavMenu.jsx';
+import BottomNav from './components/BottomNav.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import Login, { LoginNotice, SignInSuccess } from './pages/Login.jsx';
 import { rememberVoiceSetting, rememberedVoiceSetting, speakWelcome } from './lib/welcomeVoice.js';
@@ -340,6 +341,7 @@ export default function App() {
         <footer className="page-footer"><span>© 2026 TSG Power Engineering</span><span>Secure operations <ShieldCheck size={13} /></span></footer>
       </div>
     </main>
+    <BottomNav navigation={navigation} role={user.role} menuOpen={menuOpen} onMenu={() => setMenuOpen(true)} />
     <SignInSuccess welcome={welcome} onDone={closeWelcome} />
     <FilePreviewHost notify={notify} />
     <AskHost />

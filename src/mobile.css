@@ -2,7 +2,10 @@
    Everything here is only for phones; tablets and computers never use it.
    Page styles are loaded after this file, so each rule starts with html[data-theme]
    (or uses !important) to stay in charge. */
-@media (max-width:720px){
+/* The bottom bar is only for phones, never for computers or paper */
+.bottom-nav{display:none}
+
+@media screen and (max-width:720px){
 
 /* ---- Top bar: shows which page you are on; buttons are big enough for a thumb ---- */
 html[data-theme] .app-shell .topbar{gap:8px}
@@ -166,4 +169,97 @@ html[data-theme] .app-shell .cb-table:not(.phone-cards) :is(th,td){padding-inlin
 html[data-theme] .app-shell .pending-bar-row{grid-template-columns:minmax(0,1fr) 40px 26px 14px}
 html[data-theme] .app-shell .pending-bar-label{white-space:normal;line-height:1.25}
 html[data-theme] .app-shell .status-badge{display:inline-flex;align-items:center;white-space:nowrap}
+
+/* ==== Easier to tap ==================================================================
+   Nothing you tap is smaller than 44px, and the main pages are always one tap away. */
+html{scroll-padding-bottom:96px}
+html[data-theme] :is(a,button,select,input,label,summary,[role=button]){touch-action:manipulation;-webkit-tap-highlight-color:rgba(91,155,255,.25)}
+html[data-theme] :is(.app-shell,.modal,.row-action-popover) :is(button,a):active:not(:disabled){opacity:.65}
+
+/* ---- Bottom bar ---- */
+html[data-theme] .app-shell .bottom-nav{position:fixed;z-index:45;left:0;right:0;bottom:0;display:flex;padding:0 4px env(safe-area-inset-bottom);
+  background:var(--ui-card);border-top:1px solid var(--ui-line);box-shadow:0 -6px 20px rgba(2,10,25,.18)}
+html[data-theme] .app-shell .bottom-nav>*{position:relative;flex:1 1 0;min-width:0;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:0;border:0;background:none;color:var(--ui-muted);font:600 12.5px/1.1 'DM Sans',sans-serif;text-decoration:none;white-space:nowrap}
+html[data-theme] .app-shell .bottom-nav>.active{color:var(--ui-accent);font-weight:700}
+html[data-theme] .app-shell .bottom-nav>.active::before{content:'';position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--ui-accent)}
+html[data-theme] .app-shell .page-content{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html[data-theme] .app-shell .hr-savebar{bottom:calc(64px + env(safe-area-inset-bottom));z-index:5}
+
+/* ---- Top bar ---- */
+html[data-theme] .app-shell .topbar-right .top-icon{width:44px;height:44px}
+html[data-theme] .app-shell .profile-button{min-width:44px;min-height:44px;padding:4px;justify-content:center}
+html[data-theme] .app-shell .profile-chevron{display:none}
+
+/* ---- Slide-out menu: bigger rows, and the whole menu scrolls ---- */
+html[data-theme] .app-shell .sidebar{overflow-y:auto}
+html[data-theme] .app-shell .sidebar .side-search{max-width:none}
+html[data-theme] .app-shell .nav-list{flex:1 0 auto;overflow:visible;gap:4px}
+html[data-theme] .app-shell .nav-list .nav-item{height:52px;font-size:16px}
+html[data-theme] .app-shell .nav-sub{margin-left:16px;gap:2px}
+html[data-theme] .app-shell .nav-subitem{min-height:48px;gap:12px;font-size:15.5px;color:#d3dff0}
+html[data-theme] .app-shell .nav-subitem>svg{width:19px;height:19px}
+html[data-theme] .app-shell .sidebar .close-menu{width:46px;height:46px}
+html[data-theme] .app-shell .side-search .module-search-results a{min-height:48px;font-size:16px}
+html[data-theme] .app-shell .side-search>button{width:44px;height:44px;margin-right:-10px}
+html[data-theme] .app-shell .sidebar-version{font-size:12px}
+
+/* ---- The top bar already names the page, so the page starts with its content ---- */
+html[data-theme] .app-shell :is(.page-header-icon,.page-header-copy p,.page-heading .eyebrow){display:none}
+html[data-theme] .app-shell :is(.page-header-copy,.page-heading:not(.keep-title) h1){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html[data-theme] .app-shell .page-header-card{position:relative;margin:0 0 12px;padding:0;border:0;background:none;box-shadow:none}
+html[data-theme] .app-shell .page-header-card:not(:has(.page-header-actions)){margin:0}
+html[data-theme] .app-shell .page-header-side .page-header-actions>*{height:auto;min-height:48px;font-size:15px}
+html[data-theme] .app-shell .page-heading{position:relative;margin-bottom:14px}
+html[data-theme] .app-shell .page-heading p{margin:0;font-size:14px}
+html[data-theme] .app-shell .page-heading.keep-title h1{font-size:21px}
+
+/* ---- Lists ---- */
+html[data-theme] .app-shell .job-stage-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+html[data-theme] .app-shell .job-stage-strip button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 4px;text-align:center}
+html[data-theme] .app-shell .job-stage-strip button>span{display:none}
+html[data-theme] .app-shell .job-stage-strip button>small{font-size:12.5px;line-height:1.15;white-space:normal}
+html[data-theme] .app-shell .job-stage-strip button.selected{border-color:var(--ui-accent);box-shadow:inset 0 0 0 1px var(--ui-accent)}
+html[data-theme] .app-shell .module-table tbody tr:not(:has(.empty-state)){cursor:pointer}
+html[data-theme] .app-shell .module-table tbody tr:active:not(:has(button:active,.empty-state)){border-color:var(--ui-accent)!important}
+html[data-theme] .app-shell .module-table :is(.card-toggle,.more-text-toggle){display:none}
+html[data-theme] .app-shell .module-table .row-view-button{flex:1;min-height:48px;justify-content:center;font-size:15.5px;font-weight:700}
+html[data-theme] .app-shell .module-table .row-more-button{flex:none;width:60px;height:48px}
+html[data-theme] .app-shell .list-actions>button{min-height:46px;font-size:15px}
+html[data-theme] .app-shell .table-footer{flex-wrap:wrap;gap:10px}
+html[data-theme] .app-shell :is(.ins-expand,.pagination button){width:48px;height:48px}
+
+/* ---- Everything else you tap ---- */
+html[data-theme] .more-text-toggle{min-height:44px;padding-right:16px;margin:-8px 0 -10px;font-size:14.5px}
+html[data-theme] .auth-link{min-height:44px}
+html[data-theme] .app-shell :is(.hr-tabs,.di-tabs)>button{min-height:46px;font-size:15px}
+html[data-theme] .app-shell :is(.cb-toggle,.news-filters,.ts-toggle) button{min-height:44px}
+html[data-theme] .app-shell .news-filters{width:100%}
+html[data-theme] .app-shell .news-filters button{flex:1;padding-inline:8px;font-size:15px}
+html[data-theme] .app-shell .ts-nav button{min-width:46px;min-height:46px}
+html[data-theme] .app-shell .hist-modules a{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px}
+html[data-theme] .app-shell .page-content :is(.icon-button,.ops-link,.news-admin button){min-width:44px;min-height:44px}
+html[data-theme] .app-shell .page-content :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color]),select){min-height:44px}
+html[data-theme] .app-shell .page-content :is(.search-box,.ops-search,.cb-search) input{min-height:0}
+html[data-theme] :is(.app-shell,.modal) :is([type=checkbox],[type=radio]){width:22px;height:22px;flex:none}
+html[data-theme] .app-shell .page-content label:has(>[type=checkbox]){min-height:44px}
+html[data-theme] .modal .modal-header .icon-button{width:48px;height:48px}
+html[data-theme] .row-action-popover>button{min-height:54px}
+
+/* The main button of a list comes first, above its filters */
+html[data-theme] .app-shell .ins-filters>.primary-button{order:-1;min-height:48px;font-size:15.5px}
+html[data-theme] .app-shell .ins-filters:has(>.ins-check+.ins-grow:empty+.secondary-button)>:is(.ins-check,.secondary-button){grid-column:auto}
+html[data-theme] .app-shell :is(.text-link,.nid-reminder a){min-height:44px}
+html[data-theme] .password-toggle{width:44px;height:44px;right:2px}
+
+/* ---- Full-screen pictures and messages stay clear of the phone's notch ---- */
+html[data-theme] :is(.photo-viewer-close,.news-lightbox-close){top:calc(12px + env(safe-area-inset-top));width:48px;height:48px}
+html[data-theme] .att-lightbox{padding-top:calc(20px + env(safe-area-inset-top))}
+html[data-theme] .att-lightbox-bar button{width:46px;height:46px}
+html[data-theme] .att-lightbox-bar a{min-height:44px}
+.toast{top:calc(14px + env(safe-area-inset-top))}
+.toast-close{width:44px;height:44px}
 }
+/* A phone turned sideways: keep the page out from under the notch */
+@media screen and (max-width:1000px){body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}}
+@media print{.bottom-nav{display:none!important}}

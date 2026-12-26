@@ -548,7 +548,7 @@ export default function RecordDialog({ dialog, columns, typedConfirm, setTypedCo
       {dialog.module === 'staff' && type === 'create' && <p className="ins-hint">Save the staff member first, then open the record again to add the national ID card pictures.</p>}
       <MissingSummary missing={missing} />
       <div className="modal-footer">
-        <button className="secondary-button" onClick={onClose}>Cancel</button>
+        <button className="secondary-button" onClick={onClose}>{isView ? 'Close' : 'Cancel'}</button>
         {isView && dialog.module !== 'notifications' && <button className="secondary-button" onClick={() => (canPrintDocument(dialog.module, dialog.row) ? printRecordDocument(dialog.module, dialog.row, columns) : printRecordDetails(dialog.row?.[0] || 'Record', columns, values, dialog.row?._record))}>
           <Download size={15} />{canPrintDocument(dialog.module, dialog.row) ? `Download ${documentLabel(dialog.module)} PDF` : 'Print / Save PDF'}
         </button>}

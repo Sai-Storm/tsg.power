@@ -57,7 +57,7 @@ export default function SettingsPage({ user, notify }) {
         <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}</button>)}
     </div>
     <div className="ins-root">
-      <div className="page-heading ins-heading">
+      <div className="page-heading ins-heading keep-title">
         <div><div className="eyebrow">SETTINGS</div><h1>{HEADINGS[tab][0]}</h1><p>{HEADINGS[tab][1]}</p></div>
       </div>
       {tab === 'company' && <><LetterheadSettings notify={notify} /><CompanySettings notify={notify} /></>}

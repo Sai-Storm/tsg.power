@@ -157,7 +157,7 @@ export default function HistoricalRecords({ user, notify }) {
   const choices = useQuery({ queryKey: ['historical-choices'], queryFn: historicalChoices, staleTime: 5 * 60_000, enabled: Boolean(config && !config.schema) });
   if (!config || !canUseModule(module, admin)) return <Navigate to="/historical-records/income" replace />;
   return <div className="ins-root hist-root">
-    <div className="page-heading ins-heading">
+    <div className="page-heading ins-heading keep-title">
       <div><div className="eyebrow">OLD DATA</div><h1>Historical records · {config.label}</h1>
         <p>{config.help}</p></div>
       <Link className="secondary-button" to={config.back}><ArrowLeft size={15} />Back to {config.backLabel}</Link>
