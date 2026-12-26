@@ -25,6 +25,7 @@ async function openAs(page, role, path) {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const url = request.url();
     let body = '[]';
+    if (url.includes('/rest/v1/import_batches')) body = JSON.stringify([{ id: 'b1', target: 'customers', file_name: 'Old customers', sheet: null, total_rows: 3, imported: 3, updated: 0, failed: 0, status: 'Done', created_at: '2026-12-01T00:00:00Z', undone_at: null, by: { name: 'Tester' } }, { id: 'b2', target: 'income', file_name: null, imported: 0, updated: 0, status: 'Running', created_at: '2026-12-02T00:00:00Z', by: null }]);
     if (url.includes('/rest/v1/profiles')) body = JSON.stringify({ ...me, is_active: true, last_login: null });
     else if (url.includes('/rpc/')) body = 'null';
     else if (url.includes('/auth/v1/user')) body = JSON.stringify(session.user);

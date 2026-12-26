@@ -110,13 +110,13 @@ export default function ExcelFiles({ modules, isAdmin, notify }) {
 
   return <>
     <section className="ins-panel">
-      <h2 className="ins-title"><FileSpreadsheet size={18} />Store Excel files <small><Lock size={13} /> visible to Finance and Admin only</small></h2>
+      <h2 className="ins-title"><FileSpreadsheet size={18} />Store Excel files <small><Lock size={13} /> Finance & Admin only</small></h2>
       <form onSubmit={save}>
         <label className="di-drop small" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); pick(event.dataTransfer.files); }}>
           <input ref={inputRef} type="file" multiple accept=".xlsx,.xlsm,.csv" aria-label="Choose Excel files" onChange={event => pick(event.target.files)} />
           <Upload size={24} />
           <b>{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose Excel files or drop them here'}</b>
-          <small>{files.length ? files.map(file => file.name).join(', ') : `Old ledgers, registers and lists (.xlsx or .csv, up to ${MAX_FILE_MB} MB each). They are kept as they are and open inside the ERP.`}</small>
+          <small>{files.length ? files.map(file => file.name).join(', ') : `.xlsx or .csv, up to ${MAX_FILE_MB} MB each`}</small>
         </label>
         <div className="di-form">
           <label>Module (optional)<select value={module} aria-label="Module of the file" onChange={event => setModule(event.target.value)}><option value="">—</option>{modules.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>

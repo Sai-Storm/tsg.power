@@ -83,13 +83,13 @@ export default function DocumentArchive({ isAdmin, notify }) {
 
   return <>
     <section className="ins-panel">
-      <h2 className="ins-title"><FileText size={18} />Add old documents <small><Lock size={13} /> visible to Finance and Admin only</small></h2>
+      <h2 className="ins-title"><FileText size={18} />Add old documents <small><Lock size={13} /> Finance & Admin only</small></h2>
       <form onSubmit={save}>
         <label className="di-drop small" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); pick(event.dataTransfer.files); }}>
           <input ref={inputRef} type="file" multiple accept=".pdf,.xlsx,.xlsm,.xls,.csv,application/pdf" onChange={event => pick(event.target.files)} />
           <Upload size={24} />
           <b>{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose PDF files or drop them here'}</b>
-          <small>{files.length ? files.map(file => file.name).join(', ') : `Scanned invoices, receipts, contracts, statements… PDF or Excel, up to ${MAX_FILE_MB} MB each.`}</small>
+          <small>{files.length ? files.map(file => file.name).join(', ') : `PDF or Excel, up to ${MAX_FILE_MB} MB each`}</small>
         </label>
         <div className="di-form">
           {files.length <= 1 && <label>Title<input value={form.title} onChange={set('title')} placeholder="e.g. Invoice INV-2019-044" /></label>}

@@ -174,14 +174,14 @@ export default function RecordsEditor({ module, config, notify, onSaved }) {
       <div className="hist-period" data-no-float>
         <label>As of (optional)<input type="date" max={today()} value={asOf} aria-label="Historical date" onChange={e => setAsOf(e.target.value)} /></label>
         <label className="hist-note">Note (optional)<input value={note} placeholder="e.g. From the 2024 job register" aria-label="Note" onChange={e => setNote(e.target.value)} /></label>
-        <p className="ins-hint">{fields.some(field => field.type === 'date' && field.required) ? 'Used for rows with no date. ' : ''}Saved with the records so you can find this save later.</p>
+        
       </div>
     </section>
 
     <section className="ins-panel" id="hist-step-2">
       <StepTitle n={2} extra={<small>{used.length} row(s)</small>}>Enter the old records</StepTitle>
       {state?.from && <p className="ins-banner">Rows from {state.from}. Check them below: columns were matched by their names.</p>}
-      <p className="ins-hint">Type in the table, or copy cells in Excel and paste them into any cell (Ctrl+V). If you copy the header row too, the columns are matched by name. {lookupKeys.length > 0 && <><Link2 size={14} className="hist-inline-icon" /> Columns that name another record (customer, machine, staff, job order…) are linked to it automatically: green when found.</>}</p>
+      <p className="ins-hint">Type here or paste from Excel (Ctrl+V). {lookupKeys.length > 0 && <><Link2 size={14} className="hist-inline-icon" /> Names of other records link automatically (green = found).</>}</p>
       <div className="ins-actions hist-tools">
         <button className="ins-btn" onClick={() => setPasteOpen(open => !open)}><ClipboardPaste size={15} />Paste from Excel</button>
         <button className="ins-btn" onClick={() => addRows(1)}><Plus size={15} />Add row</button>

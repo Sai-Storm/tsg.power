@@ -70,7 +70,17 @@ export function AppSplash({ title = 'Loading TSG Power', detail = 'Getting thing
 }
 
 function PageLoading() {
-  return <div className="page-loading" role="status" aria-live="polite"><span className="page-spinner" aria-hidden="true" /><span className="app-splash-dots">Loading page</span></div>;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const timer = window.setTimeout(() => setSlow(true), 8000); return () => window.clearTimeout(timer); }, []);
+  const reload = async () => {
+    // Drop the saved app files first, so a stale copy cannot load again.
+    try { await Promise.all((await caches.keys()).map(key => caches.delete(key))); } catch { /* no cache */ }
+    try { await Promise.all((await navigator.serviceWorker.getRegistrations()).map(item => item.unregister())); } catch { /* no worker */ }
+    window.location.reload();
+  };
+  return <div className="page-loading" role="status" aria-live="polite"><span className="page-spinner" aria-hidden="true" /><span className="app-splash-dots">Loading page</span>
+    {slow && <span>Taking too long. <button type="button" className="secondary-button" onClick={reload}>Reload page</button></span>}
+  </div>;
 }
 
 export default function App() {

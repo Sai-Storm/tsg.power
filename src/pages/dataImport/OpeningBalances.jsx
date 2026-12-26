@@ -45,7 +45,7 @@ export default function OpeningBalances({ isAdmin, notify }) {
   return <>
     <section className="ins-panel">
       <h2 className="ins-title"><Landmark size={18} />Opening cash and bank <small>{cash.data?.updatedAt ? `last saved ${shortDate(cash.data.updatedAt)}` : 'not set yet'}</small></h2>
-      <p className="ins-hint" style={{ marginTop: 0 }}>What was in each cash box and bank account on the day you started using the ERP. The cash board and cash book start from the total.</p>
+      <p className="ins-hint" style={{ marginTop: 0 }}>Cash and bank balances on the day you started using the ERP.</p>
       {cash.isError && <p className="ins-error">{cash.error?.message}</p>}
       <div className="ins-filters" style={{ marginTop: 12 }}>
         <label>Balances as of<input type="date" value={asOf} disabled={!isAdmin} onChange={event => setAsOf(event.target.value)} /></label>
@@ -69,14 +69,14 @@ export default function OpeningBalances({ isAdmin, notify }) {
     <div className="ins-two di-cards">
       <section className="ins-panel">
         <h2 className="ins-title"><HandCoins size={18} />Customer receivables</h2>
-        <p className="ins-hint" style={{ marginTop: 0 }}>Invoices customers had not fully paid when you started. Each one becomes an issued invoice for the unpaid amount, so Receivables, reminders and customer statements are right from day one.</p>
+        <p className="ins-hint" style={{ marginTop: 0 }}>Unpaid customer invoices at the start.</p>
         <div className="ins-actions" style={{ marginTop: 12 }}>
           <button type="button" className="ins-btn primary" onClick={() => onImport('receivables')}><History size={16} />Enter unpaid invoices</button>
         </div>
       </section>
       <section className="ins-panel">
         <h2 className="ins-title"><Boxes size={18} />Opening stock</h2>
-        <p className="ins-hint" style={{ marginTop: 0 }}>Quantities on the shelf when you started. New items can carry an opening quantity in Inventory items; for items already in the ERP enter their quantities here.</p>
+        <p className="ins-hint" style={{ marginTop: 0 }}>Stock quantities at the start.</p>
         {isAdmin
           ? <div className="ins-actions" style={{ marginTop: 12 }}>
             <button type="button" className="ins-btn primary" onClick={() => onImport('opening-stock')}><History size={16} />Enter opening stock</button>

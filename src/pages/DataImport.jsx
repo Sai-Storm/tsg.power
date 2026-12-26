@@ -26,7 +26,7 @@ export default function DataImport({ user, notify }) {
   const tabs = [['history', History, 'Historical records'], ['files', FileSpreadsheet, 'Excel files'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
   return <div className="ins-root di-root">
     <div className="page-heading ins-heading">
-      <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Enter old records into each module by typing or pasting from Excel, keep old Excel files and open them inside the ERP, set opening balances, and keep scanned PDFs of past documents in one private archive.</p></div>
+      <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Bring your old records into the ERP.</p></div>
     </div>
     <div className="di-tabs" role="tablist">
       {tabs.map(([key, Icon, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={17} />{label}</button>)}
@@ -44,13 +44,13 @@ function HistoryHub({ isAdmin, notify }) {
   const refresh = () => Promise.all(['import-batches', 'historical-batches', 'historical-records', 'module'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
   return <>
     <section className="ins-panel">
-      <h2 className="ins-title">Historical records<small>Choose a module. Type the old records or paste them from Excel, review, then save. Each module keeps its own records, and names of customers, machines, staff, job orders, suppliers and items are linked to the records already in the ERP. Enter customers, staff and machines first, then job orders, then service reports and invoices.</small></h2>
+      <h2 className="ins-title">Historical records<small>Pick a module. Start with customers, staff and machines.</small></h2>
       {MODULE_GROUPS.map(([group, keys]) => {
         const allowed = keys.filter(key => canUseModule(key, isAdmin));
         if (!allowed.length) return null;
         return <div key={group} className="di-hist-group"><h3>{group}</h3>
           <div className="di-hist-cards">
-            {allowed.map(key => <Link key={key} className="di-card hist-card" to={`/historical-records/${key}`}><History size={20} /><b>{HISTORY_MODULES[key].label}</b><small>{HISTORY_MODULES[key].help}</small></Link>)}
+            {allowed.map(key => <Link key={key} className="di-card hist-card" to={`/historical-records/${key}`}><History size={20} /><b>{HISTORY_MODULES[key].label}</b></Link>)}
           </div>
         </div>;
       })}
@@ -97,6 +97,6 @@ function RecentImports({ isAdmin, notify, onChanged }) {
         </tr>;
       })}</tbody>
     </table></div>
-    <p className="ins-hint">Undo is refused once later work uses the imported records, for example a job order for an imported customer.</p>
+    <p className="ins-hint">Undo is not possible once other records use the imported ones.</p>
   </section>;
 }

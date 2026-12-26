@@ -188,7 +188,7 @@ export default function HistoricalRecords({ user, notify }) {
   return <div className="ins-root hist-root">
     <div className="page-heading ins-heading">
       <div><div className="eyebrow">OLD DATA</div><h1>Historical records · {config.label}</h1>
-        <p>{config.help} {config.schema ? 'Type the rows or paste them from Excel, check them, then save. They are stored in this module and linked to the records they name.' : 'Choose the period, type the rows or paste them from Excel, check them, then save. They then show in search, the cash board and reports, marked as historical.'}</p></div>
+        <p>{config.help}</p></div>
       <Link className="secondary-button" to={config.back}><ArrowLeft size={15} />Back to {config.backLabel}</Link>
     </div>
     <nav className="hist-modules" aria-label="Module">
@@ -329,18 +329,18 @@ function Editor({ module, config, notify, onSaved }) {
     <section className="ins-panel" id="hist-step-2">
       <StepTitle n={2}>Opening balance</StepTitle>
       {petty
-        ? <p className="ins-hint">For petty cash, add a row with Entry <b>Opening balance</b> for each staff member who already held money on {period.from ? shortDate(period.from) : 'the first day'}. Total opening balance: <b>{money(pettyOpening)}</b>.</p>
+        ? <p className="ins-hint">Add an <b>Opening balance</b> row for each staff member holding money. Total: <b>{money(pettyOpening)}</b>.</p>
         : <div className="hist-period" data-no-float>
           <label>{module === 'income' ? 'Income before this period (optional)' : 'Cash and bank balance at the start (optional)'}
             <input inputMode="decimal" value={opening} placeholder="0" aria-label="Opening balance" onChange={e => setOpening(e.target.value)} /></label>
-          <p className="ins-hint">From your old book on {period.from ? shortDate(period.from) : 'the first day of the period'}. It starts the running {module === 'income' ? 'total' : 'balance'} below and is saved with the records.</p>
+          
         </div>}
     </section>
 
     <section className="ins-panel" id="hist-step-3">
       <StepTitle n={3} extra={<small>{used.length} row(s)</small>}>Enter the old transactions</StepTitle>
       {state?.from && <p className="ins-banner">Rows from {state.from}. Check them below: columns were matched by their names.</p>}
-      <p className="ins-hint">Type in the table, or copy cells in Excel and paste them into any cell (Ctrl+V). If you copy the header row too, the columns are matched by name.</p>
+      <p className="ins-hint">Type here or paste from Excel (Ctrl+V).</p>
       <div className="ins-actions hist-tools">
         <button className="ins-btn" onClick={() => setPasteOpen(open => !open)}><ClipboardPaste size={15} />Paste from Excel</button>
         <button className="ins-btn" onClick={() => addRows(1)}><Plus size={15} />Add row</button>
@@ -387,7 +387,7 @@ function Editor({ module, config, notify, onSaved }) {
         {totals.map(([label, value]) => <div key={label} className="ins-tile"><small>{label}</small><b>{money(value)}</b></div>)}
         <div className="ins-tile"><small>{petty ? 'Still held at the end' : module === 'income' ? 'Total at the end' : 'Closing balance'}</small><b>{money(balance.closing)}</b></div>
       </div>
-      {!review && <p className="ins-hint">Press <b>Review the records</b> above. The ERP checks every row, the dates, job orders, staff, banks and duplicates before anything is saved.</p>}
+      {!review && <p className="ins-hint">Press <b>Review the records</b> to check every row before saving.</p>}
       {review && !reviewed && <p className="ins-hint">The rows changed after the review. Review them again.</p>}
       {reviewed && review.ok && <p className="ins-banner hist-ok"><Check size={16} />All {used.length} row(s) are ready to save. No duplicates found.</p>}
       {reviewed && !review.ok && <div className="hist-issues"><p className="ins-error">{serverIssues.length} problem(s) to fix. Nothing is saved until every row is right.</p>
@@ -470,7 +470,7 @@ function Saved({ module, config, notify }) {
           </tr>;
         }) : <tr><td colSpan={fields.length + 2} className="ins-empty">{search ? 'No match.' : 'All records of this save were deleted.'}</td></tr>}</tbody>
       </table></div>}
-      {petty && !undone && <p className="ins-hint">Petty cash rows are linked (given, spent, returned). Only the description, expense type and job order can be changed. To change amounts or dates, undo this save and enter it again.</p>}
+      {petty && !undone && <p className="ins-hint">Only description, expense type and job order can be edited. To change amounts or dates, undo and re-enter.</p>}
     </section>;
   })}</>;
 }
@@ -488,7 +488,7 @@ function AuditHistory({ module }) {
   if (data.error) return <section className="ins-panel"><p className="ins-error">{data.error.message}</p></section>;
   const rows = data.data || [];
   return <section className="ins-panel">
-    <h2 className="ins-title">Change history<small>Every save, change and delete of historical records, with who did it and why.</small></h2>
+    <h2 className="ins-title">Change history<small>Who changed what, and why.</small></h2>
     {!rows.length ? <p className="ins-empty">Nothing yet.</p> : <div className="ins-table-wrap"><table className="ins-table">
       <thead><tr><th>When</th><th>Action</th><th>Record</th><th>By</th><th>Reason</th><th>What changed</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.id}>
