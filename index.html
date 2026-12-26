@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#10324d" />
+    <meta name="theme-color" content="#0a2353" />
     <meta name="app-build" content="2026-11-07-premium-dashboard-1" />
     <meta name="description" content="TSG Power Engineering service and cash management system" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -21,15 +21,15 @@
     <style>
       /* Loading screen: shown before the app starts and while it checks the sign-in. */
       .app-splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
-        background:radial-gradient(ellipse at 50% 42%,#164469 0,#0c263b 48%,#081927 100%);color:#dcebf8;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
-      html[data-theme="light"] .app-splash{background:radial-gradient(ellipse at 50% 42%,#ffffff 0,#eaf3fb 55%,#dbeaf6 100%);color:#22415a}
+        background:radial-gradient(ellipse at 50% 42%,#14366b 0,#0a1d3d 48%,#071428 100%);color:#dce8f8;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+      html[data-theme="light"] .app-splash{background:radial-gradient(ellipse at 50% 42%,#ffffff 0,#eaf1fb 55%,#dbe6f6 100%);color:#22385a}
       .app-splash-mark{position:relative;width:132px;height:132px;display:grid;place-items:center}
       .app-splash-mark img{width:58px;height:58px;object-fit:contain;position:relative;z-index:1;filter:brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0,0,0,.25))}
-      .app-splash-mark::before{content:'';position:absolute;inset:22px;border-radius:50%;background:#10324d;box-shadow:0 10px 30px rgba(6,18,27,.45),inset 0 0 0 1px rgba(255,255,255,.08)}
-      .app-splash-ring{position:absolute;inset:0;border-radius:50%;border:4px solid rgba(143,192,232,.16);border-top-color:#77b2e3;border-right-color:#77b2e3;animation:app-splash-spin .9s linear infinite}
-      .app-splash-ring.slow{inset:9px;border-width:3px;border-color:transparent;border-bottom-color:#f4a77a;animation-duration:1.6s;animation-direction:reverse}
-      html[data-theme="light"] .app-splash-ring{border-color:rgba(31,96,150,.14);border-top-color:#1f6299;border-right-color:#1f6299}
-      html[data-theme="light"] .app-splash-ring.slow{border-color:transparent;border-bottom-color:#f4a77a}
+      .app-splash-mark::before{content:'';position:absolute;inset:22px;border-radius:50%;background:#0b2552;box-shadow:0 10px 30px rgba(3,12,30,.45),inset 0 0 0 1px rgba(255,255,255,.08)}
+      .app-splash-ring{position:absolute;inset:0;border-radius:50%;border:4px solid rgba(120,170,255,.16);border-top-color:#5b9bff;border-right-color:#5b9bff;animation:app-splash-spin .9s linear infinite}
+      .app-splash-ring.slow{inset:9px;border-width:3px;border-color:transparent;border-bottom-color:#38d6c4;animation-duration:1.6s;animation-direction:reverse}
+      html[data-theme="light"] .app-splash-ring{border-color:rgba(31,99,216,.14);border-top-color:#1f63d8;border-right-color:#1f63d8}
+      html[data-theme="light"] .app-splash-ring.slow{border-color:transparent;border-bottom-color:#0ea5a4}
       .app-splash-text{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
       .app-splash-text b{font-size:17px;font-weight:700;letter-spacing:.01em}
       .app-splash-text span{font-size:13.5px;opacity:.7}

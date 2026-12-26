@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import './shell.css';
 import './motion.css';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, IdCard, Info, DatabaseZap, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, Sun, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Bell, Check, ChevronRight, Download, IdCard, Info, DatabaseZap, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, Sun, X } from 'lucide-react';
 import { apiRequest, companyDetails, welcomeVoiceSettings } from './api/client.js';
 import { getCurrentUser, onAuthStateChange, signInWithGoogle, signInWithPassword, signOut as endSession } from './api/auth.js';
 import { isSupabaseConfigured } from './api/supabase.js';
@@ -102,7 +102,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#cce3f5' : '#10324d');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#c6d9fb' : '#0a2353');
     try { localStorage.setItem('tsg-theme', theme); } catch { /* Theme preference is session-only when storage is unavailable. */ }
   }, [theme]);
   useEffect(() => {
@@ -255,7 +255,7 @@ export default function App() {
         <span className="side-profile-copy"><b>{user.name}</b><small>{user.email || user.username}</small></span>
         <span className="side-role-pill">{user.role}</span>
       </Link>
-      {!isAdmin && <button type="button" className="side-idcard" onClick={() => { setIdCardOpen(true); setMenuOpen(false); }}><IdCard size={17} /><span>Download ID card</span></button>}
+      {!isAdmin && <button type="button" className="side-idcard" onClick={() => { setIdCardOpen(true); setMenuOpen(false); }}><span className="side-idcard-icon"><IdCard size={19} /></span><span className="side-idcard-text"><b>Download ID card</b><small>Your staff card</small></span><Download size={17} className="side-idcard-go" /></button>}
       <div className="global-module-search side-search">
         <Search size={16} />
         <input aria-label="Search modules" placeholder="Search modules…" value={globalSearch} onChange={event => setGlobalSearch(event.target.value)}

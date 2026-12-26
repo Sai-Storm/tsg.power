@@ -1,15 +1,15 @@
 /* Job profitability + advance overview -------------------------------------- */
 .ins-root{
-  --in-surface:#ffffff;--in-soft:#f2f7fb;--in-line:#d3dfe8;--in-text:#14293d;--in-muted:#4a5d6c;
-  --in-blue:#1f6299;--in-blue-bg:#d8e9f8;
+  --in-surface:#ffffff;--in-soft:#f2f6fb;--in-line:#d3dde8;--in-text:#0f1b2a;--in-muted:#4a5a6c;
+  --in-blue:#0b57c2;--in-blue-bg:#e3eefd;
   /* Profit / loss: a diverging pair (blue = gain, orange = loss). */
-  --in-profit:#20649b;--in-loss:#c4501a;--in-loss-bg:#fdece3;--in-warn:#8a4b00;--in-warn-bg:#fff1d6;
+  --in-profit:#2a78d6;--in-loss:#c4501a;--in-loss-bg:#fdece3;--in-warn:#8a4b00;--in-warn-bg:#fff1d6;
   color:var(--in-text);font-size:15px;line-height:1.45
 }
 html[data-theme="dark"] .ins-root{
-  --in-surface:#0f2232;--in-soft:#162e42;--in-line:#2f4d66;--in-text:#f2f7fb;--in-muted:#bccedd;
-  --in-blue:#add1ee;--in-blue-bg:#1b4262;
-  --in-profit:#236fad;--in-loss:#f0884f;--in-loss-bg:#40241a;--in-warn:#ffd48c;--in-warn-bg:#3a2c12
+  --in-surface:#0f2132;--in-soft:#162c42;--in-line:#2f4b66;--in-text:#f2f7fb;--in-muted:#bccddd;
+  --in-blue:#9cc4ff;--in-blue-bg:#1b3a62;
+  --in-profit:#3987e5;--in-loss:#f0884f;--in-loss-bg:#40241a;--in-warn:#ffd48c;--in-warn-bg:#3a2c12
 }
 .ins-root *{box-sizing:border-box}
 .ins-heading{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
@@ -17,9 +17,9 @@ html[data-theme="dark"] .ins-root{
 .ins-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:700 15px 'DM Sans',sans-serif;text-decoration:none;cursor:pointer}
 .ins-btn:hover:not(:disabled){border-color:var(--in-blue);color:var(--in-blue)}
 .ins-btn.primary{background:var(--in-blue);border-color:var(--in-blue);color:#fff}
-html[data-theme="dark"] .ins-btn.primary{color:#0b1b29}
+html[data-theme="dark"] .ins-btn.primary{color:#0b1a29}
 .ins-btn.primary:hover:not(:disabled){color:#fff;filter:brightness(1.08)}
-html[data-theme="dark"] .ins-btn.primary:hover:not(:disabled){color:#0b1b29}
+html[data-theme="dark"] .ins-btn.primary:hover:not(:disabled){color:#0b1a29}
 .ins-btn:disabled{opacity:.6;cursor:wait}
 .ins-panel{margin-top:16px;padding:18px;border-radius:16px;background:var(--in-surface);border:1px solid var(--in-line)}
 .ins-title{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:18px;font-weight:800;color:var(--in-text)}
@@ -73,7 +73,7 @@ html[data-theme="dark"] .ins-btn.primary:hover:not(:disabled){color:#0b1b29}
 .ins-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0;padding:0;list-style:none}
 .ins-stages li{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--in-soft);border:1px solid var(--in-line)}
 .ins-stage-num{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--in-blue);color:#fff;font-weight:800;font-size:13px}
-html[data-theme="dark"] .ins-stage-num{color:#0b1b29}
+html[data-theme="dark"] .ins-stage-num{color:#0b1a29}
 .ins-stages b{margin-top:4px;font-size:15px}
 .ins-stages strong{font-size:26px;font-weight:800;line-height:1.1}
 .ins-stages small{font-size:14px;color:var(--in-muted)}
