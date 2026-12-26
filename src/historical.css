@@ -73,3 +73,13 @@ html[data-theme="dark"] .hist-grid input.hist-missing{border-color:#e0a23a;backg
 .hist-st-error{background:var(--in-loss-bg);color:var(--in-loss)}
 html[data-theme="dark"] .hist-st-ready{background:#173523;color:#7fdc9b}
 .hist-saved-hint{margin:14px 0 0}
+
+/* Matching pasted Excel columns */
+.hist-match{display:grid;gap:10px}
+.hist-match .ins-hint,.hist-match .ins-error{margin:0}
+.hist-match-head{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;font-weight:700}
+.hist-match-head input{width:18px;height:18px;accent-color:var(--in-blue)}
+.hist-match-table td:nth-child(2){color:var(--in-muted);font-size:14px;overflow-wrap:anywhere}
+.hist-match-table select{min-height:40px;width:100%;min-width:180px;padding:0 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:600 14px 'DM Sans',sans-serif}
+.hist-match-table tr.is-out select{border-style:dashed;color:var(--in-muted)}
+.di-templates{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}

@@ -5,7 +5,7 @@ import { Download, Eye, FileSpreadsheet, Lock, Search, Trash2, Upload } from 'lu
 import { createArchivedDocument, deleteArchivedDocument, listArchivedDocuments, resolveArchiveUrl, uploadArchiveFile } from '../../api/client.js';
 import { confirmDialog } from '../../components/AskDialog.jsx';
 import { showPreview } from '../../lib/filePreview.js';
-import { guessHeaderRow, readSpreadsheet } from '../../lib/sheetReader.js';
+import { guessHeaderRow, headerColumns, readSpreadsheet } from '../../lib/sheetReader.js';
 import { MAX_FILE_MB, MODULE_LABELS, fileSize, openArchived, shortDate } from './shared.js';
 
 // Old Excel files kept in the ERP's private archive (Finance and Admin only).
@@ -24,10 +24,14 @@ async function readArchived(doc) {
   return readSpreadsheet(new File([blob], doc.file_name || 'file.xlsx', { type: blob.type }));
 }
 
-// The sheet as rows of text, from its header row on, ready to paste.
-const toTsv = rows => rows.slice(guessHeaderRow(rows))
-  .filter(row => (row || []).some(cell => cell != null && cell !== ''))
-  .map(row => (row || []).map(cell => String(cell ?? '').replace(/[\t\n\r]+/g, ' ')).join('\t')).join('\n');
+// The sheet as rows of text, from its column names on (two-row headings joined), ready to paste.
+const toTsv = rows => {
+  if (!rows.length) return '';
+  const { names, start } = headerColumns(rows, guessHeaderRow(rows));
+  return [names, ...rows.slice(start)]
+    .filter(row => (row || []).some(cell => cell != null && cell !== ''))
+    .map(row => row.map(cell => String(cell ?? '').replace(/[\t\n\r]+/g, ' ')).join('\t')).join('\n');
+};
 
 export default function ExcelFiles({ modules, isAdmin, notify }) {
   const queryClient = useQueryClient();

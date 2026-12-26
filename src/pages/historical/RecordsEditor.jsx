@@ -9,8 +9,10 @@ import {
 import { confirmDialog } from '../../components/AskDialog.jsx';
 import { LOOKUP_SOURCES, normalizeKey, recordKey, toIsoDate, toNumber } from '../../lib/importSchemas.js';
 import { fillRows, parseGrid } from '../../lib/gridPaste.js';
+import { missingColumns } from '../../lib/historyFields.js';
 import { entryCounts, prepareEntryRows } from '../../lib/recordEntry.js';
 import { blankRow, downloadTemplate, filled, shortDate, today } from '../dataImport/shared.js';
+import PasteColumns from './PasteColumns.jsx';
 
 // Historical records for job orders, customers, machines, staff, stock…:
 // rows typed or pasted from Excel are stored in their own module, and names in
@@ -41,13 +43,10 @@ export default function RecordsEditor({ module, config, notify, onSaved }) {
   const [note, setNote] = useState('');
   // Rows sent from a stored Excel file (Import old data → Excel files) arrive already pasted.
   const { state } = useLocation();
-  const [rows, setRows] = useState(() => {
-    const blank = Array.from({ length: 5 }, blankRow);
-    return state?.paste ? fillRows(blank, parseGrid(state.paste, fields), 0, cellValue, blankRow, filled) : blank;
-  });
+  const [rows, setRows] = useState(() => Array.from({ length: 5 }, blankRow));
   const [allColumns, setAllColumns] = useState(false);
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [pasteText, setPasteText] = useState('');
+  // The paste panel: null when closed, else the text it starts with and why it opened.
+  const [paste, setPaste] = useState(() => (state?.paste ? { text: state.paste, reason: `Rows from ${state.from}. Check the columns, then add the rows.` } : null));
   const [progress, setProgress] = useState(null);
   const [failures, setFailures] = useState([]);
 
@@ -87,25 +86,20 @@ export default function RecordsEditor({ module, config, notify, onSaved }) {
   const setCell = (index, key, value) => setRows(old => old.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   const addRows = count => setRows(old => [...old, ...Array.from({ length: count }, blankRow)]);
   const removeRow = index => setRows(old => (old.length > 1 ? old.filter((_, i) => i !== index) : [blankRow()]));
-  const pasteGrid = (text, startRow = null, startCol = 0) => {
-    // Pasting into a cell starts at that column of the columns on screen.
-    const parsed = parseGrid(text, startRow == null ? fields : shown, startCol);
-    if (!parsed.body.length) return 0;
+  const addParsed = (parsed, startRow = null) => {
     setRows(old => fillRows(old, parsed, startRow, cellValue, blankRow, filled));
-    return parsed.body.length;
+    notify?.([`${parsed.body.length} row(s) pasted.`, parsed.leftOut.length && `Not used: ${parsed.leftOut.join(', ')}.`].filter(Boolean).join(' '));
   };
   const onCellPaste = (index, column) => event => {
     const text = event.clipboardData?.getData('text/plain') || '';
     if (!/[\t\n]/.test(text.trim())) return;
     event.preventDefault();
-    const parsed = parseGrid(text, fields, 0);
-    // A copied header row matches columns by name; plain cells fill from this cell.
-    const count = parsed.header ? (setRows(old => fillRows(old, parsed, index, cellValue, blankRow, filled)), parsed.body.length) : pasteGrid(text, index, column);
-    notify?.(`${count} row(s) pasted.`);
-  };
-  const pasteFromBox = () => {
-    const count = pasteGrid(pasteText);
-    if (count) { notify?.(`${count} row(s) added from Excel.`); setPasteText(''); setPasteOpen(false); }
+    // Column names are matched by name; plain cells fill the columns on screen from this one.
+    const parsed = parseGrid(text, fields, { order: shown, startCol: column });
+    if (!parsed.body.length) { notify?.('Only column names were copied. Copy the rows under them too.', 'info'); return; }
+    const missing = parsed.header && parsed.columns.length > 1 ? missingColumns(fields, null, parsed.columns.map(field => field?.key)) : [];
+    if (parsed.sure && !missing.length) { addParsed(parsed, index); return; }
+    setPaste({ text, reason: 'The pasted columns are not the same as the table. Choose where each one goes.' });
   };
 
   const save = async () => {
@@ -180,19 +174,15 @@ export default function RecordsEditor({ module, config, notify, onSaved }) {
 
     <section className="ins-panel" id="hist-step-2">
       <StepTitle n={2} extra={<small>{used.length} row(s)</small>}>Enter the old records</StepTitle>
-      {state?.from && <p className="ins-banner">Rows from {state.from}. Check them below: columns were matched by their names.</p>}
       <p className="ins-hint">Type here or paste from Excel (Ctrl+V). {lookupKeys.length > 0 && <><Link2 size={14} className="hist-inline-icon" /> Names of other records link automatically (green = found).</>}</p>
       <div className="ins-actions hist-tools">
-        <button className="ins-btn" onClick={() => setPasteOpen(open => !open)}><ClipboardPaste size={15} />Paste from Excel</button>
+        <button className="ins-btn" onClick={() => setPaste(open => (open ? null : { text: '' }))}><ClipboardPaste size={15} />Paste from Excel</button>
         <button className="ins-btn" onClick={() => addRows(1)}><Plus size={15} />Add row</button>
         <button className="ins-btn" onClick={() => addRows(10)}><Plus size={15} />Add 10 rows</button>
         {(hidden > 0 || allColumns) && <button className="ins-btn" onClick={() => setAllColumns(all => !all)}><Columns3 size={15} />{allColumns ? 'Fewer columns' : `All columns (+${hidden})`}</button>}
-        <button className="ins-btn" onClick={() => downloadTemplate(module)}><Download size={15} />Blank Excel sheet</button>
+        <button className="ins-btn" onClick={() => downloadTemplate(module, config)}><Download size={15} />Blank Excel sheet</button>
       </div>
-      {pasteOpen && <div className="hist-paste" data-no-float>
-        <textarea rows={6} value={pasteText} aria-label="Rows copied from Excel" placeholder={`Paste rows copied from Excel here, with their header row.\nColumns: ${fields.map(field => field.label).join(' · ')}`} onChange={e => setPasteText(e.target.value)} />
-        <div className="ins-actions"><button className="ins-btn primary" disabled={!pasteText.trim()} onClick={pasteFromBox}><ClipboardPaste size={15} />Add these rows</button><button className="ins-btn" onClick={() => setPasteOpen(false)}>Close</button></div>
-      </div>}
+      {paste && <PasteColumns key={paste.text} fields={fields} initialText={paste.text} reason={paste.reason} onAdd={parsed => { addParsed(parsed); setPaste(null); }} onClose={() => setPaste(null)} />}
       {lookupKeys.map((name, i) => <datalist key={name} id={`hist-lk-${name}`}>{(names[i]?.data || []).slice(0, 2000).map(value => <option key={value} value={value} />)}</datalist>)}
       <div className="ins-table-wrap hist-grid-wrap" data-no-float>
         <table className="ins-table hist-grid">

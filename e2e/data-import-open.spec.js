@@ -70,3 +70,45 @@ test('Import old data opens from the System group of the side menu (Finance)', a
   await expect(page).toHaveURL(/\/data-import$/);
   await expect(page.getByRole('heading', { name: 'Import old data' })).toBeVisible();
 });
+
+// A paste like Excel's Ctrl+V into the first cell of the table.
+const pasteInto = (page, label, text) => page.getByLabel(label, { exact: true }).evaluate((cell, value) => {
+  const data = new DataTransfer(); data.setData('text/plain', value);
+  cell.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}, text);
+
+test('income: Excel rows in another column order go into the right columns', async ({ page }) => {
+  const errors = await openAs(page, 'Finance', '/historical-records/income');
+  await pasteInto(page, 'Date row 1', 'Sr\tCustomer\tDate received *\tAmount *\tJob order number\tStatus\n1\tACME\t15-Jan-2024\t1,250,000\t\tPosted\n2\tBeta\t20-Jan-2024\t500\t\tPosted\n\tTotal\t\t1,250,500\t\t');
+  await expect(page.getByLabel('Date row 1', { exact: true })).toHaveValue('2024-01-15');
+  await expect(page.getByLabel('Received from row 1', { exact: true })).toHaveValue('ACME');
+  await expect(page.getByLabel('Amount row 2', { exact: true })).toHaveValue('500');
+  await expect(page.getByLabel('Amount row 3', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Period from')).toHaveValue('2024-01-15');
+  await expect(page.getByLabel('Period to')).toHaveValue('2024-01-20');
+  expect(errors, 'no JavaScript errors').toEqual([]);
+});
+
+test('income: columns that do not fit are matched by hand', async ({ page }) => {
+  const errors = await openAs(page, 'Finance', '/historical-records/income');
+  await pasteInto(page, 'Date row 1', 'ACME\t2024-01-15\t700\nBeta\t2024-01-16\t800');
+  await expect(page.getByText('Check the columns.')).toBeVisible();
+  await page.getByLabel('Column 1 goes into').selectOption('party');
+  await page.getByLabel('Column 2 goes into').selectOption('date');
+  await page.getByLabel('Column 3 goes into').selectOption('amount');
+  await page.getByRole('button', { name: 'Add 2 row(s)' }).click();
+  await expect(page.getByLabel('Date row 2', { exact: true })).toHaveValue('2024-01-16');
+  await expect(page.getByLabel('Received from row 2', { exact: true })).toHaveValue('Beta');
+  await expect(page.getByLabel('Amount row 2', { exact: true })).toHaveValue('800');
+  expect(errors, 'no JavaScript errors').toEqual([]);
+});
+
+test('every module page has the same columns as its blank Excel sheet', async ({ page }) => {
+  await openAs(page, 'Admin', '/data-import');
+  const buttons = page.getByRole('button', { name: /^Blank Excel sheet for/ });
+  await expect(buttons).toHaveCount(14);
+  await page.getByRole('button', { name: 'Blank Excel sheet for Income' }).click();
+  for (const column of ['Date *', 'Received from', 'Income type', 'Amount *', 'Method', 'Bank', 'Reference', 'Job order', 'Description']) {
+    await expect(page.getByText(column, { exact: true }).first()).toBeVisible();
+  }
+});

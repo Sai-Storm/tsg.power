@@ -11,9 +11,6 @@ import { serialToIsoDate } from './sheetReader.js';
 // extra: a value used by the import but not stored as a column of its own.
 // help / example: shown in the template's "How to fill" sheet and on the import page.
 // keep: columns stored even though the normal forms do not write them (old numbers).
-// part: one of several amount columns that stand in for Amount (Cash in / Cash out,
-//   Cash / Bank, Given / Spent…). A row fills one of them; the part's values
-//   (type, method, movement) are used unless the sheet has its own column for them.
 
 const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 
@@ -183,92 +180,7 @@ export const IMPORT_TARGETS = {
     ],
     transform: ({ technician, ...report }) => ({ ...report, technicians: technician ? [technician] : [] }),
   },
-  expenses: {
-    label: 'Company expenses (history)', resource: 'expenses', unique: ['date', 'amount', 'description'],
-    note: 'Historical expenses are imported as Approved so they show in reports without going through approval again.',
-    fields: [
-      f('date', 'Expense date', 'date', { required: true, synonyms: ['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on'] }),
-      f('category', 'Category', 'select', { options: ['Travel', 'Fuel', 'Meals', 'Accommodation', 'Materials', 'Job', 'Office', 'Other'], default: 'Other', strict: true, synonyms: ['expense type', 'type', 'account', 'head'] }),
-      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'total', 'value', 'debit', 'cost', 'amount mmk', 'paid'] }),
-      f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'purpose', 'narration', 'remarks', 'memo'] }),
-      f('supplier_name', 'Paid to / supplier', 'text', { synonyms: ['supplier', 'vendor', 'paid to', 'payee'] }),
-      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order', 'job number'] }),
-      f('employee_id', 'Staff member', 'lookup', { lookup: 'staff', synonyms: ['staff', 'employee', 'paid by staff'] }),
-      f('office_type', 'Office expense type', 'text'),
-      f('payment_source', 'Paid by', 'select', { options: ['Company cash', 'Company card', 'Employee'], default: 'Company cash', strict: true, synonyms: ['paid by', 'payment', 'payment method', 'source'] }),
-      f('currency', 'Currency', 'text', { default: 'MMK' }),
-      f('status', 'Status', 'select', { options: ['Approved', 'Paid', 'Submitted', 'Rejected'], default: 'Approved', strict: true }),
-    ],
-  },
-  'cash-entries': {
-    label: 'Cash / bank transactions (history)', resource: 'cash-entries', unique: ['date', 'type', 'amount', 'counterparty'],
-    note: 'Rows are imported as Posted, so they show on the Cash board (by month and by bank). Rows from before your opening cash balance date are already in that balance: set their Status to Approved so they are not counted twice.',
-    fields: [
-      f('date', 'Transaction date', 'date', { required: true, synonyms: [...new Set(['date', 'day', 'dated', 'dt', 'expense date', 'voucher date', 'bill date', 'invoice date', 'receipt date', 'entry date', 'posting date', 'transaction date', 'paid on', 'paid date', 'payment date', 'spent on', 'issued', 'issue date', 'created', 'created at', 'created date', 'submitted', 'submitted on', 'txn date', 'value date'])] }),
-      f('type', 'Type', 'select', { options: ['Receipt', 'Payment', 'Transfer'], default: 'Payment', strict: true, synonyms: ['type', 'in out', 'transaction type', 'dr cr'] }),
-      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk'] }),
-      f('cash_in', 'Cash in', 'number', { extra: true, part: { type: 'Receipt' }, synonyms: ['cash in', 'in', 'money in', 'receipt', 'receipts', 'received', 'amount received', 'debit', 'dr', 'deposit', 'deposits', 'income', 'inflow'],
-        help: 'Use Cash in and Cash out instead of Amount when the sheet has two money columns. Each row fills one of them.' }),
-      f('cash_out', 'Cash out', 'number', { extra: true, part: { type: 'Payment' }, synonyms: ['cash out', 'out', 'money out', 'payment', 'payments', 'paid', 'amount paid', 'credit', 'cr', 'withdrawal', 'withdrawals', 'expense', 'expenses', 'outflow'] }),
-      f('counterparty', 'Received from / paid to', 'text', { synonyms: ['party', 'payee', 'payer', 'customer', 'supplier', 'received from', 'paid to', 'name'] }),
-      f('account', 'Cash / bank account', 'text', { default: 'Cash', synonyms: ['account', 'cash account'] }),
-      f('method', 'Payment method', 'select', { options: ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'], default: 'Cash', synonyms: ['method', 'mode', 'payment mode'] }),
-      f('bank_id', 'Bank name', 'lookup', { lookup: 'banks', synonyms: ['bank', 'bank name', 'bank account'], help: 'The bank as it is named in Settings → Company → Bank accounts. Empty = cash.' }),
-      f('reference_type', 'Reference type', 'text', { default: 'Opening data' }),
-      f('source_id', 'Reference number', 'text', { synonyms: ['reference', 'ref', 'ref no', 'voucher', 'voucher no', 'receipt no', 'cheque no'] }),
-      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order'] }),
-      f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'narration', 'remarks', 'purpose', 'memo'] }),
-      f('status', 'Status', 'select', { options: ['Draft', 'Pending Approval', 'Approved', 'Rejected', 'Posted'], default: 'Posted', strict: true }),
-    ],
-  },
-  income: {
-    label: 'Income (history)', resource: 'cash-entries', unique: ['date', 'amount', 'counterparty'],
-    note: 'Old money received: customer receipts and other income. Each row becomes a posted cash / bank receipt, so it shows on the Cash board and in its Excel as income. Rows from before your opening cash balance date are already in that balance: set their Status to Approved so they are not counted twice.',
-    fields: [
-      f('date', 'Date received', 'date', { required: true, synonyms: ['date', 'day', 'dated', 'dt', 'receipt date', 'received on', 'received date', 'payment date', 'paid on', 'collection date', 'entry date', 'transaction date', 'value date', 'invoice date'] }),
-      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'received', 'amount received', 'income', 'cash in', 'credit', 'collected', 'value', 'total', 'amount mmk'] }),
-      f('amount_cash', 'Received in cash', 'number', { extra: true, part: { method: 'Cash' }, synonyms: ['cash', 'in cash', 'cash amount', 'cash received', 'amount received cash', 'received cash', 'income cash', 'amount cash'],
-        help: 'Use Received in cash and Received in bank instead of Amount when the sheet has a column for each. Each row fills one of them.' }),
-      f('amount_bank', 'Received in bank', 'number', { extra: true, part: { method: 'Bank Transfer' }, synonyms: ['bank', 'in bank', 'bank amount', 'bank received', 'amount received bank', 'received bank', 'income bank', 'amount bank', 'bank transfer', 'transfer'] }),
-      f('counterparty', 'Received from', 'text', { synonyms: ['customer', 'customer name', 'client', 'party', 'payer', 'received from', 'name'] }),
-      f('reference_type', 'Income type', 'text', { default: 'Income (old data)', synonyms: ['income type', 'category', 'type', 'head', 'account head', 'nature'], help: 'For example Customer receipt, Service income, Rental income. Empty = Income (old data).', example: 'Customer receipt' }),
-      f('method', 'Payment method', 'select', { options: ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'], default: 'Cash', synonyms: ['method', 'mode', 'payment mode', 'payment method'] }),
-      f('bank_id', 'Bank name', 'lookup', { lookup: 'banks', synonyms: ['bank', 'bank name', 'bank account'], help: 'The bank as it is named in Settings → Company → Bank accounts. Empty = cash.' }),
-      f('source_id', 'Receipt / reference number', 'text', { synonyms: ['reference', 'ref', 'ref no', 'receipt', 'receipt no', 'voucher', 'voucher no', 'invoice', 'invoice no', 'slip no', 'cheque no'] }),
-      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order', 'job number'] }),
-      f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'narration', 'remarks', 'purpose', 'memo'] }),
-      f('status', 'Status', 'select', { options: ['Posted', 'Approved'], default: 'Posted', strict: true }),
-    ],
-    transform: record => ({ ...record, type: 'Receipt', account: record.bank_id ? 'Bank' : 'Cash' }),
-  },
-  'petty-cash': {
-    label: 'Petty cash (history)', resource: 'cash-entries', unique: ['date', 'amount', 'counterparty'],
-    note: 'Old petty cash, one row per movement: money given to a staff member, money the staff member gave back, or a voucher the company repaid (spending). Spending counts as an expense; money given and returned only moves cash to and from staff. Rows from before your opening cash balance date are already in that balance: set their Status to Approved.',
-    fields: [
-      f('date', 'Date', 'date', { required: true, synonyms: ['date', 'day', 'dated', 'dt', 'voucher date', 'issue date', 'given on', 'paid on', 'entry date', 'transaction date'] }),
-      f('movement', 'What happened', 'select', { extra: true, options: ['Given to staff', 'Returned by staff', 'Spent (voucher repaid)'], default: 'Spent (voucher repaid)', strict: true,
-        synonyms: ['movement', 'type', 'transaction type', 'in out', 'what happened', 'entry type'], help: 'Given to staff, Returned by staff, or Spent (voucher repaid). Empty = Spent.' }),
-      f('counterparty', 'Staff member', 'text', { required: true, synonyms: ['staff', 'staff name', 'employee', 'name', 'given to', 'holder', 'person'] }),
-      f('amount', 'Amount', 'number', { required: true, positive: true, synonyms: ['amount', 'value', 'total', 'amount mmk', 'cost'] }),
-      f('amount_given', 'Given to staff', 'number', { extra: true, part: { movement: 'Given to staff' }, synonyms: ['given', 'given to staff', 'cash given', 'issued', 'float', 'received from office', 'received', 'cash received', 'top up', 'topup', 'in'],
-        help: 'Use Given to staff, Returned by staff and Spent instead of Amount when the sheet has a column for each. Each row fills one of them.' }),
-      f('amount_returned', 'Returned by staff', 'number', { extra: true, part: { movement: 'Returned by staff' }, synonyms: ['returned', 'return', 'refund', 'given back', 'cash returned', 'balance returned'] }),
-      f('amount_spent', 'Spent', 'number', { extra: true, part: { movement: 'Spent (voucher repaid)' }, synonyms: ['spent', 'amount spent', 'expense', 'expenses', 'paid', 'used', 'out', 'payment'] }),
-      f('expense_type', 'Expense type', 'text', { extra: true, synonyms: ['expense type', 'category', 'expense', 'head', 'item', 'spent on'], help: 'For spending: Fuel, Parts, Food, Transport… Empty = Other.', example: 'Fuel' }),
-      f('method', 'Payment method', 'select', { options: ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'], default: 'Cash', synonyms: ['method', 'mode', 'payment mode'] }),
-      f('bank_id', 'Bank name', 'lookup', { lookup: 'banks', synonyms: ['bank', 'bank name', 'bank account'], help: 'The bank as it is named in Settings → Company → Bank accounts. Empty = cash.' }),
-      f('source_id', 'Voucher / reference number', 'text', { synonyms: ['reference', 'ref', 'ref no', 'voucher', 'voucher no', 'receipt no', 'bill no', 'pc no'] }),
-      f('job_id', 'Job order number', 'lookup', { lookup: 'jobs', synonyms: ['job', 'job no', 'job order', 'job number'] }),
-      f('description', 'Description', 'text', { synonyms: ['particulars', 'details', 'narration', 'remarks', 'purpose', 'memo'] }),
-      f('status', 'Status', 'select', { options: ['Posted', 'Approved'], default: 'Posted', strict: true }),
-    ],
-    transform: ({ movement, expense_type, ...record }) => ({
-      ...record,
-      type: movement === 'Returned by staff' ? 'Receipt' : 'Payment',
-      reference_type: movement === 'Given to staff' ? 'Petty cash given (old data)' : movement === 'Returned by staff' ? 'Petty cash returned (old data)' : `Petty cash · ${String(expense_type || '').trim() || 'Other'}`,
-      account: record.bank_id ? 'Bank' : 'Cash',
-    }),
-  },
+  // Income, cash & bank, expenses and petty cash have their columns in historyFields.js.
   receivables: {
     label: 'Opening receivables (unpaid invoices)', resource: 'receivables', unique: ['customer_id', 'date', 'total'],
     note: 'Each row becomes an issued invoice for the amount still unpaid, so Receivables and customer statements are right from day one. Old payments are not recorded as cash received.',
@@ -332,6 +244,8 @@ export function autoMap(headers, fields, samples = []) {
     for (const field of fields) {
       if (numeric != null && values.length >= 2 && field.type === 'number' && numeric < 0.5) continue;
       if (numeric != null && values.length >= 2 && field.type === 'lookup' && numeric >= 0.8 && !/number|serial|sku|code/i.test(field.label)) continue;
+      // names: a bank's name or account number, not amounts of money received in the bank.
+      if (field.names && values.length && values.filter(value => toNumber(value) != null && !/^\d{9,}$/.test(String(value).trim())).length / values.length >= 0.8) continue;
       const candidates = [field.key.replace(/_id$/, '').replace(/_/g, ' '), field.label, ...(field.synonyms || [])].map(normalizeKey);
       let score = 0;
       for (const c of candidates) {
@@ -379,7 +293,8 @@ const iso = (y, m, d) => {
 export function toIsoDate(value) {
   if (value == null || value === '') return null;
   if (typeof value === 'number') return value > 59 && value < 2958465 ? serialToIsoDate(value) : null;
-  const text = String(value).trim();
+  // A time after the date and a weekday before it do not matter.
+  const text = String(value).trim().replace(/[\sT]+\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*([ap]\.?m\.?|Z)?$/i, '').replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*[,.]?\s+/i, '');
   let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (m) return iso(+m[1], +m[2], +m[3]);
   m = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
@@ -470,17 +385,19 @@ export const IMPORT_ORDER = [
   ['suppliers', 'Suppliers', 'Inventory items and fixed assets link to them.'],
   ['staff', 'Staff', 'Job orders, service reports, expenses and assets link to them by name.'],
   ['machines', 'Machines', 'Job orders link to them by serial number.'],
-  ['inventory', 'Inventory items', 'Then opening stock for items already in the ERP.'],
+  ['inventory', 'Inventory items', 'With their opening quantity.'],
+  ['opening-stock', 'Opening stock', 'Only for items that are already in the ERP.'],
   ['jobs', 'Job orders', 'Keep the old job order numbers.'],
   ['service-reports', 'Service reports', 'Linked to job orders by job order number.'],
   ['expenses', 'Expenses', 'Linked to job orders and staff.'],
-  ['cash-entries', 'Cash / bank transactions', 'Linked to job orders.'],
+  ['cash-bank', 'Cash & bank', 'The old cash book, linked to job orders.'],
   ['income', 'Income', 'Old money received, linked to job orders.'],
-  ['petty-cash', 'Petty cash', 'Old petty cash given, returned and spent.'],
-  ['receivables', 'Opening receivables', 'Linked to customers and job orders.'],
+  ['petty-cash', 'Petty cash', 'Money staff held, were given, spent and returned.'],
+  ['fixed-assets', 'Fixed assets', 'Linked to suppliers and staff.'],
+  ['receivables', 'Unpaid invoices', 'Linked to customers and job orders.'],
 ];
 
-export const isJobLinked = schema => schema.fields.some(field => field.lookup === 'jobs');
+export const isJobLinked = schema => schema.fields.some(field => field.lookup === 'jobs' || field.list === 'jobs');
 
 /** "What to write" for one column. */
 export function fieldHelp(field) {
@@ -526,7 +443,7 @@ export function templateGuide(schema) {
     templateHeader(field),
     field.required ? 'Required' : 'Optional',
     fieldHelp(field),
-    field.type === 'select' ? field.options.join(', ') : '',
+    (field.options || field.choices || []).join(', '),
     fieldExample(field),
   ]);
 }

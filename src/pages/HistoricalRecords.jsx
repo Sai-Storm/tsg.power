@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, ClipboardPaste, History, ListChecks, PencilLine, Plus, Save, Search, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardPaste, Download, History, ListChecks, PencilLine, Plus, Save, Search, Trash2, Undo2, X } from 'lucide-react';
 import {
   deleteHistoricalRecord, historicalAudit, historicalChoices, historicalRecords, saveHistoricalRecords, undoImport, updateHistoricalRecord,
 } from '../api/client.js';
 import { confirmDialog, promptDialog } from '../components/AskDialog.jsx';
-import { IMPORT_TARGETS, toIsoDate, toNumber } from '../lib/importSchemas.js';
+import { IMPORT_TARGETS, normalizeKey, toIsoDate, toNumber } from '../lib/importSchemas.js';
 import { fillRows, parseGrid } from '../lib/gridPaste.js';
+import { CASH_CATEGORIES, ENTRIES, EXPENSE_CATEGORIES, HISTORY_FIELDS, INCOME_TYPES, METHODS, PAID_BY, missingColumns } from '../lib/historyFields.js';
 import { isAdminRole } from '../lib/roles.js';
+import PasteColumns from './historical/PasteColumns.jsx';
 import RecordsEditor, { RecordsSaved } from './historical/RecordsEditor.jsx';
-import { blankRow, filled, money, shortDate, today } from './dataImport/shared.js';
+import { blankRow, downloadTemplate, filled, money, shortDate, today } from './dataImport/shared.js';
 import '../insights.css';
 import '../dataimport.css';
 import '../historical.css';
@@ -20,54 +22,22 @@ import '../historical.css';
 // by the server and saved as one batch that can be undone. Every later change
 // or delete needs a reason and is kept in the change history.
 
-const METHODS = ['Cash', 'Bank Transfer', 'Mobile Banking', 'Cheque', 'Other'];
-const EXPENSE_CATEGORIES = ['Travel', 'Fuel', 'Meals', 'Accommodation', 'Materials', 'Job', 'Office', 'Other'];
-const ENTRIES = ['Opening balance', 'Given', 'Spent', 'Returned'];
-
-const f = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
-const DATE = f('date', 'Date', 'date', { required: true, synonyms: ['txn date', 'voucher date', 'day'] });
-const JOB = f('job', 'Job order', 'text', { list: 'jobs', synonyms: ['job', 'job no', 'job number', 'jo'] });
-const DESCRIPTION = f('description', 'Description', 'text', { wide: true, synonyms: ['details', 'particulars', 'narration', 'remarks', 'note', 'purpose'] });
-
 export const HISTORY_MODULES = {
   income: {
     label: 'Income', back: '/income', backLabel: 'Invoice & income',
-    help: 'Money received in the old books: payments from customers and other income.',
-    fields: [DATE, f('party', 'Received from', 'text', { synonyms: ['customer', 'payer', 'from', 'party', 'name'] }),
-      f('income_type', 'Income type', 'text', { list: 'income-types', synonyms: ['type', 'category', 'head', 'account'] }),
-      f('amount', 'Amount', 'number', { required: true, synonyms: ['amount mmk', 'received', 'value', 'total'] }),
-      f('method', 'Method', 'text', { list: 'methods', synonyms: ['payment method', 'mode', 'paid by'] }),
-      f('bank', 'Bank', 'text', { list: 'banks', synonyms: ['bank account', 'account'] }),
-      f('reference', 'Reference', 'text', { synonyms: ['ref', 'receipt no', 'voucher', 'invoice no', 'no'] }), JOB, DESCRIPTION],
+    help: 'Money received in the old books: payments from customers and other income.', ...HISTORY_FIELDS.income,
   },
   'cash-bank': {
     label: 'Cash & bank', back: '/cash-claims', backLabel: 'Expenses & cash',
-    help: 'Every line of the old cash book: money in and money out of cash and bank.',
-    fields: [DATE, f('party', 'Party', 'text', { synonyms: ['name', 'paid to', 'received from', 'customer', 'supplier'] }),
-      f('category', 'Category', 'text', { list: 'cash-categories', synonyms: ['type', 'head', 'account'] }),
-      f('cash_in', 'Cash in', 'number', { synonyms: ['in', 'receipt', 'received', 'debit', 'dr'] }),
-      f('cash_out', 'Cash out', 'number', { synonyms: ['out', 'payment', 'paid', 'credit', 'cr'] }),
-      f('method', 'Method', 'text', { list: 'methods', synonyms: ['payment method', 'mode'] }),
-      f('bank', 'Bank', 'text', { list: 'banks', synonyms: ['bank account'] }),
-      f('reference', 'Reference', 'text', { synonyms: ['ref', 'voucher', 'no'] }), JOB, DESCRIPTION],
+    help: 'Every line of the old cash book: money in and money out of cash and bank.', ...HISTORY_FIELDS['cash-bank'],
   },
   expenses: {
     label: 'Expenses', back: '/cash-claims', backLabel: 'Expenses & cash',
-    help: 'Old company expenses that were already paid.',
-    fields: [DATE, f('category', 'Category', 'text', { list: 'expense-categories', synonyms: ['type', 'expense type', 'head', 'account'] }),
-      f('paid_to', 'Paid to', 'text', { synonyms: ['supplier', 'vendor', 'payee', 'party', 'name'] }),
-      f('amount', 'Amount', 'number', { required: true, synonyms: ['amount mmk', 'paid', 'value', 'total', 'expense'] }),
-      f('paid_by', 'Paid by', 'text', { list: 'paid-by', synonyms: ['payment source', 'source', 'method'] }),
-      JOB, f('reference', 'Reference', 'text', { synonyms: ['ref', 'voucher', 'bill no', 'no'] }), DESCRIPTION],
+    help: 'Old company expenses that were already paid.', ...HISTORY_FIELDS.expenses,
   },
   'petty-cash': {
     label: 'Petty cash', back: '/petty-cash', backLabel: 'Petty cash',
-    help: 'Petty cash held by staff: the opening balance, money given, what they spent and what they returned.',
-    fields: [DATE, f('staff', 'Staff member', 'text', { required: true, list: 'staff', synonyms: ['staff', 'employee', 'name', 'holder'] }),
-      f('entry', 'Entry', 'entry', { required: true, synonyms: ['type', 'entry type', 'kind'] }),
-      f('expense_type', 'Expense type', 'text', { list: 'expense-categories', synonyms: ['category', 'head'] }),
-      f('amount', 'Amount', 'number', { required: true, synonyms: ['amount mmk', 'value', 'total'] }), JOB,
-      f('voucher', 'Voucher', 'text', { synonyms: ['voucher no', 'ref', 'reference', 'bill no'] }), DESCRIPTION],
+    help: 'Petty cash held by staff: the opening balance, money given, what they spent and what they returned.', ...HISTORY_FIELDS['petty-cash'],
   },
 };
 // The other modules use the field lists of importSchemas.js and are saved in the browser.
@@ -116,8 +86,9 @@ function cellValue(field, raw) {
   const text = String(raw ?? '').trim();
   if (!text) return '';
   if (field.type === 'date') return toIsoDate(text) || text;
-  if (field.type === 'number') { const n = toNumber(text); return n == null ? text : String(Math.abs(n)); }
+  if (field.type === 'number') { const n = toNumber(text); return n == null ? (/^[-–—]+$/.test(text) ? '' : text) : String(field.signed ? n : Math.abs(n)); }
   if (field.type === 'entry') return entryOf(text);
+  if (field.choices) return field.choices.find(choice => normalizeKey(choice) === normalizeKey(text)) || text;
   return text;
 }
 
@@ -214,8 +185,8 @@ export default function HistoricalRecords({ user, notify }) {
 function Lists({ choices }) {
   const lists = {
     jobs: choices?.jobs || [], staff: choices?.staff || [], banks: choices?.banks || [], methods: METHODS,
-    'expense-categories': EXPENSE_CATEGORIES, 'paid-by': ['Company cash', 'Company card', 'Employee'],
-    'income-types': ['Customer payment', 'Service income', 'Other income'], 'cash-categories': ['Customer payment', 'Other income', 'Cash payment', 'Bank deposit', 'Bank withdrawal'],
+    'expense-categories': EXPENSE_CATEGORIES, 'paid-by': PAID_BY,
+    'income-types': INCOME_TYPES, 'cash-categories': CASH_CATEGORIES,
   };
   return <>{Object.entries(lists).map(([id, values]) => <datalist key={id} id={`hist-${id}`}>{values.map(value => <option key={value} value={value} />)}</datalist>)}</>;
 }
@@ -231,14 +202,11 @@ function Editor({ module, config, notify, onSaved }) {
   const [opening, setOpening] = useState('');
   const [note, setNote] = useState('');
   const { state } = useLocation();
-  const [rows, setRows] = useState(() => {
-    const blank = Array.from({ length: 5 }, blankRow);
-    return state?.paste ? fillRows(blank, parseGrid(state.paste, fields), 0, cellValue, blankRow, filled) : blank;
-  });
+  const [rows, setRows] = useState(() => Array.from({ length: 5 }, blankRow));
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState('');
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [pasteText, setPasteText] = useState('');
+  // The paste panel: null when closed, else the text it starts with and why it opened.
+  const [paste, setPaste] = useState(() => (state?.paste ? { text: state.paste, reason: `Rows from ${state.from}. Check the columns, then add the rows.` } : null));
 
   const used = rows.map((row, index) => ({ row, index })).filter(item => filled(item.row));
   const pettyOpening = petty ? used.filter(({ row }) => entryOf(row.entry) === 'Opening balance').reduce((sum, { row }) => sum + (toNumber(row.amount) || 0), 0) : 0;
@@ -268,23 +236,24 @@ function Editor({ module, config, notify, onSaved }) {
   const addRows = (count = 1) => setRows(old => [...old, ...Array.from({ length: count }, blankRow)]);
   const removeRow = index => setRows(old => (old.length > 1 ? old.filter((_, i) => i !== index) : [blankRow()]));
 
-  // Excel copies cells as tab-separated lines. A first line of column names is matched to the fields.
-  const pasteGrid = (text, startRow = null, startCol = 0) => {
-    const parsed = parseGrid(text, fields, startCol);
-    if (!parsed.body.length) return 0;
-    setRows(old => fillRows(old, parsed, startRow, cellValue, blankRow, filled));
-    return parsed.body.length;
+  const addParsed = (parsed, startRow = null) => {
+    const next = fillRows(rows, parsed, startRow, cellValue, blankRow, filled, config.combine);
+    setRows(next);
+    // No period chosen yet: take it from the pasted dates.
+    const dates = next.map(row => toIsoDate(row.date)).filter(date => date && date <= today()).sort();
+    if (!period.from && !period.to && dates.length) setPeriod({ from: dates[0], to: dates[dates.length - 1] });
+    notify?.([`${parsed.body.length} row(s) pasted.`, parsed.leftOut.length && `Not used: ${parsed.leftOut.join(', ')}.`].filter(Boolean).join(' '));
   };
   const onCellPaste = (index, column) => event => {
     const text = event.clipboardData?.getData('text/plain') || '';
     if (!/[\t\n]/.test(text.trim())) return;
     event.preventDefault();
-    const count = pasteGrid(text, index, column);
-    notify?.(`${count} row(s) pasted.`);
-  };
-  const pasteFromBox = () => {
-    const count = pasteGrid(pasteText);
-    if (count) { notify?.(`${count} row(s) added from Excel.`); setPasteText(''); setPasteOpen(false); }
+    // Column names are matched by name; plain cells fill the table from this cell.
+    const parsed = parseGrid(text, fields, { startCol: column, pasteFields: config.pasteFields });
+    if (!parsed.body.length) { notify?.('Only column names were copied. Copy the rows under them too.', 'info'); return; }
+    const missing = parsed.header && parsed.columns.length > 1 ? missingColumns(fields, config.needs, parsed.columns.map(field => field?.key)) : [];
+    if (parsed.sure && !missing.length) { addParsed(parsed, index); return; }
+    setPaste({ text, reason: 'The pasted columns are not the same as the table. Choose where each one goes.' });
   };
 
   const check = async () => {
@@ -339,17 +308,14 @@ function Editor({ module, config, notify, onSaved }) {
 
     <section className="ins-panel" id="hist-step-3">
       <StepTitle n={3} extra={<small>{used.length} row(s)</small>}>Enter the old transactions</StepTitle>
-      {state?.from && <p className="ins-banner">Rows from {state.from}. Check them below: columns were matched by their names.</p>}
       <p className="ins-hint">Type here or paste from Excel (Ctrl+V).</p>
       <div className="ins-actions hist-tools">
-        <button className="ins-btn" onClick={() => setPasteOpen(open => !open)}><ClipboardPaste size={15} />Paste from Excel</button>
+        <button className="ins-btn" onClick={() => setPaste(open => (open ? null : { text: '' }))}><ClipboardPaste size={15} />Paste from Excel</button>
         <button className="ins-btn" onClick={() => addRows(1)}><Plus size={15} />Add row</button>
         <button className="ins-btn" onClick={() => addRows(10)}><Plus size={15} />Add 10 rows</button>
+        <button className="ins-btn" onClick={() => downloadTemplate(module, config)}><Download size={15} />Blank Excel sheet</button>
       </div>
-      {pasteOpen && <div className="hist-paste" data-no-float>
-        <textarea rows={6} value={pasteText} aria-label="Rows copied from Excel" placeholder={`Paste rows copied from Excel here.\nColumns: ${fields.map(field => field.label).join(' · ')}`} onChange={e => setPasteText(e.target.value)} />
-        <div className="ins-actions"><button className="ins-btn primary" disabled={!pasteText.trim()} onClick={pasteFromBox}><ClipboardPaste size={15} />Add these rows</button><button className="ins-btn" onClick={() => setPasteOpen(false)}>Close</button></div>
-      </div>}
+      {paste && <PasteColumns key={paste.text} fields={fields} pasteFields={config.pasteFields} needs={config.needs} initialText={paste.text} reason={paste.reason} onAdd={parsed => { addParsed(parsed); setPaste(null); }} onClose={() => setPaste(null)} />}
       <div className="ins-table-wrap hist-grid-wrap" data-no-float>
         <table className="ins-table hist-grid">
           <thead><tr><th>#</th>{fields.map(field => <th key={field.key} className={field.wide ? 'wide' : ''}>{field.label}{field.required && <span className="hist-req">*</span>}</th>)}<th className="num">{balanceLabel}</th><th /></tr></thead>

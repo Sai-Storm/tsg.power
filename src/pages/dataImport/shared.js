@@ -1,5 +1,5 @@
 import { resolveArchiveUrl } from '../../api/client.js';
-import { IMPORT_ORDER, IMPORT_TARGETS, isJobLinked, templateGuide, templateHeader } from '../../lib/importSchemas.js';
+import { IMPORT_ORDER, isJobLinked, templateGuide, templateHeader } from '../../lib/importSchemas.js';
 
 export const MAX_FILE_MB = 25;
 export const MODULE_LABELS = {
@@ -25,20 +25,21 @@ export async function openArchived(doc, notify) {
 }
 
 /**
- * The import template for one target: a "Fill in" sheet with the right column
+ * The blank Excel sheet of one historical-records module, made from the same
+ * columns as its page (config: an entry of HISTORY_MODULES). A "Fill in" sheet with the right column
  * headers (required ones end with *), a "How to fill" sheet that explains every
  * column, and the order to import in so job order numbers and names link up.
  */
-export async function downloadTemplate(target) {
+export async function downloadTemplate(target, config) {
   const { downloadXlsx } = await import('../../excel.js');
-  const schema = IMPORT_TARGETS[target];
+  const schema = { label: config.label, note: config.schema?.note || config.help, fields: config.fields || config.schema.fields };
   const typeOf = field => (field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text');
   const notes = [
     schema.note,
     isJobLinked(schema) && 'Job order number links each row to its job order: write it exactly as it is in the ERP.',
-    'Columns marked * are required. Columns you do not need can be left empty or deleted.',
+    'Fill in the "Fill in" sheet, copy it with its column names and paste it on the page. Columns marked * are required. Columns you do not need can be left empty or deleted.',
   ].filter(Boolean).join(' ');
-  downloadXlsx(`${target}-import-template`, [
+  downloadXlsx(`${target}-old-records`, [
     {
       name: 'Fill in',
       columns: schema.fields.map(field => ({ header: templateHeader(field), type: typeOf(field) })),

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, FileSpreadsheet, History, Landmark, Undo2 } from 'lucide-react';
+import { Archive, Download, FileSpreadsheet, History, Landmark, Undo2 } from 'lucide-react';
 import { listImportBatches, undoImport } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import { IMPORT_TARGETS } from '../lib/importSchemas.js';
@@ -10,7 +10,7 @@ import { HISTORY_MODULES, MODULE_GROUPS, canUseModule } from './HistoricalRecord
 import DocumentArchive from './dataImport/DocumentArchive.jsx';
 import ExcelFiles from './dataImport/ExcelFiles.jsx';
 import OpeningBalances from './dataImport/OpeningBalances.jsx';
-import { shortDate } from './dataImport/shared.js';
+import { downloadTemplate, shortDate } from './dataImport/shared.js';
 import '../insights.css';
 import '../dataimport.css';
 
@@ -54,6 +54,13 @@ function HistoryHub({ isAdmin, notify }) {
           </div>
         </div>;
       })}
+    </section>
+    <section className="ins-panel">
+      <h2 className="ins-title"><FileSpreadsheet size={18} />Blank Excel sheets<small>The same columns as each module's page. Fill one in, copy it with its column names, and paste it there.</small></h2>
+      <div className="di-templates">
+        {MODULE_GROUPS.flatMap(([, keys]) => keys).filter(key => canUseModule(key, isAdmin)).map(key => <button key={key} type="button" className="ins-btn" aria-label={`Blank Excel sheet for ${HISTORY_MODULES[key].label}`}
+          onClick={() => downloadTemplate(key, HISTORY_MODULES[key]).catch(error => notify?.(error.message, 'error'))}><Download size={15} />{HISTORY_MODULES[key].label}</button>)}
+      </div>
     </section>
     <RecentImports isAdmin={isAdmin} notify={notify} onChanged={refresh} />
   </>;
