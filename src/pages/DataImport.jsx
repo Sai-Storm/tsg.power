@@ -1,29 +1,27 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Download, FileSpreadsheet, History, Landmark, Undo2 } from 'lucide-react';
+import { Archive, History, Landmark, Undo2 } from 'lucide-react';
 import { listImportBatches, undoImport } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
 import { IMPORT_TARGETS } from '../lib/importSchemas.js';
 import { isAdminRole } from '../lib/roles.js';
 import { HISTORY_MODULES, MODULE_GROUPS, canUseModule } from './HistoricalRecords.jsx';
 import DocumentArchive from './dataImport/DocumentArchive.jsx';
-import ExcelFiles from './dataImport/ExcelFiles.jsx';
 import OpeningBalances from './dataImport/OpeningBalances.jsx';
-import { downloadTemplate, shortDate } from './dataImport/shared.js';
+import { shortDate } from './dataImport/shared.js';
 import '../insights.css';
 import '../dataimport.css';
 
-// Import old data: historical records for every module (typed or pasted from
-// Excel, stored in their own module and linked together), old Excel files kept
-// and opened inside the ERP, opening balances, and an archive of old documents.
+// Import old data: historical records for every module (typed into a table the
+// person makes, stored in their own module and linked together), opening
+// balances, and an archive of old documents and Excel files.
 
 export default function DataImport({ user, notify }) {
   const isAdmin = isAdminRole(user?.role);
   const { state } = useLocation();
-  const [tab, setTab] = useState(['history', 'files', 'opening', 'archive'].includes(state?.tab) ? state.tab : 'history');
-  const modules = MODULE_GROUPS.flatMap(([, keys]) => keys).filter(key => canUseModule(key, isAdmin)).map(key => [key, HISTORY_MODULES[key].label]);
-  const tabs = [['history', History, 'Historical records'], ['files', FileSpreadsheet, 'Excel files'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
+  const [tab, setTab] = useState(['history', 'opening', 'archive'].includes(state?.tab) ? state.tab : 'history');
+  const tabs = [['history', History, 'Historical records'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
   return <div className="ins-root di-root">
     <div className="page-heading ins-heading">
       <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Bring your old records into the ERP.</p></div>
@@ -32,7 +30,6 @@ export default function DataImport({ user, notify }) {
       {tabs.map(([key, Icon, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={17} />{label}</button>)}
     </div>
     {tab === 'history' && <HistoryHub isAdmin={isAdmin} notify={notify} />}
-    {tab === 'files' && <ExcelFiles modules={modules} isAdmin={isAdmin} notify={notify} />}
     {tab === 'opening' && <OpeningBalances isAdmin={isAdmin} notify={notify} />}
     {tab === 'archive' && <DocumentArchive isAdmin={isAdmin} notify={notify} />}
   </div>;
@@ -44,7 +41,7 @@ function HistoryHub({ isAdmin, notify }) {
   const refresh = () => Promise.all(['import-batches', 'historical-batches', 'historical-records', 'module'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
   return <>
     <section className="ins-panel">
-      <h2 className="ins-title">Historical records<small>Pick a module. Start with customers, staff and machines.</small></h2>
+      <h2 className="ins-title">Historical records<small>Pick a module, make your table and fill it in. Start with customers, staff and machines.</small></h2>
       {MODULE_GROUPS.map(([group, keys]) => {
         const allowed = keys.filter(key => canUseModule(key, isAdmin));
         if (!allowed.length) return null;
@@ -54,13 +51,6 @@ function HistoryHub({ isAdmin, notify }) {
           </div>
         </div>;
       })}
-    </section>
-    <section className="ins-panel">
-      <h2 className="ins-title"><FileSpreadsheet size={18} />Blank Excel sheets<small>The same columns as each module's page. Fill one in, copy it with its column names, and paste it there.</small></h2>
-      <div className="di-templates">
-        {MODULE_GROUPS.flatMap(([, keys]) => keys).filter(key => canUseModule(key, isAdmin)).map(key => <button key={key} type="button" className="ins-btn" aria-label={`Blank Excel sheet for ${HISTORY_MODULES[key].label}`}
-          onClick={() => downloadTemplate(key, HISTORY_MODULES[key]).catch(error => notify?.(error.message, 'error'))}><Download size={15} />{HISTORY_MODULES[key].label}</button>)}
-      </div>
     </section>
     <RecentImports isAdmin={isAdmin} notify={notify} onChanged={refresh} />
   </>;

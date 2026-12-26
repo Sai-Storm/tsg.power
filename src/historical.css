@@ -14,18 +14,16 @@
 .hist-period .ins-hint{flex:1 1 260px;margin:0}
 .hist-or{padding-bottom:11px;color:var(--in-muted);font-size:14px}
 .hist-tools{margin-top:12px}
-.hist-paste{margin-top:12px;display:flex;flex-direction:column;gap:8px}
-.hist-paste textarea{width:100%;padding:10px 12px;border-radius:10px;border:1.5px dashed var(--in-line);background:var(--in-surface);color:var(--in-text);font:14px ui-monospace,Consolas,monospace;resize:vertical}
 
 .hist-grid-wrap{margin-top:12px;max-height:62vh;overflow:auto}
-.hist-grid{min-width:1100px}
+.hist-grid{min-width:calc(var(--hist-columns,8)*125px + 200px)}
 .hist-grid thead th{position:sticky;top:0;z-index:1;background:var(--in-soft)}
 .hist-grid td{padding:3px 4px!important;vertical-align:middle}
 .hist-grid td.wide,.hist-grid th.wide{min-width:220px}
 .hist-grid input,.hist-grid select{width:100%;min-width:96px;min-height:36px;padding:0 8px;border-radius:7px;border:1px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 14px 'DM Sans',sans-serif}
 .hist-grid input:focus,.hist-grid select:focus{outline:2px solid var(--in-blue);outline-offset:-1px}
 .hist-grid input.num{text-align:right}
-.hist-no{width:36px;text-align:center;color:var(--in-muted);font-size:13px}
+.hist-no{white-space:pre;width:36px;text-align:center;color:var(--in-muted);font-size:13px}
 .hist-balance{white-space:nowrap;font-weight:700;color:var(--in-muted)}
 .hist-del{min-height:32px!important;padding:0 8px!important}
 .hist-req{margin-left:3px;color:var(--in-loss)}
@@ -49,14 +47,8 @@
 .hist-act-deleted,.hist-act-removed{background:var(--in-loss-bg);color:var(--in-loss)}
 html[data-theme="dark"] .hist-act-added{background:#173523;color:#7fdc9b}
 
-/* Phones: the entry grid stays a table and scrolls sideways; lists become labelled cards. */
+/* Phones: lists become labelled cards. */
 @media (max-width:720px){
-  .ins-table.hist-grid thead{display:table-header-group}
-  .ins-table.hist-grid tr{display:table-row;padding:0}
-  .ins-table.hist-grid td{display:table-cell;padding:3px 4px;text-align:left}
-  .ins-table.hist-grid td:empty{display:table-cell}
-  .ins-table.hist-grid td.num{text-align:right}
-  .hist-grid-wrap{max-height:70vh}
   .hist-saved td input{max-width:60%}
   .hist-root .page-heading .secondary-button{width:100%;justify-content:center}
 }
@@ -74,12 +66,56 @@ html[data-theme="dark"] .hist-grid input.hist-missing{border-color:#e0a23a;backg
 html[data-theme="dark"] .hist-st-ready{background:#173523;color:#7fdc9b}
 .hist-saved-hint{margin:14px 0 0}
 
-/* Matching pasted Excel columns */
-.hist-match{display:grid;gap:10px}
-.hist-match .ins-hint,.hist-match .ins-error{margin:0}
-.hist-match-head{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;font-weight:700}
-.hist-match-head input{width:18px;height:18px;accent-color:var(--in-blue)}
-.hist-match-table td:nth-child(2){color:var(--in-muted);font-size:14px;overflow-wrap:anywhere}
-.hist-match-table select{min-height:40px;width:100%;min-width:180px;padding:0 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:600 14px 'DM Sans',sans-serif}
-.hist-match-table tr.is-out select{border-style:dashed;color:var(--in-muted)}
-.di-templates{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+/* Making a table: rows, columns and their order */
+.hist-maker{display:grid;gap:12px;margin-top:12px}
+.hist-maker .ins-hint,.hist-maker .ins-error{margin:0}
+.hist-maker h3{margin:4px 0 0;font-size:15px;font-weight:800;color:var(--in-text)}
+.hist-maker small{font-size:13.5px;font-weight:500;color:var(--in-muted)}
+.hist-maker-rows,.hist-maker-own label{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:15px;font-weight:700;color:var(--in-text)}
+.hist-maker input{min-height:42px;padding:0 12px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:600 15px 'DM Sans',sans-serif}
+.hist-maker-rows input{width:96px}
+.hist-maker-list,.hist-maker-more{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.hist-maker-list li{display:flex;align-items:center;border-radius:10px;border:1.5px solid var(--in-blue);background:var(--in-blue-bg);color:var(--in-text);font-weight:700}
+.hist-maker-list li span{padding:0 4px;font-size:15px}
+.hist-maker-list i{font-style:normal}
+.hist-maker-move{display:grid;place-items:center;width:34px;min-height:42px;border:0;background:transparent;color:var(--in-blue);cursor:pointer}
+.hist-maker-move:disabled{opacity:.3;cursor:default}
+.hist-maker-more button{display:inline-flex;align-items:center;gap:5px;min-height:42px;padding:0 13px;border-radius:10px;border:1.5px dashed var(--in-line);background:var(--in-surface);color:var(--in-text);font:600 15px 'DM Sans',sans-serif;cursor:pointer}
+.hist-maker-more button:hover{border-color:var(--in-blue);color:var(--in-blue)}
+.hist-maker-more .all{border-style:solid;color:var(--in-blue)}
+.hist-maker-own{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.hist-legend{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;gap:6px}
+.hist-legend span{display:inline-block;flex:none;width:16px;height:16px;border-radius:5px;border:1.5px solid #2e9e57;background:#eefaf2}
+.hist-legend .no{margin-left:10px;border-color:#d08a00;background:#fff7e6}
+html[data-theme="dark"] .hist-legend .ok{background:#12301f}
+html[data-theme="dark"] .hist-legend .no{background:#3a2c12}
+.hist-no span{display:none}
+html[data-theme="dark"] .hist-grid input[type=date]{color-scheme:dark}
+
+/* Phones: every row is a card with the column name beside each box. */
+@media (max-width:720px){
+  .hist-grid-wrap{max-height:none;overflow:visible;border:0!important}
+  .ins-table.hist-grid{display:block;min-width:0}
+  .ins-table.hist-grid tbody{display:grid;gap:12px}
+  .ins-table.hist-grid tr{display:grid;gap:6px;padding:10px 12px;border:1.5px solid var(--in-line);border-radius:12px;background:var(--in-surface)}
+  .ins-table.hist-grid tr.di-row-error{border-color:var(--in-loss)}
+  .ins-table.hist-grid tr.di-row-error td{background:none}
+  .ins-table.hist-grid td{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:0!important;text-align:left}
+  .ins-table.hist-grid td::before{overflow-wrap:anywhere;font-size:14.5px}
+  .ins-table.hist-grid td.hist-no{display:flex;align-items:center;justify-content:flex-start;width:auto;min-height:40px;font-size:16px;font-weight:800;color:var(--in-text)}
+  .hist-no span{display:inline}
+  .hist-grid input,.hist-grid select{min-width:0}
+  .ins-table.hist-grid td.hist-end:empty{display:none}
+  .hist-end span{justify-self:start}
+  .ins-table.hist-grid td.hist-del-cell{position:absolute;top:6px;right:8px;display:block}
+  .hist-del{justify-content:center}
+  .ins-table.hist-grid tbody tr:hover td{background:none}
+  .ins-table.hist-grid tr{position:relative}
+  .hist-maker-list{display:grid}
+  .hist-maker-move svg:is(.lucide-arrow-left,.lucide-arrow-right){transform:rotate(90deg)}
+  .hist-maker-list li span{flex:1;order:-1;padding-left:12px}
+  .hist-maker-move,.hist-del{width:46px;min-height:44px!important}
+  .hist-maker-more button{min-height:46px}
+  .hist-maker-own label{width:100%}
+  .hist-maker-own input{flex:1;min-width:0}
+}

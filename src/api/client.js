@@ -2,6 +2,7 @@ import { supabase, requireSupabase } from './supabase.js';
 import { signInWithPassword } from './auth.js';
 import { BIRTHDAY_SETTING_KEYS, birthdaySettingsFrom, birthdaySettingsToValues } from '../lib/birthdaySettings.js';
 import { listColumns } from '../lib/exportColumns.js';
+import { normalizeKey } from '../lib/importSchemas.js';
 import { humanizeKey, printableValue } from '../lib/format.js';
 import { DROPDOWN_KEYS } from '../lib/dropdownLists.js';
 import { COMPANY_SETTING_KEYS, applyCompany, companyFromSettings, companyToSettings, refreshCompany } from '../lib/company.js';
@@ -927,7 +928,7 @@ async function fetchAllRows(table, columns, apply = query => query) {
   }
 }
 
-const importKey = value => String(value ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const importKey = normalizeKey;
 
 /** name/number -> id for a lookup source such as { table: 'customers', columns: ['name', 'number'] }. */
 export async function importLookupIndex(source) {
@@ -972,7 +973,7 @@ export async function listImportBatches() {
   return data || [];
 }
 
-// Historical records: old transactions typed or pasted per module (income,
+// Historical records: old transactions typed in per module (income,
 // cash-bank, expenses, petty-cash), saved together as one undoable batch.
 // An older database would drop the bank / slip reference and the bank of an expense without saying so.
 const OLD_DATA_SCHEMA = '20261231960000';
@@ -999,22 +1000,30 @@ export async function historicalBatchRows(target, batchId) {
   return fetchAllRows(table, '*', query => query.eq('import_batch', batchId));
 }
 // Names to choose from when a column links to another module.
-const LOOKUP_NAME_COLUMNS = { customers: 'name', suppliers: 'name', staff: 'name', jobs: 'number', machines: 'serial_no', inventory: 'sku', banks: 'name' };
+const LOOKUP_NAME_COLUMNS = { customers: 'name', suppliers: 'name', staff: 'name', jobs: 'number', machines: 'serial_no, name', inventory: 'sku, name', banks: 'name' };
 export async function lookupNames(lookup) {
   const source = LOOKUP_SOURCES_FOR_NAMES[lookup];
   if (!source) return [];
   const rows = await fetchAllRows(source, LOOKUP_NAME_COLUMNS[lookup]);
-  return [...new Set(rows.map(row => row[LOOKUP_NAME_COLUMNS[lookup]]).filter(Boolean))].sort();
+  return [...new Set(rows.flatMap(row => Object.values(row)).filter(Boolean))].sort();
 }
 const LOOKUP_SOURCES_FOR_NAMES = { customers: 'customers', suppliers: 'suppliers', staff: 'staff', jobs: 'jobs', machines: 'machines', inventory: 'inventory_items', banks: 'banks' };
+// Suggestions for the money modules, and every name or number their links accept
+// (known: absent when a list could not be read, so nothing is marked wrongly).
 export const historicalChoices = async () => {
-  const db = requireSupabase();
-  const [jobs, staff, banks] = await Promise.all([
-    db.from('jobs').select('number').is('deleted_at', null).order('created_at', { ascending: false }).limit(500),
-    db.from('staff').select('name').is('deleted_at', null).order('name'),
-    db.from('banks').select('name').eq('is_active', true).order('name'),
-  ]);
-  return { jobs: (jobs.data || []).map(row => row.number), staff: (staff.data || []).map(row => row.name), banks: (banks.data || []).map(row => row.name) };
+  const [jobs, staff, banks, customers, suppliers] = (await Promise.allSettled([
+    fetchAllRows('jobs', 'number', query => query.order('created_at', { ascending: false })),
+    fetchAllRows('staff', 'name, short_name, employee_id', query => query.order('name')),
+    fetchAllRows('banks', 'name, account_number', query => query.eq('is_active', true).order('name')),
+    fetchAllRows('customers', 'name', query => query.order('name')),
+    fetchAllRows('suppliers', 'name', query => query.order('name')),
+  ])).map(result => (result.status === 'fulfilled' ? result.value : null));
+  const main = (rows, key) => [...new Set((rows || []).map(row => row[key]).filter(Boolean))].slice(0, 2000);
+  const known = rows => rows && new Set(rows.flatMap(row => Object.values(row)).filter(Boolean).map(value => String(value).trim().toLowerCase()));
+  return {
+    jobs: main(jobs, 'number'), staff: main(staff, 'name'), banks: main(banks, 'name'), customers: main(customers, 'name'), suppliers: main(suppliers, 'name'),
+    known: { jobs: known(jobs), staff: known(staff), banks: known(banks) },
+  };
 };
 
 export async function undoImport(id) {

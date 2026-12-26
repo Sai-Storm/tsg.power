@@ -10,36 +10,9 @@
 .di-drop small{max-width:560px;font-size:14px;overflow-wrap:anywhere}
 .di-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
 
-.di-help{margin-top:14px;font-size:14.5px;color:var(--in-muted)}
-.di-help p{margin:0 0 8px}
-.di-help b{color:var(--in-text)}
+.di-form input,.di-form select{min-height:42px;padding:8px 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 15px 'DM Sans',sans-serif;width:100%}
 
-.di-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-.di-map label{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--in-line);background:var(--in-surface)}
-.di-map label.mapped{border-color:var(--in-profit);box-shadow:inset 4px 0 0 var(--in-profit)}
-.di-map-head{display:flex;flex-direction:column;min-width:0}
-.di-map-head b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.di-map-head small{font-size:13px;color:var(--in-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.di-map select,.di-form input,.di-form select{min-height:42px;padding:8px 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:500 15px 'DM Sans',sans-serif;width:100%}
-
-.di-preview{max-height:520px;overflow:auto}
-.di-preview th{position:sticky;top:0;z-index:1}
-.di-preview td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;font-size:14px;padding:8px 10px}
-.di-preview td.di-check{white-space:normal;max-width:none;min-width:280px}
-.di-check span{display:flex;align-items:flex-start;gap:5px;font-weight:700;line-height:1.35}
-.di-check span+span{margin-top:4px}
-.di-check svg{flex:none;margin-top:2px}
-.di-msg-error{color:var(--in-loss)}
-.di-msg-dup,.di-msg-warn{color:var(--in-warn)}
-.di-ok{color:var(--in-profit)}
 .di-row-error td{background:var(--in-loss-bg)}
-.di-row-dup td{opacity:.75}
-
-.di-progress{height:8px;margin-top:12px;border-radius:99px;background:var(--in-soft);overflow:hidden}
-.di-progress span{display:block;height:100%;background:var(--in-blue);transition:width .2s}
-
-.di-problems ul{margin:14px 0 0;padding:12px 14px 12px 32px;border-radius:12px;background:var(--in-warn-bg);color:var(--in-text);font-size:14.5px}
-.di-problems li{margin:3px 0}
 
 .di-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px}
 .di-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
@@ -50,8 +23,6 @@
   .di-tabs button{flex:1;justify-content:center;padding:0 8px}
 }
 
-.di-msg-update{color:var(--in-blue)}
-.di-row-update td:first-child{box-shadow:inset 4px 0 0 var(--in-blue)}
 .di-tag-undone{opacity:.7;text-decoration:line-through}
 .ins-title small svg{vertical-align:-2px}
 
@@ -67,37 +38,10 @@
 .di-cards .ins-hint{margin-top:0}
 @media (max-width:640px){.di-account{grid-template-columns:1fr 1fr auto}}
 
-
-/* What to fill (template guide) */
-.di-guide{margin-top:14px;border:1px solid var(--in-line,rgba(148,163,184,.3));border-radius:12px;padding:10px 14px}
-.di-guide summary{cursor:pointer;font-weight:600;color:var(--in-text)}
-.di-guide[open] summary{margin-bottom:10px}
-.di-guide-table td{vertical-align:top;font-size:13.5px}
-.di-guide-table td:nth-child(3){min-width:280px}
-.di-guide-options{display:block;margin-top:4px;opacity:.75}
-.di-guide-now{font-weight:700;color:var(--in-text)}
-.di-req,.di-opt{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.di-req{background:#fff1d6;color:#9a5b00}
-.di-opt{background:rgba(148,163,184,.16);color:var(--in-muted)}
-/* The 7 import steps */
-.di-steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:16px 0 0;padding:0;list-style:none;counter-reset:none}
-.di-step button{display:flex;align-items:flex-start;gap:8px;width:100%;height:100%;padding:10px;border:1px solid var(--in-line);border-radius:12px;background:var(--in-surface);color:var(--in-muted);text-align:left;font:inherit;cursor:pointer}
-.di-step button:disabled{cursor:default;opacity:.75}
-.di-step.current button{border-color:var(--in-blue);background:var(--in-blue-bg);color:var(--in-blue);box-shadow:0 0 0 1px var(--in-blue) inset}
-.di-step.done button{color:var(--in-text)}
-.di-step-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-.di-step-text b{font-size:13.5px;line-height:1.25;color:inherit}
-.di-step-text small{font-size:12px;line-height:1.3;color:var(--in-muted)}
 .di-step-no{display:inline-flex;flex:none;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--in-soft);border:1px solid var(--in-line);color:var(--in-muted);font-size:13px;font-weight:800}
-.di-step.current .di-step-no,.di-step-title .di-step-no{background:var(--in-blue);border-color:var(--in-blue);color:var(--in-surface)}
-.di-step.done .di-step-no{background:#1f9d55;border-color:#1f9d55;color:#fff}
+.di-step-title .di-step-no{background:var(--in-blue);border-color:var(--in-blue);color:var(--in-surface)}
 .di-step-title{scroll-margin-top:90px}
 .ins-panel[id^="di-step-"]{scroll-margin-top:90px}
-.di-raw{max-height:420px}
-.di-raw td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
-.di-show .ins-btn{min-height:36px}
-@media (max-width:1100px){.di-steps{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:640px){.di-steps{grid-template-columns:1fr 1fr}.di-step-text small{display:none}.di-raw td{max-width:180px}}
 
 /* Historical records hub */
 .di-hist-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
@@ -105,10 +49,8 @@
 .hist-card:hover{border-color:var(--in-blue);transform:translateY(-1px)}
 .hist-card b{font-size:17px;color:var(--in-text)}
 .hist-card small{font-size:14px;color:var(--in-muted)}
-.hist-redirect a{color:var(--in-blue);font-weight:700}
 @media (max-width:720px){.di-tabs{width:auto;flex-wrap:wrap}.di-tabs button{flex:1 1 auto;justify-content:center}}
-/* Historical records hub groups and Excel files */
+/* Historical records hub groups */
 .di-hist-group{margin-top:16px}
 .di-hist-group h3{margin:0;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--in-muted)}
 .di-hist-group .di-hist-cards{margin-top:8px}
-.di-enter{min-height:38px;padding:0 10px;border-radius:9px;border:1.5px solid var(--in-line);background:var(--in-surface);color:var(--in-text);font:600 14px 'DM Sans',sans-serif;max-width:200px}

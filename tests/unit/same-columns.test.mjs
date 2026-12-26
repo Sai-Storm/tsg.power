@@ -1,10 +1,8 @@
-// The working Excel files and the blank sheets of "Import old data" have the same
-// columns, and a working file pastes back into the old-data page.
+// The working Excel files have the same columns as the pages of "Import old data".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LIST_COLUMNS, listColumns } from '../../src/lib/exportColumns.js';
 import { cashBookSheets, pettyCashBookSheet, receivablesSheet } from '../../src/lib/financeSheets.js';
-import { fillRows, parseGrid } from '../../src/lib/gridPaste.js';
 import { HISTORY_FIELDS } from '../../src/lib/historyFields.js';
 import { IMPORT_TARGETS } from '../../src/lib/importSchemas.js';
 
@@ -19,26 +17,19 @@ const petty = pettyCashBookSheet(
   [{ id: 'f1', number: 'PC-1', issue_date: '2026-12-01', staff_name: 'Ko Aung', purpose: 'Site', job_number: 'TSG-1', approved_amount: 300, method: 'Bank Transfer', bank_name: 'KBZ', status: 'Closed', returned_on: '2026-12-05', returned_amount: 100, return_method: 'Cash', close_note: 'Done' }],
   [{ petty_cash_id: 'f1', number: 'PCC-1', claim_date: '2026-12-02', staff_name: 'Ko Aung', expense_type: 'Fuel', description: 'Diesel', job_number: 'TSG-1', amount: 200, status: 'Repaid' }, { claim_date: '2026-12-02', amount: 9, status: 'Rejected' }],
   '2026-12-01', '2026-12-31', 'December 2026');
-const paste = (module, sheet) => {
-  const text = [headers(sheet), ...sheet.rows].map(row => row.join('\t')).join('\n');
-  const { fields, pasteFields, combine } = { ...IMPORT_TARGETS, ...HISTORY_FIELDS }[module];
-  const parsed = parseGrid(text, fields, { pasteFields });
-  return { parsed, rows: fillRows([], parsed, null, (field, raw) => String(raw), () => ({}), row => Object.values(row).some(Boolean), combine).filter(row => Object.values(row).some(Boolean)) };
-};
-
-test('cash board: Income, Expense and Petty cash book are exactly the blank sheets', () => {
+test('cash board: Income, Expense and Petty cash book have exactly the old-data columns', () => {
   assert.deepEqual(headers(income), labels(HISTORY_FIELDS.income.fields));
   assert.deepEqual(headers(expense), labels(HISTORY_FIELDS.expenses.fields));
   assert.deepEqual(headers(petty), labels(HISTORY_FIELDS['petty-cash'].fields));
 });
 
-test('Cash book and Receivables start with the blank sheet; what the ERP works out comes after', () => {
+test('Cash book and Receivables start with the old-data columns; what the ERP works out comes after', () => {
   const cashFields = labels(HISTORY_FIELDS['cash-bank'].fields);
   assert.deepEqual(headers(cash), [...cashFields, 'Balance', 'Type', 'Nature']);
   assert.deepEqual([...headers(receivablesSheet([])).slice(0, -1), 'Payment terms', 'Note'], labels(IMPORT_TARGETS.receivables.fields));
 });
 
-test('every list export starts with the columns of its blank sheet', () => {
+test('every list export starts with its old-data columns', () => {
   for (const [resource, { fields, from = {} }] of Object.entries(LIST_COLUMNS)) {
     const known = fields.filter(field => from[field.key] !== null);
     assert.deepEqual(listColumns(resource, [{}]).map(column => column.header), labels(known), resource);
@@ -46,18 +37,6 @@ test('every list export starts with the columns of its blank sheet', () => {
       known.length + (LIST_COLUMNS[resource].extra || []).length, `${resource}: no column twice`);
   }
   for (const module of Object.keys(IMPORT_TARGETS).filter(key => !['opening-stock', 'receivables'].includes(key))) assert.ok(LIST_COLUMNS[module], `${module} has an export`);
-});
-
-test('a working file pastes back into the same columns, without the opening balance and totals', () => {
-  assert.deepEqual(paste('income', income).rows.map(row => ({ ...row })), [{ date: '2026-12-02', reference: 'RV-1', income_type: 'Service income', job: 'TSG-1', party: 'ACME', description: 'Repair', method: 'Bank Transfer', bank: 'KBZ', bank_reference: 'SLIP-7', amount: '500' }]);
-  const spent = paste('expenses', expense).rows;
-  assert.deepEqual([spent.length, spent[0].category, spent[0].paid_to, spent[0].paid_by, spent[0].bank, spent[0].bank_reference, spent[0].amount], [1, 'Fuel', 'Shell', 'Company cash', 'AYA', 'T-9', '200']);
-  const lines = paste('cash-bank', cash);
-  assert.deepEqual(lines.rows.map(row => [row.reference, row.cash_in, row.cash_out]), [['RV-1', '500', ''], ['PV-1', '', '200']]);
-  assert.equal(lines.parsed.removed, 1, 'the opening balance line is not a record');
-  assert.deepEqual(paste('petty-cash', petty).rows.map(row => [row.entry, row.voucher, row.staff, row.amount]), [['Given', 'PC-1', 'Ko Aung', '300'], ['Spent', 'PCC-1', 'Ko Aung', '200'], ['Returned', 'PC-1', 'Ko Aung', '100']]);
-  const old = parseGrid('Date\tStaff\tEntry\tAmount\n\tKo Aung\tOpening balance\t100', HISTORY_FIELDS['petty-cash'].fields);
-  assert.equal(old.body.length, 1, 'an opening balance of petty cash is a record: the missing date is shown, not hidden');
 });
 
 test('lists show the names that the old-data page looks up', () => {

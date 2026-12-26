@@ -45,7 +45,7 @@ for (const role of ['Admin', 'Finance']) {
   test(`${role} can open Import old data and every tab`, async ({ page }) => {
     const errors = await openAs(page, role, '/data-import');
     await expect(page.getByRole('heading', { name: 'Import old data' })).toBeVisible();
-    for (const tab of ['Excel files', 'Opening balances', 'Document archive', 'Historical records']) {
+    for (const tab of ['Opening balances', 'Document archive', 'Historical records']) {
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
     }
@@ -71,44 +71,103 @@ test('Import old data opens from the System group of the side menu (Finance)', a
   await expect(page.getByRole('heading', { name: 'Import old data' })).toBeVisible();
 });
 
-// A paste like Excel's Ctrl+V into the first cell of the table.
-const pasteInto = (page, label, text) => page.getByLabel(label, { exact: true }).evaluate((cell, value) => {
-  const data = new DataTransfer(); data.setData('text/plain', value);
-  cell.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-}, text);
+// Answers for the lists that old records link to, and the saves the page sends.
+async function withErp(page) {
+  const sent = [];
+  const json = value => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(value) });
+  const answer = (part, value) => page.route(url => url.href.includes(part), route => (route.request().method() === 'OPTIONS' ? route.fallback() : route.fulfill(json(value))));
+  await answer('/rest/v1/jobs', [{ number: 'TSG-1' }]);
+  await answer('/rest/v1/customers', [{ id: 'c1', name: 'ACME' }]);
+  await answer('/rpc/schema_version', '20261231960000');
+  await page.route(/rpc\/save_historical_records/, route => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const body = route.request().postDataJSON(); sent.push(body);
+    return route.fulfill(json({ ok: true, issues: [], saved: body.p_payload.rows.length }));
+  });
+  return sent;
+}
+const cell = (page, label) => page.getByLabel(label, { exact: true });
 
-test('income: Excel rows in another column order go into the right columns', async ({ page }) => {
-  const errors = await openAs(page, 'Finance', '/historical-records/income');
-  await pasteInto(page, 'Date row 1', 'Sr\tCustomer\tDate received *\tAmount *\tJob order number\tStatus\n1\tACME\t15-Jan-2024\t1,250,000\t\tPosted\n2\tBeta\t20-Jan-2024\t500\t\tPosted\n\tTotal\t\t1,250,500\t\t');
-  await expect(page.getByLabel('Date row 1', { exact: true })).toHaveValue('2024-01-15');
-  await expect(page.getByLabel('Party row 1', { exact: true })).toHaveValue('ACME');
-  await expect(page.getByLabel('Amount row 2', { exact: true })).toHaveValue('500');
-  await expect(page.getByLabel('Amount row 3', { exact: true })).toHaveValue('');
-  await expect(page.getByLabel('Period from')).toHaveValue('2024-01-15');
-  await expect(page.getByLabel('Period to')).toHaveValue('2024-01-20');
+test('income: make a table, fill it by hand, link, review and save', async ({ page }) => {
+  const errors = await openAs(page, 'Finance', '/data-import');
+  const sent = await withErp(page);
+  await page.getByRole('link', { name: 'Income', exact: true }).click();
+  await expect(page.getByText(/paste|blank excel/i)).toHaveCount(0);
+  await cell(page, 'Number of rows').fill('4');
+  for (const column of ['Reference', 'Category', 'Payment method', 'Bank', 'Bank / slip ref.', 'Description']) await page.getByRole('button', { name: `Remove column ${column}`, exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Remove column Amount' }), 'a needed column stays').toHaveCount(0);
+  await page.getByRole('button', { name: 'Move Amount earlier' }).click();
+  await cell(page, 'Name of your own column').fill('Truck no.');
+  await cell(page, 'Name of your own column').press('Enter');
+  await page.getByRole('button', { name: 'Create table' }).click();
+  await expect(page.locator('.hist-grid tbody tr')).toHaveCount(4);
+  await expect(page.locator('.hist-grid thead th')).toHaveText(['#', 'Date*', 'Job order', 'Amount*', 'Party', 'Truck no.', 'Running total', '']);
+
+  await cell(page, 'Period from').fill('2024-01-01'); await cell(page, 'Period to').fill('2024-01-31');
+  await cell(page, 'Date row 1').fill('2024-01-15'); await cell(page, 'Job order row 1').fill('tsg-1'); await cell(page, 'Amount row 1').fill('1,250,000');
+  await cell(page, 'Truck no. row 1').fill('7K-1');
+  await expect(cell(page, 'Job order row 1')).toHaveClass(/hist-linked/);
+  await cell(page, 'Amount row 1').press('Enter');
+  await expect(cell(page, 'Amount row 2')).toBeFocused();
+  await cell(page, 'Amount row 2').fill('500'); await cell(page, 'Date row 2').fill('2024-01-20'); await cell(page, 'Job order row 2').fill('TSG-9');
+  await expect(cell(page, 'Job order row 2')).toHaveClass(/hist-missing/);
+  await cell(page, 'Job order row 2').fill('');
+
+  // A reload keeps the table and what is typed; changing columns keeps the rest.
+  await page.reload();
+  await expect(cell(page, 'Amount row 1')).toHaveValue('1,250,000');
+  await expect(cell(page, 'Period from')).toHaveValue('2024-01-01');
+  await page.getByRole('button', { name: 'Change columns' }).click();
+  await page.getByRole('button', { name: 'Add column Bank', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove column Party', exact: true }).click();
+  await page.getByRole('button', { name: 'Use these columns' }).click();
+  await expect(cell(page, 'Amount row 2')).toHaveValue('500');
+  await page.getByRole('button', { name: 'Add row', exact: true }).click();
+  await expect(page.locator('.hist-grid tbody tr')).toHaveCount(5);
+
+  await page.getByRole('button', { name: 'Review the records' }).click();
+  await expect(page.getByText('All 2 row(s) are ready to save.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save historical records' }).click();
+  await page.locator('.modal, [role=dialog]').getByRole('button', { name: 'Save historical records' }).click();
+  await expect(page.getByRole('tab', { name: 'Saved records' })).toHaveAttribute('aria-selected', 'true');
+  expect(sent.at(-1).p_check_only).toBe(false);
+  expect(sent.at(-1).p_payload.rows).toEqual([{ date: '2024-01-15', job: 'tsg-1', amount: 1250000, description: 'Truck no.: 7K-1' }, { date: '2024-01-20', amount: 500 }]);
+  // The saved rows are not offered a second time.
+  await page.getByRole('tab', { name: 'Add historical records' }).click();
+  await expect(page.getByRole('button', { name: 'Create table' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove column Truck no.' }), 'the columns are remembered').toBeVisible();
   expect(errors, 'no JavaScript errors').toEqual([]);
 });
 
-test('income: columns that do not fit are matched by hand', async ({ page }) => {
-  const errors = await openAs(page, 'Finance', '/historical-records/income');
-  await pasteInto(page, 'Date row 1', 'ACME\t2024-01-15\t700\nBeta\t2024-01-16\t800');
-  await expect(page.getByText('Check the columns.')).toBeVisible();
-  await page.getByLabel('Column 1 goes into').selectOption('party');
-  await page.getByLabel('Column 2 goes into').selectOption('date');
-  await page.getByLabel('Column 3 goes into').selectOption('amount');
-  await page.getByRole('button', { name: 'Add 2 row(s)' }).click();
-  await expect(page.getByLabel('Date row 2', { exact: true })).toHaveValue('2024-01-16');
-  await expect(page.getByLabel('Party row 2', { exact: true })).toHaveValue('Beta');
-  await expect(page.getByLabel('Amount row 2', { exact: true })).toHaveValue('800');
+test('job orders: a customer links by name, and removing a filled column asks first', async ({ page }) => {
+  const errors = await openAs(page, 'Admin', '/data-import');
+  await withErp(page);
+  await page.getByRole('link', { name: 'Job orders', exact: true }).click();
+  await page.getByRole('button', { name: 'Create table' }).click();
+  await cell(page, 'Job date row 1').fill('2024-01-15'); await cell(page, 'Customer row 1').fill('Nobody'); await cell(page, 'Job title row 1').fill('Overhaul');
+  await expect(cell(page, 'Customer row 1')).toHaveClass(/hist-missing/);
+  await expect(page.locator('.hist-grid tbody tr').first()).toContainText('Fix');
+  await cell(page, 'Customer row 1').fill('acme');
+  await expect(cell(page, 'Customer row 1')).toHaveClass(/hist-linked/);
+  await expect(page.locator('.hist-grid tbody tr').first()).toContainText('Ready');
+  await cell(page, 'Site location row 1').fill('Yangon');
+  await page.getByRole('button', { name: 'Change columns' }).click();
+  await page.getByRole('button', { name: 'Remove column Site location' }).click();
+  await page.getByRole('button', { name: 'Use these columns' }).click();
+  await page.locator('.modal, [role=dialog]').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(cell(page, 'Site location row 1')).toHaveCount(0);
+  await expect(cell(page, 'Customer row 1')).toHaveValue('acme');
   expect(errors, 'no JavaScript errors').toEqual([]);
 });
 
-test('every module page has the same columns as its blank Excel sheet', async ({ page }) => {
-  await openAs(page, 'Admin', '/data-import');
-  const buttons = page.getByRole('button', { name: /^Blank Excel sheet for/ });
-  await expect(buttons).toHaveCount(14);
-  await page.getByRole('button', { name: 'Blank Excel sheet for Income' }).click();
-  for (const column of ['Date', 'Reference', 'Category', 'Job order', 'Party', 'Description', 'Payment method', 'Bank', 'Bank / slip ref.', 'Amount']) {
-    await expect(page.getByText(column, { exact: true }).first()).toBeVisible();
+test('every module can make its table', async ({ page }) => {
+  const errors = await openAs(page, 'Admin', '/data-import');
+  const links = await page.locator('a.hist-card').evaluateAll(cards => cards.map(card => card.getAttribute('href')));
+  expect(links).toHaveLength(14);
+  for (const link of links) {
+    await page.locator(`a.hist-card[href="${link}"], .hist-modules a[href="${link}"]`).first().click();
+    await page.getByRole('button', { name: 'Create table' }).click();
+    await expect(page.locator('.hist-grid tbody tr').first(), link).toBeVisible();
   }
+  expect(errors, 'no JavaScript errors').toEqual([]);
 });

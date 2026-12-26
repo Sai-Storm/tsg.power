@@ -1,25 +1,27 @@
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, ClipboardPaste, Download, History, ListChecks, PencilLine, Plus, Save, Search, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, History, ListChecks, PencilLine, Plus, Save, Search, Trash2, Undo2 } from 'lucide-react';
 import {
   deleteHistoricalRecord, historicalAudit, historicalChoices, historicalRecords, saveHistoricalRecords, undoImport, updateHistoricalRecord,
 } from '../api/client.js';
 import { confirmDialog, promptDialog } from '../components/AskDialog.jsx';
-import { IMPORT_TARGETS, normalizeKey, toIsoDate, toNumber } from '../lib/importSchemas.js';
-import { fillRows, parseGrid } from '../lib/gridPaste.js';
-import { CASH_CATEGORIES, ENTRIES, EXPENSE_CATEGORIES, HISTORY_FIELDS, INCOME_TYPES, METHODS, PAID_BY, missingColumns } from '../lib/historyFields.js';
+import { IMPORT_TARGETS, toIsoDate, toNumber } from '../lib/importSchemas.js';
+import { CASH_CATEGORIES, ENTRIES, EXPENSE_CATEGORIES, HISTORY_FIELDS, INCOME_TYPES, METHODS, PAID_BY } from '../lib/historyFields.js';
+import { withOwnColumns } from '../lib/oldTable.js';
 import { isAdminRole } from '../lib/roles.js';
-import PasteColumns from './historical/PasteColumns.jsx';
+import EntryTable from './historical/EntryTable.jsx';
 import RecordsEditor, { RecordsSaved } from './historical/RecordsEditor.jsx';
-import { blankRow, downloadTemplate, filled, money, shortDate, today } from './dataImport/shared.js';
+import TableMaker from './historical/TableMaker.jsx';
+import useOldTable from './historical/useOldTable.js';
+import { filled, money, shortDate, today } from './dataImport/shared.js';
 import '../insights.css';
 import '../dataimport.css';
 import '../historical.css';
 
 // Historical records: old transactions of one module (income, cash & bank,
-// expenses, petty cash) typed or pasted from Excel for a past period, checked
-// by the server and saved as one batch that can be undone. Every later change
+// expenses, petty cash) typed into a table the person makes, for a past period,
+// checked by the server and saved as one batch that can be undone. Every later change
 // or delete needs a reason and is kept in the change history.
 
 export const HISTORY_MODULES = {
@@ -81,18 +83,7 @@ const entryOf = value => {
   return String(value).trim();
 };
 
-// One pasted cell → the value the grid keeps.
-function cellValue(field, raw) {
-  const text = String(raw ?? '').trim();
-  if (!text) return '';
-  if (field.type === 'date') return toIsoDate(text) || text;
-  if (field.type === 'number') { const n = toNumber(text); return n == null ? (/^[-–—]+$/.test(text) ? '' : text) : String(field.signed ? n : Math.abs(n)); }
-  if (field.type === 'entry') return entryOf(text);
-  if (field.choices) return field.choices.find(choice => normalizeKey(choice) === normalizeKey(text)) || text;
-  return text;
-}
-
-// Rows the server gets: only filled rows, numbers as numbers.
+// A row as the server gets it: only filled cells, numbers as numbers.
 function toPayloadRow(fields, row) {
   const out = {};
   for (const field of fields) {
@@ -173,8 +164,8 @@ export default function HistoricalRecords({ user, notify }) {
     </div>
     <Lists choices={choices.data} />
     {view === 'add' && (config.schema
-      ? <RecordsEditor key={module} module={module} config={config} notify={notify} onSaved={() => setView('saved')} />
-      : <Editor key={module} module={module} config={config} notify={notify} onSaved={() => setView('saved')} />)}
+      ? <RecordsEditor key={module} module={module} config={config} userId={user?.id} notify={notify} onSaved={() => setView('saved')} />
+      : <Editor key={module} module={module} config={config} choices={choices.data} userId={user?.id} notify={notify} onSaved={() => setView('saved')} />)}
     {view === 'saved' && (config.schema
       ? <RecordsSaved key={module} module={module} config={config} notify={notify} />
       : <Saved key={module} module={module} config={config} notify={notify} />)}
@@ -184,7 +175,8 @@ export default function HistoricalRecords({ user, notify }) {
 
 function Lists({ choices }) {
   const lists = {
-    jobs: choices?.jobs || [], staff: choices?.staff || [], banks: choices?.banks || [], methods: METHODS,
+    jobs: choices?.jobs || [], staff: choices?.staff || [], banks: choices?.banks || [], customers: choices?.customers || [], suppliers: choices?.suppliers || [],
+    partners: [...new Set([...(choices?.customers || []), ...(choices?.suppliers || [])])], methods: METHODS,
     'expense-categories': EXPENSE_CATEGORIES, 'paid-by': PAID_BY,
     'income-types': INCOME_TYPES, 'cash-categories': CASH_CATEGORIES,
   };
@@ -193,20 +185,21 @@ function Lists({ choices }) {
 
 const StepTitle = ({ n, children, extra }) => <h2 className="ins-title di-step-title"><span className="di-step-no">{n}</span>{children}{extra}</h2>;
 
-function Editor({ module, config, notify, onSaved }) {
+const EMPTY_FORM = { from: '', to: '', opening: '', note: '' };
+
+function Editor({ module, config, choices, userId, notify, onSaved }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const fields = config.fields;
   const petty = module === 'petty-cash';
-  const [period, setPeriod] = useState({ from: '', to: '' });
-  const [opening, setOpening] = useState('');
-  const [note, setNote] = useState('');
-  const { state } = useLocation();
-  const [rows, setRows] = useState(() => Array.from({ length: 5 }, blankRow));
+  const table = useOldTable(module, config, userId, EMPTY_FORM);
+  const { rows, layout, form, setForm } = table;
+  const { opening, note } = form;
+  const period = useMemo(() => ({ from: form.from, to: form.to }), [form.from, form.to]);
+  const setPeriod = next => setForm(old => ({ ...old, ...next }));
+  const [choosing, setChoosing] = useState(false);
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState('');
-  // The paste panel: null when closed, else the text it starts with and why it opened.
-  const [paste, setPaste] = useState(() => (state?.paste ? { text: state.paste, reason: `Rows from ${state.from}. Check the columns, then add the rows.` } : null));
 
   const used = rows.map((row, index) => ({ row, index })).filter(item => filled(item.row));
   const pettyOpening = petty ? used.filter(({ row }) => entryOf(row.entry) === 'Opening balance').reduce((sum, { row }) => sum + (toNumber(row.amount) || 0), 0) : 0;
@@ -214,8 +207,8 @@ function Editor({ module, config, notify, onSaved }) {
   const balance = useMemo(() => runningBalance(module, rows, openingValue), [module, rows, openingValue]);
   const payload = useMemo(() => ({
     period_from: period.from, period_to: period.to, opening_balance: petty ? pettyOpening : (toNumber(opening) ?? null), note,
-    rows: used.map(({ row }) => toPayloadRow(fields, row)),
-  }), [period, opening, note, used, fields, petty, pettyOpening]);
+    rows: used.map(({ row }) => toPayloadRow(fields, withOwnColumns(row, layout, fields))),
+  }), [period, opening, note, used, layout, fields, petty, pettyOpening]);
   const signature = JSON.stringify(payload);
   const reviewed = review && review.signature === signature;
   const serverIssues = reviewed ? review.issues : [];
@@ -232,29 +225,9 @@ function Editor({ module, config, notify, onSaved }) {
     return [[module === 'income' ? 'Received' : 'Spent', sum('amount')]];
   }, [used, module, petty]);
 
-  const setCell = (index, key, value) => setRows(old => old.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
-  const addRows = (count = 1) => setRows(old => [...old, ...Array.from({ length: count }, blankRow)]);
-  const removeRow = index => setRows(old => (old.length > 1 ? old.filter((_, i) => i !== index) : [blankRow()]));
-
-  const addParsed = (parsed, startRow = null) => {
-    const next = fillRows(rows, parsed, startRow, cellValue, blankRow, filled, config.combine);
-    setRows(next);
-    // No period chosen yet: take it from the pasted dates.
-    const dates = next.map(row => toIsoDate(row.date)).filter(date => date && date <= today()).sort();
-    if (!period.from && !period.to && dates.length) setPeriod({ from: dates[0], to: dates[dates.length - 1] });
-    notify?.([`${parsed.body.length} row(s) pasted.`, parsed.leftOut.length && `Not used: ${parsed.leftOut.join(', ')}.`].filter(Boolean).join(' '));
-  };
-  const onCellPaste = (index, column) => event => {
-    const text = event.clipboardData?.getData('text/plain') || '';
-    if (!/[\t\n]/.test(text.trim())) return;
-    event.preventDefault();
-    // Column names are matched by name; plain cells fill the table from this cell.
-    const parsed = parseGrid(text, fields, { startCol: column, pasteFields: config.pasteFields });
-    if (!parsed.body.length) { notify?.('Only column names were copied. Copy the rows under them too.', 'info'); return; }
-    const missing = parsed.header && parsed.columns.length > 1 ? missingColumns(fields, config.needs, parsed.columns.map(field => field?.key)) : [];
-    if (parsed.sure && !missing.length) { addParsed(parsed, index); return; }
-    setPaste({ text, reason: 'The pasted columns are not the same as the table. Choose where each one goes.' });
-  };
+  // Job orders, staff and banks link to the ERP by name; the review checks them again on the server.
+  const marks = index => Object.fromEntries(fields.filter(field => choices?.known?.[field.list] && String(rows[index][field.key] ?? '').trim())
+    .map(field => [field.key, choices.known[field.list].has(String(rows[index][field.key]).trim().toLowerCase()) ? 'linked' : 'missing']));
 
   const check = async () => {
     if (!period.from || !period.to) { notify?.('Choose the period first (step 1).', 'error'); return; }
@@ -276,7 +249,7 @@ function Editor({ module, config, notify, onSaved }) {
       if (!result?.ok) { setReview({ signature, issues: result?.issues || [], ok: false }); notify?.('Some rows need fixing first.', 'error'); return; }
       notify?.(`${result.saved} historical record(s) saved.`);
       await Promise.all(['historical-records', 'historical-audit', 'cash-board', 'petty-cash', 'petty-cash-claims', 'import-batches', 'module'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
-      setRows(Array.from({ length: 5 }, blankRow)); setReview(null); setNote('');
+      table.reset(); setReview(null); setForm(EMPTY_FORM);
       onSaved?.();
     } catch (error) { notify?.(error.message, 'error'); } finally { setBusy(''); }
   };
@@ -288,9 +261,9 @@ function Editor({ module, config, notify, onSaved }) {
       <div className="hist-period" data-no-float>
         <label>Month<input type="month" max={today().slice(0, 7)} aria-label="Month of the records" onChange={e => { if (!e.target.value) return; const [from, to] = monthBounds(e.target.value); setPeriod({ from, to }); }} /></label>
         <span className="hist-or">or</span>
-        <label>From<input type="date" max={today()} value={period.from} aria-label="Period from" onChange={e => setPeriod(old => ({ ...old, from: e.target.value }))} /></label>
-        <label>To<input type="date" max={today()} value={period.to} aria-label="Period to" onChange={e => setPeriod(old => ({ ...old, to: e.target.value }))} /></label>
-        <label className="hist-note">Note (optional)<input value={note} placeholder="e.g. From the 2024 cash book" aria-label="Note" onChange={e => setNote(e.target.value)} /></label>
+        <label>From<input type="date" max={today()} value={period.from} aria-label="Period from" onChange={e => setPeriod({ from: e.target.value })} /></label>
+        <label>To<input type="date" max={today()} value={period.to} aria-label="Period to" onChange={e => setPeriod({ to: e.target.value })} /></label>
+        <label className="hist-note">Note (optional)<input value={note} placeholder="e.g. From the 2024 cash book" aria-label="Note" onChange={e => setForm(old => ({ ...old, note: e.target.value }))} /></label>
       </div>
       {period.from && period.to && period.to < period.from && <p className="ins-error">The end date is before the start date.</p>}
     </section>
@@ -301,47 +274,17 @@ function Editor({ module, config, notify, onSaved }) {
         ? <p className="ins-hint">Add an <b>Opening balance</b> row for each staff member holding money. Total: <b>{money(pettyOpening)}</b>.</p>
         : <div className="hist-period" data-no-float>
           <label>{module === 'income' ? 'Income before this period (optional)' : 'Cash and bank balance at the start (optional)'}
-            <input inputMode="decimal" value={opening} placeholder="0" aria-label="Opening balance" onChange={e => setOpening(e.target.value)} /></label>
-          
+            <input inputMode="decimal" value={opening} placeholder="0" aria-label="Opening balance" onChange={e => setForm(old => ({ ...old, opening: e.target.value }))} /></label>
         </div>}
     </section>
 
     <section className="ins-panel" id="hist-step-3">
-      <StepTitle n={3} extra={<small>{used.length} row(s)</small>}>Enter the old transactions</StepTitle>
-      <p className="ins-hint">Type here or paste from Excel (Ctrl+V).</p>
-      <div className="ins-actions hist-tools">
-        <button className="ins-btn" onClick={() => setPaste(open => (open ? null : { text: '' }))}><ClipboardPaste size={15} />Paste from Excel</button>
-        <button className="ins-btn" onClick={() => addRows(1)}><Plus size={15} />Add row</button>
-        <button className="ins-btn" onClick={() => addRows(10)}><Plus size={15} />Add 10 rows</button>
-        <button className="ins-btn" onClick={() => downloadTemplate(module, config)}><Download size={15} />Blank Excel sheet</button>
-      </div>
-      {paste && <PasteColumns key={paste.text} fields={fields} pasteFields={config.pasteFields} needs={config.needs} initialText={paste.text} reason={paste.reason} onAdd={parsed => { addParsed(parsed); setPaste(null); }} onClose={() => setPaste(null)} />}
-      <div className="ins-table-wrap hist-grid-wrap" data-no-float>
-        <table className="ins-table hist-grid">
-          <thead><tr><th>#</th>{fields.map(field => <th key={field.key} className={field.wide ? 'wide' : ''}>{field.label}{field.required && <span className="hist-req">*</span>}</th>)}<th className="num">{balanceLabel}</th><th /></tr></thead>
-          <tbody>{rows.map((row, index) => {
-            const problems = [...(local[index] || []), ...(issuesByIndex[index] || [])];
-            return <tr key={row.id} className={problems.length ? 'di-row-error' : ''}>
-              <td className="hist-no">{index + 1}</td>
-              {fields.map((field, column) => <td key={field.key} className={field.wide ? 'wide' : ''}>
-                {field.type === 'entry'
-                  ? <select value={row.entry || ''} aria-label={`${field.label} row ${index + 1}`} onChange={e => setCell(index, 'entry', e.target.value)} onPaste={onCellPaste(index, column)}>
-                    <option value="">—</option>{ENTRIES.map(entry => <option key={entry}>{entry}</option>)}
-                    {row.entry && !ENTRIES.includes(row.entry) && <option>{row.entry}</option>}
-                  </select>
-                  : <input value={row[field.key] || ''} type={field.type === 'date' && (!row.date || toIsoDate(row.date) === row.date) ? 'date' : 'text'}
-                    inputMode={field.type === 'number' ? 'decimal' : undefined} list={field.list ? `hist-${field.list}` : undefined}
-                    className={field.type === 'number' ? 'num' : ''} aria-label={`${field.label} row ${index + 1}`}
-                    onChange={e => setCell(index, field.key, e.target.value)} onPaste={onCellPaste(index, column)} />}
-              </td>)}
-              <td className="num hist-balance">{index in balance.byRow ? money(balance.byRow[index]) : ''}</td>
-              <td><button className="ins-btn hist-del" aria-label={`Delete row ${index + 1}`} title="Delete row" onClick={() => removeRow(index)}><X size={14} /></button></td>
-            </tr>;
-          })}</tbody>
-        </table>
-      </div>
+      <StepTitle n={3} extra={table.created && <small>{used.length} of {rows.length} row(s) filled</small>}>{table.created ? 'Fill in your table' : 'Make your table'}</StepTitle>
+      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={config.oneOf} table={table} onDone={() => setChoosing(false)} />}
+      {table.created && !choosing && <EntryTable table={table} marks={marks} bad={index => Boolean(local[index] || issuesByIndex[index])} onColumns={() => setChoosing(true)}
+        end={{ label: balanceLabel, className: () => 'hist-balance', text: index => (index in balance.byRow ? money(balance.byRow[index]) : '') }} />}
       {Object.keys(local).length > 0 && <ul className="hist-list hist-local">{Object.entries(local).slice(0, 8).map(([index, list]) => <li key={index}>Row {Number(index) + 1}: {list.join('; ')}</li>)}</ul>}
-      <div className="ins-actions hist-tools"><button className="ins-btn primary" disabled={busy === 'check' || !used.length} onClick={check}><Search size={15} />{busy === 'check' ? 'Checking…' : 'Review the records'}</button></div>
+      {table.created && !choosing && <div className="ins-actions hist-tools"><button className="ins-btn primary" disabled={busy === 'check' || !used.length} onClick={check}><Search size={15} />{busy === 'check' ? 'Checking…' : 'Review the records'}</button></div>}
     </section>
 
     <section className="ins-panel" id="hist-step-4">

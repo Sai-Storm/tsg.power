@@ -1,7 +1,7 @@
 import { normalizeKey, normalizeValue, recordKey } from './importSchemas.js';
 
 // Historical records for the ERP's other modules (job orders, customers,
-// machines, staff…): rows typed or pasted into a grid, checked in the browser
+// machines, staff…): rows typed into a table, checked in the browser
 // against what is already in the ERP, then saved as one undoable batch.
 //
 // rows:      [{ line, values: { fieldKey: text } }]  (only filled rows)

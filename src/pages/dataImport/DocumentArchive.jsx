@@ -7,7 +7,7 @@ import {
 import { confirmDialog } from '../../components/AskDialog.jsx';
 import { MAX_FILE_MB, MODULE_LABELS, fileSize, openArchived, shortDate } from './shared.js';
 
-const CATEGORIES = ['Invoice', 'Receipt', 'Quotation', 'Contract', 'Service report', 'Bank statement', 'Ledger / accounts', 'Staff record', 'Excel import', 'Other'];
+const CATEGORIES = ['Invoice', 'Receipt', 'Quotation', 'Contract', 'Service report', 'Bank statement', 'Ledger / accounts', 'Staff record', 'Excel file', 'Other'];
 const RELATED = ['customers', 'suppliers', 'jobs', 'invoices', 'quotations', 'machines', 'fixed-assets', 'staff', 'inventory', 'expenses', 'cash-entries', 'salary', 'other'];
 const EMPTY_FORM = { title: '', category: 'Invoice', module: '', record: '', document_date: '', reference: '', notes: '' };
 
@@ -88,7 +88,7 @@ export default function DocumentArchive({ isAdmin, notify }) {
         <label className="di-drop small" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); pick(event.dataTransfer.files); }}>
           <input ref={inputRef} type="file" multiple accept=".pdf,.xlsx,.xlsm,.xls,.csv,application/pdf" onChange={event => pick(event.target.files)} />
           <Upload size={24} />
-          <b>{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose PDF files or drop them here'}</b>
+          <b>{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose PDF or Excel files, or drop them here'}</b>
           <small>{files.length ? files.map(file => file.name).join(', ') : `PDF or Excel, up to ${MAX_FILE_MB} MB each`}</small>
         </label>
         <div className="di-form">
@@ -115,7 +115,7 @@ export default function DocumentArchive({ isAdmin, notify }) {
       <h2 className="ins-title"><Archive size={18} />Archive <small>{all.length.toLocaleString('en-US')} document{all.length === 1 ? '' : 's'}</small></h2>
       <div className="ins-filters">
         <label className="ins-grow">Search<span className="ins-search"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Title, reference, customer, notes…" /></span></label>
-        <label>Category<select value={category} onChange={event => setCategory(event.target.value)}><option value="">All</option>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
+        <label>Category<select value={category} onChange={event => setCategory(event.target.value)}><option value="">All</option>{[...new Set([...CATEGORIES, ...all.map(doc => doc.category).filter(Boolean)])].map(c => <option key={c}>{c}</option>)}</select></label>
       </div>
       {docs.isError && <p className="ins-error">{/archived_documents|storage_bucket|record_/.test(docs.error?.message || '') ? 'The archive tables are not up to date. Run the newest files in supabase/migrations, then reload.' : docs.error?.message}</p>}
       {!docs.isLoading && !docs.isError && !shown.length && <p className="ins-empty" style={{ marginTop: 12 }}>{all.length ? 'No documents match.' : 'No documents archived yet.'}</p>}

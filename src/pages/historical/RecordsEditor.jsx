@@ -1,52 +1,40 @@
 import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ClipboardPaste, Columns3, Download, Link2, Plus, Save, Undo2, X } from 'lucide-react';
+import { Check, Save, Undo2 } from 'lucide-react';
 import {
   createImportBatch, finishImportBatch, historicalBatchRows, historicalBatches, importExistingRows, importLookupIndex, importOpeningStock,
   importRecords, importedItemsBySku, lookupNames, undoImport,
 } from '../../api/client.js';
 import { confirmDialog } from '../../components/AskDialog.jsx';
-import { LOOKUP_SOURCES, normalizeKey, recordKey, toIsoDate, toNumber } from '../../lib/importSchemas.js';
-import { fillRows, parseGrid } from '../../lib/gridPaste.js';
-import { missingColumns } from '../../lib/historyFields.js';
+import { LOOKUP_SOURCES, normalizeKey, recordKey } from '../../lib/importSchemas.js';
+import { withOwnColumns } from '../../lib/oldTable.js';
 import { entryCounts, prepareEntryRows } from '../../lib/recordEntry.js';
-import { blankRow, downloadTemplate, filled, shortDate, today } from '../dataImport/shared.js';
-import PasteColumns from './PasteColumns.jsx';
+import { filled, shortDate, today } from '../dataImport/shared.js';
+import EntryTable from './EntryTable.jsx';
+import TableMaker from './TableMaker.jsx';
+import useOldTable from './useOldTable.js';
 
 // Historical records for job orders, customers, machines, staff, stock…:
-// rows typed or pasted from Excel are stored in their own module, and names in
-// linking columns (customer, machine, staff, job order, supplier, item) are
+// rows typed into a table the person makes are stored in their own module, and
+// names in linking columns (customer, machine, staff, job order, supplier, item) are
 // matched to the records already in the ERP.
 
 const StepTitle = ({ n, children, extra }) => <h2 className="ins-title di-step-title"><span className="di-step-no">{n}</span>{children}{extra}</h2>;
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
-const DEFAULT_COLUMNS = 8;
-
-function cellValue(field, raw) {
-  const text = String(raw ?? '').trim();
-  if (!text) return '';
-  if (field.type === 'date') return toIsoDate(text) || text;
-  if (field.type === 'number') { const n = toNumber(text); return n == null ? text : String(n); }
-  if (field.type === 'select') return field.options.find(option => normalizeKey(option) === normalizeKey(text)) || text;
-  return text;
-}
+const EMPTY_FORM = { asOf: '', note: '' };
 
 const refreshKeys = ['module', 'historical-batches', 'historical-audit', 'import-lookups', 'lookup-names', 'import-existing', 'import-batches', 'receivables', 'low-stock'];
 
-export default function RecordsEditor({ module, config, notify, onSaved }) {
+export default function RecordsEditor({ module, config, userId, notify, onSaved }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const schema = config.schema;
   const fields = schema.fields;
-  const [asOf, setAsOf] = useState('');
-  const [note, setNote] = useState('');
-  // Rows sent from a stored Excel file (Import old data → Excel files) arrive already pasted.
-  const { state } = useLocation();
-  const [rows, setRows] = useState(() => Array.from({ length: 5 }, blankRow));
-  const [allColumns, setAllColumns] = useState(false);
-  // The paste panel: null when closed, else the text it starts with and why it opened.
-  const [paste, setPaste] = useState(() => (state?.paste ? { text: state.paste, reason: `Rows from ${state.from}. Check the columns, then add the rows.` } : null));
+  const table = useOldTable(module, schema, userId, EMPTY_FORM);
+  const { rows, layout, form, setForm } = table;
+  const { asOf, note } = form;
+  const [choosing, setChoosing] = useState(false);
   const [progress, setProgress] = useState(null);
   const [failures, setFailures] = useState([]);
 
@@ -72,35 +60,13 @@ export default function RecordsEditor({ module, config, notify, onSaved }) {
   const used = rows.map((row, index) => ({ row, index })).filter(item => filled(item.row));
   const prepared = useMemo(() => prepareEntryRows({
     schema, target: module, asOf,
-    rows: used.map(({ row, index }) => ({ line: index + 1, values: row })),
+    rows: used.map(({ row, index }) => ({ line: index + 1, values: withOwnColumns(row, layout, fields) })),
     lookups: lookupKeys.length ? (lookupIndex.data || {}) : {}, existing: existingIndex,
-  }), [schema, module, asOf, used, lookupKeys.length, lookupIndex.data, existingIndex]);
+  }), [schema, fields, layout, module, asOf, used, lookupKeys.length, lookupIndex.data, existingIndex]);
   const byIndex = Object.fromEntries(prepared.map(row => [row.line - 1, row]));
   const counts = entryCounts(prepared);
   const checking = lookupIndex.isFetching || existing.isFetching;
   const loadError = lookupIndex.error || existing.error;
-
-  const shown = fields.filter((field, i) => allColumns || i < DEFAULT_COLUMNS || field.required || used.some(({ row }) => String(row[field.key] ?? '').trim()));
-  const hidden = fields.length - shown.length;
-
-  const setCell = (index, key, value) => setRows(old => old.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
-  const addRows = count => setRows(old => [...old, ...Array.from({ length: count }, blankRow)]);
-  const removeRow = index => setRows(old => (old.length > 1 ? old.filter((_, i) => i !== index) : [blankRow()]));
-  const addParsed = (parsed, startRow = null) => {
-    setRows(old => fillRows(old, parsed, startRow, cellValue, blankRow, filled));
-    notify?.([`${parsed.body.length} row(s) pasted.`, parsed.leftOut.length && `Not used: ${parsed.leftOut.join(', ')}.`].filter(Boolean).join(' '));
-  };
-  const onCellPaste = (index, column) => event => {
-    const text = event.clipboardData?.getData('text/plain') || '';
-    if (!/[\t\n]/.test(text.trim())) return;
-    event.preventDefault();
-    // Column names are matched by name; plain cells fill the columns on screen from this one.
-    const parsed = parseGrid(text, fields, { order: shown, startCol: column });
-    if (!parsed.body.length) { notify?.('Only column names were copied. Copy the rows under them too.', 'info'); return; }
-    const missing = parsed.header && parsed.columns.length > 1 ? missingColumns(fields, null, parsed.columns.map(field => field?.key)) : [];
-    if (parsed.sure && !missing.length) { addParsed(parsed, index); return; }
-    setPaste({ text, reason: 'The pasted columns are not the same as the table. Choose where each one goes.' });
-  };
 
   const save = async () => {
     const creates = prepared.filter(row => row.action === 'create');
@@ -142,10 +108,8 @@ export default function RecordsEditor({ module, config, notify, onSaved }) {
       // Rows that could not be saved stay in the table with the reason.
       const failedLines = new Set(failed.map(item => item.line));
       setFailures(failed);
-      setRows(old => {
-        const keep = old.filter((row, index) => failedLines.has(index + 1));
-        return [...keep, ...Array.from({ length: Math.max(1, 5 - keep.length) }, blankRow)];
-      });
+      table.reset(rows.filter((row, index) => failedLines.has(index + 1)));
+      if (!failed.length) setForm(EMPTY_FORM);
       notify?.(failed.length ? `${saved} saved, ${failed.length} could not be saved: see the table.` : `${saved} historical record(s) saved into ${config.label}.`, failed.length ? 'error' : 'success');
       await Promise.all(refreshKeys.map(key => queryClient.invalidateQueries({ queryKey: [key] })));
       if (!failed.length) onSaved?.();
@@ -154,69 +118,24 @@ export default function RecordsEditor({ module, config, notify, onSaved }) {
     } finally { setProgress(null); }
   };
 
-  const status = row => {
-    if (!row) return null;
-    if (row.action === 'error') return <span className="ins-tag hist-st-error">Fix</span>;
-    if (row.action === 'skip') return <span className="ins-tag hist-st-skip" title={row.note}>Skip</span>;
-    return <span className="ins-tag hist-st-ready">Ready</span>;
-  };
+  const STATUS = { error: ['Fix', 'hist-st-error'], skip: ['Skip', 'hist-st-skip'], create: ['Ready', 'hist-st-ready'] };
   const problemRows = prepared.filter(row => row.action === 'error' || row.action === 'skip' || row.warnings.length);
 
   return <>
     <section className="ins-panel" id="hist-step-1">
       <StepTitle n={1}>Historical date</StepTitle>
       <div className="hist-period" data-no-float>
-        <label>As of (optional)<input type="date" max={today()} value={asOf} aria-label="Historical date" onChange={e => setAsOf(e.target.value)} /></label>
-        <label className="hist-note">Note (optional)<input value={note} placeholder="e.g. From the 2024 job register" aria-label="Note" onChange={e => setNote(e.target.value)} /></label>
-        
+        <label>As of (optional)<input type="date" max={today()} value={asOf} aria-label="Historical date" onChange={e => setForm(old => ({ ...old, asOf: e.target.value }))} /></label>
+        <label className="hist-note">Note (optional)<input value={note} placeholder="e.g. From the 2024 job register" aria-label="Note" onChange={e => setForm(old => ({ ...old, note: e.target.value }))} /></label>
       </div>
     </section>
 
     <section className="ins-panel" id="hist-step-2">
-      <StepTitle n={2} extra={<small>{used.length} row(s)</small>}>Enter the old records</StepTitle>
-      <p className="ins-hint">Type here or paste from Excel (Ctrl+V). {lookupKeys.length > 0 && <><Link2 size={14} className="hist-inline-icon" /> Names of other records link automatically (green = found).</>}</p>
-      <div className="ins-actions hist-tools">
-        <button className="ins-btn" onClick={() => setPaste(open => (open ? null : { text: '' }))}><ClipboardPaste size={15} />Paste from Excel</button>
-        <button className="ins-btn" onClick={() => addRows(1)}><Plus size={15} />Add row</button>
-        <button className="ins-btn" onClick={() => addRows(10)}><Plus size={15} />Add 10 rows</button>
-        {(hidden > 0 || allColumns) && <button className="ins-btn" onClick={() => setAllColumns(all => !all)}><Columns3 size={15} />{allColumns ? 'Fewer columns' : `All columns (+${hidden})`}</button>}
-        <button className="ins-btn" onClick={() => downloadTemplate(module, config)}><Download size={15} />Blank Excel sheet</button>
-      </div>
-      {paste && <PasteColumns key={paste.text} fields={fields} initialText={paste.text} reason={paste.reason} onAdd={parsed => { addParsed(parsed); setPaste(null); }} onClose={() => setPaste(null)} />}
+      <StepTitle n={2} extra={table.created && <small>{used.length} of {rows.length} row(s) filled</small>}>{table.created ? 'Fill in your table' : 'Make your table'}</StepTitle>
       {lookupKeys.map((name, i) => <datalist key={name} id={`hist-lk-${name}`}>{(names[i]?.data || []).slice(0, 2000).map(value => <option key={value} value={value} />)}</datalist>)}
-      <div className="ins-table-wrap hist-grid-wrap" data-no-float>
-        <table className="ins-table hist-grid">
-          <thead><tr><th>#</th>{shown.map(field => <th key={field.key} className={field.type === 'text' && /description|scope|work|findings|note|address/i.test(field.key) ? 'wide' : ''}>
-            {field.label}{field.required && <span className="hist-req">*</span>}{field.type === 'lookup' && <Link2 size={12} className="hist-link-icon" aria-label="links to another module" />}</th>)}<th>Status</th><th /></tr></thead>
-          <tbody>{rows.map((row, index) => {
-            const checked = byIndex[index];
-            return <tr key={row.id} className={checked?.action === 'error' ? 'di-row-error' : ''}>
-              <td className="hist-no">{index + 1}</td>
-              {shown.map((field, column) => {
-                const value = row[field.key] || '';
-                const link = checked?.links[field.key];
-                const label = `${field.label} row ${index + 1}`;
-                return <td key={field.key} className={field.type === 'text' && /description|scope|work|findings|note|address/i.test(field.key) ? 'wide' : ''}>
-                  {field.type === 'select'
-                    ? <select value={value} aria-label={label} onChange={e => setCell(index, field.key, e.target.value)} onPaste={onCellPaste(index, column)}>
-                      <option value="">{field.default ? `— (${field.default})` : '—'}</option>{field.options.map(option => <option key={option}>{option}</option>)}
-                      {value && !field.options.includes(value) && <option>{value}</option>}
-                    </select>
-                    : <input value={value} aria-label={label}
-                      type={field.type === 'date' && (!value || toIsoDate(value) === value) ? 'date' : 'text'}
-                      inputMode={field.type === 'number' ? 'decimal' : undefined}
-                      list={field.type === 'lookup' ? `hist-lk-${field.lookup}` : undefined}
-                      className={[field.type === 'number' ? 'num' : '', link === 'linked' ? 'hist-linked' : link === 'missing' ? 'hist-missing' : ''].join(' ').trim() || undefined}
-                      title={link === 'linked' ? 'Linked to the record in the ERP' : link === 'missing' ? 'Not found in the ERP' : undefined}
-                      onChange={e => setCell(index, field.key, e.target.value)} onPaste={onCellPaste(index, column)} />}
-                </td>;
-              })}
-              <td>{status(checked)}</td>
-              <td><button className="ins-btn hist-del" aria-label={`Delete row ${index + 1}`} title="Delete row" onClick={() => removeRow(index)}><X size={14} /></button></td>
-            </tr>;
-          })}</tbody>
-        </table>
-      </div>
+      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={schema.oneOf} note={schema.note} table={table} onDone={() => setChoosing(false)} />}
+      {table.created && !choosing && <EntryTable table={table} marks={index => (lookupIndex.data && byIndex[index]?.links) || {}} bad={index => byIndex[index]?.action === 'error'} onColumns={() => setChoosing(true)}
+        end={{ label: 'Status', text: index => STATUS[byIndex[index]?.action]?.[0], className: index => `ins-tag ${STATUS[byIndex[index]?.action]?.[1]}` }} />}
     </section>
 
     <section className="ins-panel" id="hist-step-3">
