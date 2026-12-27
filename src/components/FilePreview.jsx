@@ -5,7 +5,7 @@ import { printInWindow } from '../lib/filePreview.js';
 import { previewRows, saveXlsx } from '../excel.js';
 import './filePreview.css';
 
-const MAX_ROWS = 200;
+const FEW_ROWS = 200;
 // "2026-12" reads as "December 2026" in a choice list.
 const pickLabel = value => (/^\d{4}-\d{2}$/.test(value)
   ? new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })
@@ -152,6 +152,7 @@ function PagePreview({ item, notify, onClose }) {
 
 function ExcelPreview({ item, notify, onClose }) {
   const [index, setIndex] = useState(0);
+  const MAX_ROWS = item.maxRows || FEW_ROWS;
   // A sheet with "pick" columns (e.g. Month and Bank) gets a drop-down for each:
   // choose a value to see only its rows. The downloaded file keeps every row.
   const [picked, setPicked] = useState({});
@@ -161,7 +162,7 @@ function ExcelPreview({ item, notify, onClose }) {
   const sheet = useMemo(() => (picks.length
     ? { ...whole, rows: whole.rows.filter(row => picks.every(({ column }) => !picked[column] || String(row[column] ?? '') === picked[column])) }
     : whole), [whole, picks, picked]);
-  const view = useMemo(() => previewRows(sheet, MAX_ROWS), [sheet]);
+  const view = useMemo(() => previewRows(sheet, MAX_ROWS), [sheet, MAX_ROWS]);
   const openSheet = i => { setIndex(i); setPicked({}); };
   const download = () => {
     // A stored file downloads as it is; a made one is built from its sheets.

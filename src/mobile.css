@@ -96,7 +96,6 @@ html[data-theme] .app-shell :is(.hr-tabs,.di-tabs){display:flex;flex-wrap:nowrap
 html[data-theme] .app-shell :is(.hr-tabs,.di-tabs)::-webkit-scrollbar{display:none}
 html[data-theme] .app-shell :is(.hr-tabs,.di-tabs)>button{flex:1 0 auto;justify-content:center;min-height:42px;padding:0 14px;font-size:14px;white-space:nowrap}
 html[data-theme] .app-shell .hr-tabs>button:not(.active){color:var(--ui-muted)}
-html[data-theme] .app-shell .hist-modules a{min-height:42px}
 
 /* ---- Figures: two in a row instead of one long column ---- */
 html[data-theme] .app-shell .ins-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -107,7 +106,6 @@ html[data-theme] .app-shell .ins-tile span{font-size:13px}
 html[data-theme] .app-shell .ins-two{grid-template-columns:minmax(0,1fr)}
 html[data-theme] .app-shell .ins-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 html[data-theme] .app-shell .ins-title{flex-wrap:wrap;gap:4px 8px;font-size:17px}
-html[data-theme] .app-shell .di-hist-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 
 /* ---- Filters: full width, two in a row where they fit ---- */
 html[data-theme] .app-shell .ins-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -148,10 +146,10 @@ html[data-theme] .app-shell .phone-cards td.empty-state{text-align:center;paddin
 html[data-theme] .app-shell .cb-table:not(.phone-cards) :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--ui-card)!important}
 
 /* Row cards on HR, stock and money pages: a name and its small note go under each other */
-html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;justify-items:end;align-items:start}
-html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]::before{grid-row:1/span 6}
-html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]>*{grid-column:2}
-html[data-theme] .app-shell .ins-table:not(.hist-grid) td[data-label]:empty{display:none}
+html[data-theme] .app-shell .ins-table td[data-label]{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;justify-items:end;align-items:start}
+html[data-theme] .app-shell .ins-table td[data-label]::before{grid-row:1/span 6}
+html[data-theme] .app-shell .ins-table td[data-label]>*{grid-column:2}
+html[data-theme] .app-shell .ins-table td[data-label]:empty{display:none}
 
 /* Grey text straight on the page background was too pale */
 html[data-theme] .app-shell :is(.page-heading p,.page-heading .eyebrow,.page-footer){color:var(--ui-muted)}
@@ -237,7 +235,6 @@ html[data-theme] .app-shell :is(.cb-toggle,.news-filters,.ts-toggle) button{min-
 html[data-theme] .app-shell .news-filters{width:100%}
 html[data-theme] .app-shell .news-filters button{flex:1;padding-inline:8px;font-size:15px}
 html[data-theme] .app-shell .ts-nav button{min-width:46px;min-height:46px}
-html[data-theme] .app-shell .hist-modules a{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px}
 html[data-theme] .app-shell .page-content :is(.icon-button,.ops-link,.news-admin button){min-width:44px;min-height:44px}
 html[data-theme] .app-shell .page-content :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color]),select){min-height:44px}
 html[data-theme] .app-shell .page-content :is(.search-box,.ops-search,.cb-search) input{min-height:0}

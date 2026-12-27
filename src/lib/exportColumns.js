@@ -1,21 +1,19 @@
 import { humanizeKey } from './format.js';
 import { HISTORY_FIELDS } from './historyFields.js';
-import { IMPORT_TARGETS } from './importSchemas.js';
+import { LIST_FIELDS } from './listFields.js';
 
-// Columns of the Excel lists that old data can also be entered into. The first
-// columns are the ones of the old-data table, same names and same order
-// (importSchemas.js / historyFields.js); after them come the ERP's own columns,
-// such as stock value or status, that old data does not have.
+// Columns of the Excel lists: first the fixed columns (listFields.js /
+// historyFields.js), then the ones the ERP works out, such as stock value.
 //
-// from:  field of the old-data table → column of the list (default: the same name),
-//        a function (row → value), or null for a column that only old data has
+// from:  column → field of the record (default: the same name), a function
+//        (row → value), or null for a column that is not in this list
 // extra: the ERP's own columns: a name, or [name, header]
 
 const received = row => /receipt/i.test(row.type || '');
 const person = key => row => (row[key] === 'Unassigned' ? '' : row[key]);
 const reference = key => row => row.old_reference || row[key];
 const INVOICE = {
-  fields: IMPORT_TARGETS.receivables.fields,
+  fields: LIST_FIELDS.invoices,
   from: { old_ref: 'number', job_id: 'job_order', customer_id: 'customer', original_amount: 'invoice_amount', total: 'outstanding', note: null },
   extra: [],
 };
@@ -26,18 +24,18 @@ const EXPENSE = {
 };
 
 export const LIST_COLUMNS = {
-  customers: { fields: IMPORT_TARGETS.customers.fields, extra: ['code', 'machines'] },
-  suppliers: { fields: IMPORT_TARGETS.suppliers.fields, extra: ['number', 'items_supplied', 'qty_bought', 'purchase_value', 'last_purchase'] },
-  machines: { fields: IMPORT_TARGETS.machines.fields, from: { customer_id: 'customer' }, extra: [['number', 'Machine code']] },
-  inventory: { fields: IMPORT_TARGETS.inventory.fields, from: { supplier_id: 'supplier_name', opening_qty: 'qty_on_hand' }, extra: ['issued', 'stock_value', 'stock_status'] },
-  'fixed-assets': { fields: IMPORT_TARGETS['fixed-assets'].fields, from: { supplier_id: 'supplier_name', assigned_to: person('assigned_to_name') }, extra: ['code', 'in_use', 'available'] },
-  staff: { fields: IMPORT_TARGETS.staff.fields, extra: ['short_name', 'age', 'national_id', 'active_jobs'] },
+  customers: { fields: LIST_FIELDS.customers, extra: ['code', 'machines'] },
+  suppliers: { fields: LIST_FIELDS.suppliers, extra: ['number', 'items_supplied', 'qty_bought', 'purchase_value', 'last_purchase'] },
+  machines: { fields: LIST_FIELDS.machines, from: { customer_id: 'customer' }, extra: [['number', 'Machine code']] },
+  inventory: { fields: LIST_FIELDS.inventory, from: { supplier_id: 'supplier_name', opening_qty: 'qty_on_hand' }, extra: ['issued', 'stock_value', 'stock_status'] },
+  'fixed-assets': { fields: LIST_FIELDS['fixed-assets'], from: { supplier_id: 'supplier_name', assigned_to: person('assigned_to_name') }, extra: ['code', 'in_use', 'available'] },
+  staff: { fields: LIST_FIELDS.staff, extra: ['short_name', 'age', 'national_id', 'active_jobs'] },
   jobs: {
-    fields: IMPORT_TARGETS.jobs.fields,
+    fields: LIST_FIELDS.jobs,
     from: { customer_id: 'customer_name', machine_id: 'machine_code', team_leader: person('team_leader_name'), assigned_to: person('assigned_to_name') },
     extra: ['customer_phone', 'machine_label', 'quotation_number', 'supporting_staff', ['vehicle_label', 'Vehicle']],
   },
-  'service-reports': { fields: IMPORT_TARGETS['service-reports'].fields, from: { job_id: 'job_order', technician: 'technician_names' }, extra: ['customer', 'prepared_by'] },
+  'service-reports': { fields: LIST_FIELDS['service-reports'], from: { job_id: 'job_order', technician: 'technician_names' }, extra: ['customer', 'prepared_by'] },
   invoices: INVOICE,
   income: INVOICE,
   expenses: EXPENSE,
@@ -56,23 +54,11 @@ export const LIST_COLUMNS = {
   },
 };
 
-// Which list an old-data module is exported as, when the name differs.
-const LIST_OF = { receivables: 'invoices', 'cash-bank': 'cash-entries', 'petty-cash': 'petty-cash-claims', income: null, 'opening-stock': null };
-// Columns of the lists that a person filled in: they are kept as own columns.
-const TYPED = ['quotation_number', 'supporting_staff', 'vehicle_label', 'team_leader_name', 'remarks', 'job_purpose'];
-/** Column names the ERP works out by itself in the Excel files of a module (Stock value, Balance…). */
-export function workedOutColumns(module) {
-  const list = LIST_COLUMNS[module in LIST_OF ? LIST_OF[module] : module];
-  const names = (list?.extra || []).map(item => (Array.isArray(item) ? item : [item, humanizeKey(item)])).filter(([key]) => !TYPED.includes(key)).map(([, header]) => header);
-  return [...names, ...(module === 'cash-bank' ? ['Balance', 'Source', 'Nature'] : []), ...(module === 'receivables' ? ['Days overdue'] : []),
-    ...(module === 'jobs' ? ['Invoiced', 'Received', 'Outstanding', 'Expenses', 'Petty cash claims', 'Service reports'] : [])];
-}
-
 const isEmpty = value => value == null || value === '' || (Array.isArray(value) && !value.length);
 
 /**
  * The columns of one list as [{ header, type, value(row) }], or null when the
- * list has no old-data table. ERP columns without any value are left out.
+ * list has no fixed columns. ERP columns without any value are left out.
  */
 export function listColumns(resource, rows) {
   const list = LIST_COLUMNS[resource];

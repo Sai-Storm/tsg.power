@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, CircleDollarSign, FileDown, HandCoins, History, Plus, ReceiptText, Undo2, Wallet, X } from 'lucide-react';
+import { Ban, Check, CircleDollarSign, FileDown, HandCoins, Plus, ReceiptText, Undo2, Wallet, X } from 'lucide-react';
 import {
   apiRequest, cancelPettyCash, cancelPettyCashClaim, closePettyCash, issuePettyCash, listBanks, listPettyCash, listPettyCashClaims,
   listStaffShortNames, myStaffRecord, repayPettyCashClaims, reviewPettyCashClaim, settingLists, submitPettyCashClaim,
@@ -58,7 +57,6 @@ export default function PettyCash({ user, notify }) {
     <div className="page-heading ins-heading">
       <div><div className="eyebrow">MONEY</div><h1>Petty cash</h1>
         <p>{finance ? 'Give petty cash, check the claims with their vouchers, repay them and sign off when the work is done.' : 'Claim what you spend from your petty cash with the voucher. Approved claims are repaid to you; at sign-off you return the petty cash.'}</p></div>
-      {finance && <Link className="secondary-button" to="/historical-records/petty-cash"><History size={15} />Add historical records</Link>}
     </div>
     <div className="cb-toggle hr-tabs" role="tablist">
       {tabs.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={14} />{label}

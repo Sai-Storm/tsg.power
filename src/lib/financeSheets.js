@@ -4,7 +4,7 @@
 // function master_cash_book() and the petty cash lists.
 
 import { historyColumn, historyColumns, historyRow } from './historyFields.js';
-import { IMPORT_TARGETS } from './importSchemas.js';
+import { LIST_FIELDS } from './listFields.js';
 
 const num = value => Number(value) || 0;
 
@@ -124,7 +124,7 @@ export function masterDataSheets(book, label) {
 export function cashBookSheets(book, label, subtitle = '') {
   const rows = bookLines(book);
   const opening = num(book?.opening);
-  // The columns come from historyFields.js, so they are the same as the blank sheets for old data.
+  // The columns come from historyFields.js.
   const line = (module, row, extra) => historyRow(module, { date: row.date, reference: row.reference || '', category: row.category, income_type: row.category, job: row.job_order || '',
     party: row.party || '', paid_to: row.party || '', description: row.description || '', method: row.method || 'Not recorded', paid_by: row.method || 'Not recorded',
     bank: row.bank || '', bank_reference: row.bank_reference || '', ...extra });
@@ -186,8 +186,7 @@ export function pettyCashTotals(floats = [], claims = [], from, to) {
 }
 
 /**
- * Petty cash book: one line for each time money was given, spent or returned,
- * with the same columns as the blank sheet for old petty cash.
+ * Petty cash book: one line for each time money was given, spent or returned.
  */
 export function pettyCashBookSheet(floats = [], claims = [], from = '', to = '9999-12-31', label = '') {
   const lines = [
@@ -202,9 +201,9 @@ export function pettyCashBookSheet(floats = [], claims = [], from = '', to = '99
     columns: historyColumns('petty-cash'), rows: lines.map(line => historyRow('petty-cash', line)) };
 }
 
-// Columns of old invoices that are not known for this list of open invoices.
-const RECEIVABLE_FIELDS = IMPORT_TARGETS.receivables.fields.filter(field => !['payment_terms', 'status', 'po_number', 'attention', 'note'].includes(field.key));
-/** Open invoices, with the same columns as the blank sheet for old unpaid invoices. */
+// Invoice columns that this list of open invoices does not have are left out.
+const RECEIVABLE_FIELDS = LIST_FIELDS.invoices.filter(field => !['payment_terms', 'status', 'po_number', 'attention', 'note'].includes(field.key));
+/** Open invoices, with the columns of the Invoice Excel. */
 export function receivablesSheet(receivables = [], subtitle = '') {
   const value = { old_ref: 'number', job_id: 'job_number', customer_id: 'customer', date: 'date', due_date: 'due_date', original_amount: 'total', received: 'received', total: 'outstanding' };
   const at = key => RECEIVABLE_FIELDS.findIndex(field => field.key === key);

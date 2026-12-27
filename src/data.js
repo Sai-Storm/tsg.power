@@ -41,7 +41,7 @@ export const navigation = [
   { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'My profile', path: '/profile', icon: UserRound, roles: ['Admin', 'Finance', 'Staff'] },
   { label: 'Settings', path: '/settings', icon: Settings2, roles: ['Admin'] },
-  { label: 'Import old data', path: '/data-import', icon: FileUp, roles: ['Admin', 'Finance'] },
+  { label: 'Old data files', path: '/data-import', icon: FileUp, roles: ['Admin', 'Finance'] },
   { label: 'Recycle bin', path: '/recycle-bin', icon: PackageCheck, roles: ['Admin'] },
 ];
 

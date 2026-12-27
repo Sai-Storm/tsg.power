@@ -2,7 +2,6 @@ import { supabase, requireSupabase } from './supabase.js';
 import { signInWithPassword } from './auth.js';
 import { BIRTHDAY_SETTING_KEYS, birthdaySettingsFrom, birthdaySettingsToValues } from '../lib/birthdaySettings.js';
 import { listColumns } from '../lib/exportColumns.js';
-import { normalizeKey } from '../lib/importSchemas.js';
 import { humanizeKey, printableValue } from '../lib/format.js';
 import { DROPDOWN_KEYS } from '../lib/dropdownLists.js';
 import { COMPANY_SETTING_KEYS, applyCompany, companyFromSettings, companyToSettings, refreshCompany } from '../lib/company.js';
@@ -63,16 +62,16 @@ const WRITE_COLUMNS = {
   customers: ['name', 'trading_name', 'customer_type', 'tax_number', 'contact_person', 'designation', 'phone', 'email', 'additional_contacts', 'billing_address', 'service_sites', 'payment_terms', 'credit_limit', 'status', 'notes'],
   quotations: ['date', 'valid_until', 'customer_id', 'machine_id', 'attention', 'job_type', 'prepared_by', 'scope_of_work', 'items', 'service_charge', 'travel_fee', 'tax_rate', 'advance_percent', 'payment_terms', 'terms', 'acceptance_evidence', 'subtotal', 'tax', 'total', 'status'],
   jobs: ['job_date', 'job_type', 'status', 'department', 'customer_id', 'site_location', 'quotation_id', 'customer_approval', 'payment_terms', 'title', 'machine_id', 'equipment_type', 'equipment_model', 'serial_number', 'description', 'scope_of_work', 'expected_result', 'special_instructions', 'planned_start_date', 'planned_end_date', 'site_visit_date', 'team_leader', 'assigned_to', 'assigned_employees', 'supporting_staff', 'vehicle_id', 'assignment_date', 'responsibilities', 'job_amount', 'service_charge', 'travel_fee', 'additional_charges', 'note', 'notes', 'cancellation_reason'],
-  'service-reports': ['job_id', 'service_date', 'started_at', 'finished_at', 'technicians', 'customer_complaint', 'findings', 'work_done', 'parts_used', 'test_results', 'recommendations', 'attachments', 'customer_representative', 'customer_acceptance', 'acceptance_notes', 'technician_signature', 'customer_signature', 'status', 'notes'],
-  machines: ['name', 'customer_id', 'site_location', 'machine_type', 'brand', 'model', 'serial_no', 'capacity', 'capacity_unit', 'fuel_type', 'meter_hours', 'install_date', 'warranty_start', 'warranty_until', 'next_service_date', 'status', 'attachments', 'notes'],
-  inventory: ['sku', 'name', 'category', 'specification', 'unit', 'warehouse', 'supplier_id', 'reorder_level', 'cost_price', 'sell_price', 'status', 'attachments', 'notes'],
+  'service-reports': ['job_id', 'service_date', 'started_at', 'finished_at', 'technicians', 'customer_complaint', 'findings', 'work_done', 'parts_used', 'test_results', 'recommendations', 'attachments', 'customer_representative', 'customer_acceptance', 'acceptance_notes', 'technician_signature', 'customer_signature', 'status'],
+  machines: ['name', 'customer_id', 'site_location', 'machine_type', 'brand', 'model', 'serial_no', 'capacity', 'capacity_unit', 'fuel_type', 'meter_hours', 'install_date', 'warranty_start', 'warranty_until', 'next_service_date', 'status', 'attachments'],
+  inventory: ['sku', 'name', 'category', 'specification', 'unit', 'warehouse', 'supplier_id', 'reorder_level', 'cost_price', 'sell_price', 'status', 'attachments'],
   'material-requests': ['job_id', 'required_date', 'requester_id', 'warehouse', 'items', 'note', 'status'],
-  suppliers: ['name', 'supplier_type', 'tax_number', 'contact', 'phone', 'email', 'address', 'payment_terms', 'currency', 'bank_beneficiary', 'bank_name', 'bank_account', 'bank_verified', 'status', 'documents', 'notes'],
+  suppliers: ['name', 'supplier_type', 'tax_number', 'contact', 'phone', 'email', 'address', 'payment_terms', 'currency', 'bank_beneficiary', 'bank_name', 'bank_account', 'bank_verified', 'status', 'documents'],
   invoices: ['customer_id', 'attention', 'po_number', 'job_id', 'quotation_id', 'service_report_id', 'date', 'due_date', 'payment_terms', 'items', 'tax_rate', 'subtotal', 'tax', 'service_charge', 'travel_fee', 'additional_charges', 'discount', 'total', 'status'],
   expenses: ['category', 'office_type', 'job_id', 'supplier_id', 'supplier_name', 'employee_id', 'date', 'amount', 'currency', 'description', 'payment_source', 'advance_id', 'receipt_file', 'exception_reason', 'status', 'approved_by', 'approved_at', 'reimbursed_at'],
   'cash-entries': ['type', 'date', 'account', 'reference_type', 'source_id', 'job_id', 'counterparty', 'amount', 'method', 'bank_id', 'team_leader_id', 'remarks', 'description', 'attachment', 'status', 'posted_at'],
-  'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'quantity', 'unit_cost', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments', 'notes'],
-  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth', 'reports_to', 'notes'],
+  'fixed-assets': ['name', 'asset_tag', 'category', 'purchase_date', 'supplier_id', 'quantity', 'unit_cost', 'purchase_cost', 'residual_value', 'useful_life', 'depreciation_method', 'accumulated_depreciation', 'net_book_value', 'location', 'assigned_to', 'condition', 'status', 'warranty_until', 'attachments'],
+  staff: ['name', 'short_name', 'phone', 'email', 'designation', 'join_date', 'salary', 'status', 'profile_id', 'blood_group', 'emergency_contact', 'date_of_birth', 'reports_to'],
   salary: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   salaries: ['staff_id', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'paid_on', 'payment_method', 'status', 'notes'],
   users: ['name', 'username', 'avatar', 'phone', 'role', 'is_active'],
@@ -176,7 +175,7 @@ const PRINT_COLUMNS = {
 };
 
 // Excel exports carry every business field (the PDF list above stays short to fit the page).
-// Lists that also have a blank sheet for old data are in lib/exportColumns.js.
+// Lists with fixed columns are in lib/exportColumns.js.
 const EXCEL_COLUMNS = {
   'material-requests': ['request', 'job_order', 'job_title', 'requested_by', 'date', 'items_display', 'status'],
   salary: ['voucher', 'staff_member', 'salary_month', 'basic_salary', 'ot_hours', 'ot_bonus', 'allowances', 'loan_deduction', 'deductions', 'net_pay', 'payment_method', 'paid_on', 'status'],
@@ -867,7 +866,7 @@ export async function exportModule(module, format, filters = {}) {
     const { downloadXlsx, guessColumnType } = await import('../excel.js');
     const title = (reportId || resource).replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
     const stamp = new Date().toLocaleString();
-    // Lists that have a blank sheet for old data use its column names and order.
+    // Some lists have fixed columns, always in the same order.
     const sheetOf = (name, sheetTitle, source, list, extra = []) => {
       const own = listColumns(source, list) || printKeys(list, source, EXCEL_COLUMNS).map(key => ({ header: humanizeKey(key), value: row => row[key] }));
       const shown = [...own.map(column => ({ ...column, value: row => printableValue(column.value(row)) })), ...extra.map(([header, value]) => ({ header, value }))];
@@ -904,66 +903,7 @@ export async function exportModule(module, format, filters = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Old-data import (Excel), opening balances and document archive (PDF)
-
-const IMPORT_TABLE = {
-  customers: 'customers', suppliers: 'suppliers', machines: 'machines', inventory: 'inventory_items',
-  'fixed-assets': 'fixed_assets', staff: 'staff', expenses: 'expenses', 'cash-entries': 'cash_entries',
-  receivables: 'invoices', jobs: 'jobs', 'service-reports': 'service_reports',
-  // Old income and old petty cash are saved as cash / bank lines.
-  income: 'cash_entries', 'petty-cash': 'cash_entries',
-};
-// Columns an import keeps although the normal forms never write them (old document numbers).
-const IMPORT_KEEP = { jobs: ['number'], 'service-reports': ['number'], receivables: ['number'], staff: ['employee_id'] };
-
-async function fetchAllRows(table, columns, apply = query => query) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const base = supabase.from(table).select(columns);
-    // Banks are switched off, not deleted: they have no deleted_at column.
-    const { data, error } = await apply(table === 'banks' ? base : base.is('deleted_at', null)).range(from, from + 999);
-    if (error) throw new Error(errorMessage(error));
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) return rows;
-  }
-}
-
-const importKey = normalizeKey;
-
-/** name/number -> id for a lookup source such as { table: 'customers', columns: ['name', 'number'] }. */
-export async function importLookupIndex(source) {
-  requireSupabase();
-  const rows = await fetchAllRows(source.table, ['id', ...source.columns].join(','));
-  const index = new Map();
-  for (const row of rows) for (const column of source.columns) {
-    const key = importKey(row[column]);
-    if (key && !index.has(key)) index.set(key, row.id);
-  }
-  return index;
-}
-
-/** Existing records of an import target (id + the given columns), to find duplicates and update them. */
-export async function importExistingRows(target, columns) {
-  requireSupabase();
-  const table = IMPORT_TABLE[target];
-  if (!table || !columns.length) return [];
-  return fetchAllRows(table, ['id', ...new Set(columns)].join(','));
-}
-
-export async function createImportBatch(payload) {
-  requireSupabase();
-  if (NOTES_MODULES.includes(payload.target)) await requireOldDataColumns(NOTES_SCHEMA);
-  const created_by = await currentUserId();
-  const { data, error } = await supabase.from('import_batches').insert({ ...clean(payload), created_by, status: 'Running' }).select('id').single();
-  if (error) throw new Error(/import_batches/.test(error.message || '') ? 'The import tables are missing. Run the newest files in supabase/migrations, then reload.' : errorMessage(error));
-  return data.id;
-}
-
-export async function finishImportBatch(id, payload) {
-  requireSupabase();
-  const { error } = await supabase.from('import_batches').update({ ...payload, status: 'Done' }).eq('id', id);
-  if (error) throw new Error(errorMessage(error));
-}
+// Old data files, opening cash and earlier imports
 
 export async function listImportBatches() {
   requireSupabase();
@@ -974,118 +914,8 @@ export async function listImportBatches() {
   return data || [];
 }
 
-// Historical records: old transactions typed in per module (income,
-// cash-bank, expenses, petty-cash), saved together as one undoable batch.
-// An older database would drop the bank / slip reference and the bank of an expense without saying so.
-const OLD_DATA_SCHEMA = '20261231960000';
-const NOTES_SCHEMA = '20261231970000';
-const NOTES_MODULES = ['suppliers', 'machines', 'inventory', 'fixed-assets', 'staff', 'service-reports'];
-async function requireOldDataColumns(needed = OLD_DATA_SCHEMA) {
-  if (String(await rpc('schema_version') || '') < needed) throw new Error('The database needs its latest update before old records can be saved. Ask the admin to run the newest file in supabase/migrations.');
-}
-export const saveHistoricalRecords = async (module, payload, checkOnly = false) => (await requireOldDataColumns(), rpc('save_historical_records', { p_module: module, p_payload: payload, p_check_only: checkOnly }));
-export const historicalRecords = module => rpc('historical_records', { p_module: module });
-export const updateHistoricalRecord = async (module, id, row, reason) => (await requireOldDataColumns(), rpc('update_historical_record', { p_module: module, p_id: id, p_row: row, p_reason: reason }));
-export const deleteHistoricalRecord = (module, id, reason) => rpc('delete_historical_record', { p_module: module, p_id: id, p_reason: reason });
-export const historicalAudit = (module, limit = 200) => rpc('historical_audit', { p_module: module, p_limit: limit });
-// Historical records of the other modules (job orders, customers…): their saves and rows.
-export async function historicalBatches(target) {
-  requireSupabase();
-  const { data, error } = await supabase.from('import_batches')
-    .select('id, target, period_from, period_to, note, total_rows, imported, failed, status, created_at, undone_at, by:profiles!import_batches_created_by_fkey(name)')
-    .eq('source', 'Historical entry').eq('target', target).order('created_at', { ascending: false }).limit(100);
-  if (error) throw new Error(errorMessage(error));
-  return data || [];
-}
-export async function historicalBatchRows(target, batchId) {
-  const table = IMPORT_TABLE[target];
-  if (!table || target === 'opening-stock') return [];
-  // Not every staff column may be read from the table itself (salary, notes).
-  return fetchAllRows(table, target === 'staff' ? 'id,name,phone,email,designation,join_date,status' : '*', query => query.eq('import_batch', batchId));
-}
-// Names to choose from when a column links to another module.
-const LOOKUP_NAME_COLUMNS = { customers: 'name', suppliers: 'name', staff: 'name', jobs: 'number', machines: 'serial_no, name', inventory: 'sku, name', banks: 'name' };
-export async function lookupNames(lookup) {
-  const source = LOOKUP_SOURCES_FOR_NAMES[lookup];
-  if (!source) return [];
-  const rows = await fetchAllRows(source, LOOKUP_NAME_COLUMNS[lookup]);
-  return [...new Set(rows.flatMap(row => Object.values(row)).filter(Boolean))].sort();
-}
-const LOOKUP_SOURCES_FOR_NAMES = { customers: 'customers', suppliers: 'suppliers', staff: 'staff', jobs: 'jobs', machines: 'machines', inventory: 'inventory_items', banks: 'banks' };
-// Suggestions for the money modules, and every name or number their links accept
-// (known: absent when a list could not be read, so nothing is marked wrongly).
-export const historicalChoices = async () => {
-  const [jobs, staff, banks, customers, suppliers] = (await Promise.allSettled([
-    fetchAllRows('jobs', 'number', query => query.order('created_at', { ascending: false })),
-    fetchAllRows('staff', 'name, short_name, employee_id', query => query.order('name')),
-    fetchAllRows('banks', 'name, account_number', query => query.eq('is_active', true).order('name')),
-    fetchAllRows('customers', 'name', query => query.order('name')),
-    fetchAllRows('suppliers', 'name', query => query.order('name')),
-  ])).map(result => (result.status === 'fulfilled' ? result.value : null));
-  const main = (rows, key) => [...new Set((rows || []).map(row => row[key]).filter(Boolean))].slice(0, 2000);
-  const known = rows => rows && new Set(rows.flatMap(row => Object.values(row)).filter(Boolean).map(value => String(value).trim().toLowerCase()));
-  return {
-    jobs: main(jobs, 'number'), staff: main(staff, 'name'), banks: main(banks, 'name'), customers: main(customers, 'name'), suppliers: main(suppliers, 'name'),
-    known: { jobs: known(jobs), staff: known(staff), banks: known(banks) },
-  };
-};
-
 export async function undoImport(id) {
   return rpc('undo_import', { p_batch: id });
-}
-
-/**
- * Insert many records tagged with the import batch. Rows go in batches of 50;
- * when a batch is refused each row is retried alone so one bad row does not
- * block the others. Returns [{ index, error }] for the rows that failed.
- */
-export async function importRecords(target, records, batchId, onProgress) {
-  requireSupabase();
-  const table = IMPORT_TABLE[target];
-  const resource = { receivables: 'invoices', income: 'cash-entries', 'petty-cash': 'cash-entries' }[target] || target;
-  const failed = [];
-  const keep = row => Object.fromEntries((IMPORT_KEEP[target] || []).filter(key => row[key] != null && row[key] !== '').map(key => [key, row[key]]));
-  const insert = rows => supabase.from(table).insert(rows.map(row => ({ ...preparePayload(resource, row), ...keep(row), import_batch: batchId })));
-  for (let start = 0; start < records.length; start += 50) {
-    const batch = records.slice(start, start + 50);
-    const { error } = await insert(batch);
-    if (error) {
-      for (const [offset, record] of batch.entries()) {
-        const { error: rowError } = await insert([record]);
-        if (rowError) failed.push({ index: start + offset, error: rowError.code === '23505' && /number|employee_id/.test(rowError.message) ? `${record.number || record.employee_id || 'This number'} is already used in the ERP` : errorMessage(rowError) });
-      }
-    }
-    onProgress?.(Math.min(start + 50, records.length), records.length);
-  }
-  return failed;
-}
-
-/** Update existing records: [{ id, patch }]. Returns [{ index, error }] for failures. */
-export async function importUpdates(target, updates, onProgress) {
-  requireSupabase();
-  const table = IMPORT_TABLE[target];
-  const failed = [];
-  for (const [index, { id, patch }] of updates.entries()) {
-    const payload = filterColumns(target, patch);
-    if (Object.keys(payload).length) {
-      const { error } = await supabase.from(table).update(payload).eq('id', id);
-      if (error) failed.push({ index, error: errorMessage(error) });
-    }
-    if (index % 10 === 9 || index === updates.length - 1) onProgress?.(index + 1, updates.length);
-  }
-  return failed;
-}
-
-/** Ids of the inventory items an import created, by SKU. */
-export async function importedItemsBySku(batchId) {
-  requireSupabase();
-  const rows = await fetchAllRows('inventory_items', 'id,sku', query => query.eq('import_batch', batchId));
-  return new Map(rows.map(row => [importKey(row.sku), row.id]));
-}
-
-export async function importOpeningStock(batchId, items) {
-  if (!items.length) return 0;
-  return rpc('import_opening_stock', { p_batch: batchId, p_items: items });
 }
 
 export async function getOpeningCash() {
@@ -1100,26 +930,6 @@ export async function getOpeningCash() {
 
 export async function setOpeningCash(asOf, accounts) {
   return rpc('set_opening_cash', { p_as_of: asOf || null, p_accounts: accounts });
-}
-
-/** Records a document can be linked to: [{ id, label }]. */
-const RECORD_OPTIONS = {
-  customers: { table: 'customers', columns: 'id,name,number', label: r => [r.name, r.number].filter(Boolean).join(' · ') },
-  suppliers: { table: 'suppliers', columns: 'id,name,number', label: r => [r.name, r.number].filter(Boolean).join(' · ') },
-  machines: { table: 'machines', columns: 'id,name,serial_no', label: r => [r.name, r.serial_no].filter(Boolean).join(' · ') },
-  'fixed-assets': { table: 'fixed_assets', columns: 'id,name,asset_tag', label: r => [r.name, r.asset_tag].filter(Boolean).join(' · ') },
-  staff: { table: 'staff', columns: 'id,name,employee_id', label: r => [r.name, r.employee_id].filter(Boolean).join(' · ') },
-  jobs: { table: 'jobs', columns: 'id,number,title', label: r => [r.number, r.title].filter(Boolean).join(' · ') },
-  quotations: { table: 'quotations', columns: 'id,number,date', label: r => [r.number, r.date].filter(Boolean).join(' · ') },
-  invoices: { table: 'invoices', columns: 'id,number,date,total', label: r => [r.number, r.date, r.total != null ? `${Number(r.total).toLocaleString('en-US')} MMK` : ''].filter(Boolean).join(' · ') },
-};
-export const LINKABLE_MODULES = Object.keys(RECORD_OPTIONS);
-export async function listRecordOptions(module) {
-  requireSupabase();
-  const source = RECORD_OPTIONS[module];
-  if (!source) return [];
-  const rows = await fetchAllRows(source.table, source.columns);
-  return rows.map(row => ({ id: row.id, label: source.label(row) || row.id })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export async function uploadArchiveFile(file) {
@@ -1158,10 +968,27 @@ export async function createArchivedDocument(payload) {
   return data;
 }
 
-export async function deleteArchivedDocument(id) {
+/** The stored file itself, as it was uploaded. */
+export async function archivedFile(doc) {
   requireSupabase();
-  const { error } = await supabase.from('archived_documents').delete().eq('id', id);
+  const inArchive = doc.storage_bucket === 'archive';
+  const path = inArchive ? doc.file_url : attachmentPath(doc.file_url);
+  if (!path) throw new Error('This file could not be found.');
+  const { data, error } = await supabase.storage.from(inArchive ? 'archive' : 'attachments').download(path);
+  if (error || !data) throw new Error(error?.message && error.message !== '{}' ? errorMessage(error) : 'This file could not be opened.');
+  return data;
+}
+
+/** Deletes the stored file and its line in the list. */
+export async function deleteArchivedDocument(doc) {
+  requireSupabase();
+  if (doc.storage_bucket === 'archive') {
+    const { error } = await supabase.storage.from('archive').remove([doc.file_url]);
+    if (error) throw new Error(errorMessage(error));
+  }
+  const { data, error } = await supabase.from('archived_documents').delete().eq('id', doc.id).select('id');
   if (error) throw new Error(errorMessage(error));
+  if (!data?.length) throw new Error('This file could not be deleted. Only an admin can delete files.');
 }
 
 // ---------------------------------------------------------------------------

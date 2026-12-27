@@ -1,99 +1,70 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, History, Landmark, Undo2 } from 'lucide-react';
+import { FileSpreadsheet, History, Landmark, Undo2 } from 'lucide-react';
 import { listImportBatches, undoImport } from '../api/client.js';
 import { confirmDialog } from '../components/AskDialog.jsx';
-import { IMPORT_TARGETS } from '../lib/importSchemas.js';
 import { isAdminRole } from '../lib/roles.js';
-import { HISTORY_MODULES, MODULE_GROUPS, canUseModule } from './HistoricalRecords.jsx';
-import DocumentArchive from './dataImport/DocumentArchive.jsx';
-import OpeningBalances from './dataImport/OpeningBalances.jsx';
-import { shortDate } from './dataImport/shared.js';
+import OldFiles from './dataImport/OldFiles.jsx';
+import OpeningCash from './dataImport/OpeningCash.jsx';
+import { FILE_TYPES, shortDate } from './dataImport/shared.js';
 import '../insights.css';
 import '../dataimport.css';
 
-// Import old data: historical records for every module (typed into a table the
-// person makes, stored in their own module and linked together), opening
-// balances, and an archive of old documents and Excel files.
+// Old data files: a store for old Excel files (upload, view, download, delete),
+// and the cash and bank balance the ERP starts from.
 
 export default function DataImport({ user, notify }) {
   const isAdmin = isAdminRole(user?.role);
-  const { state } = useLocation();
-  const [tab, setTab] = useState(['history', 'opening', 'archive'].includes(state?.tab) ? state.tab : 'history');
-  const tabs = [['history', History, 'Historical records'], ['opening', Landmark, 'Opening balances'], ['archive', Archive, 'Document archive']];
+  const [tab, setTab] = useState('files');
+  const tabs = [['files', FileSpreadsheet, 'Files'], ['opening', Landmark, 'Opening cash']];
   return <div className="ins-root di-root">
     <div className="page-heading ins-heading">
-      <div><div className="eyebrow">MANAGEMENT</div><h1>Import old data</h1><p>Bring your old records into the ERP.</p></div>
+      <div><div className="eyebrow">MANAGEMENT</div><h1>Old data files</h1><p>Keep your old Excel files here. View, download or delete them any time. They do not change the figures in the ERP.</p></div>
     </div>
     <div className="di-tabs" role="tablist">
       {tabs.map(([key, Icon, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={17} />{label}</button>)}
     </div>
-    {tab === 'history' && <HistoryHub isAdmin={isAdmin} notify={notify} />}
-    {tab === 'opening' && <OpeningBalances isAdmin={isAdmin} notify={notify} />}
-    {tab === 'archive' && <DocumentArchive isAdmin={isAdmin} notify={notify} />}
+    {tab === 'files' && <><OldFiles isAdmin={isAdmin} notify={notify} /><EarlierImports isAdmin={isAdmin} notify={notify} /></>}
+    {tab === 'opening' && <OpeningCash isAdmin={isAdmin} notify={notify} />}
   </div>;
 }
 
-// Every module, grouped: each opens its own historical records.
-function HistoryHub({ isAdmin, notify }) {
+const IMPORT_LABELS = { ...FILE_TYPES, 'cash-bank': 'Cash & bank', receivables: 'Unpaid invoices', 'opening-stock': 'Opening stock' };
+const FINANCE_CAN_UNDO = ['income', 'cash-bank', 'cash-entries', 'expenses', 'petty-cash', 'receivables', 'customers'];
+
+// Records that were imported into the ERP before this page only stored files.
+// They still count in the figures, so they can be taken out here. Hidden when there are none.
+function EarlierImports({ isAdmin, notify }) {
   const queryClient = useQueryClient();
-  const refresh = () => Promise.all(['import-batches', 'historical-batches', 'historical-records', 'module'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
-  return <>
-    <section className="ins-panel">
-      <h2 className="ins-title">Historical records<small>Pick a module, make your table and fill it in. Start with customers, staff and machines.</small></h2>
-      {MODULE_GROUPS.map(([group, keys]) => {
-        const allowed = keys.filter(key => canUseModule(key, isAdmin));
-        if (!allowed.length) return null;
-        return <div key={group} className="di-hist-group"><h3>{group}</h3>
-          <div className="di-hist-cards">
-            {allowed.map(key => <Link key={key} className="di-card hist-card" to={`/historical-records/${key}`}><History size={20} /><b>{HISTORY_MODULES[key].label}</b></Link>)}
-          </div>
-        </div>;
-      })}
-    </section>
-    <RecentImports isAdmin={isAdmin} notify={notify} onChanged={refresh} />
-  </>;
-}
-
-// ---------------------------------------------------------------------------
-// Recent saves and imports, each one undoable
-
-function RecentImports({ isAdmin, notify, onChanged }) {
   const batches = useQuery({ queryKey: ['import-batches'], queryFn: listImportBatches, staleTime: 20_000 });
   const [busy, setBusy] = useState('');
-  const list = batches.data || [];
-  if (batches.isError) return <section className="ins-panel"><h2 className="ins-title"><History size={18} />Recent saves</h2><p className="ins-error">{/import_batches/.test(batches.error?.message || '') ? 'The import tables are missing. Run the newest files in supabase/migrations, then reload.' : batches.error?.message}</p></section>;
+  const list = (batches.data || []).filter(batch => batch.status !== 'Undone' && (batch.status === 'Running' || batch.imported > 0 || batch.updated > 0));
   if (!list.length) return null;
 
   const undo = async batch => {
-    if (!await confirmDialog(`Undo the import of ${batch.file_name || 'this file'}?\n\nAdded records move to the recycle bin, updated records get their previous values back and opening stock is taken off.`, { title: 'Undo import', confirmLabel: 'Undo import', tone: 'danger' })) return;
+    if (!await confirmDialog(`Take the records of ${batch.file_name || 'this import'} out of the ERP?\n\nAdded records move to the recycle bin, changed records get their old values back and opening stock is taken off.`, { title: 'Undo import', confirmLabel: 'Undo import', tone: 'danger' })) return;
     setBusy(batch.id);
     try {
       const outcome = await undoImport(batch.id);
       notify?.(`Import undone: ${outcome?.removed ?? 0} removed, ${outcome?.restored ?? 0} restored.`);
-      await onChanged();
+      await Promise.all(['import-batches', 'module', 'cash-board', 'petty-cash', 'petty-cash-claims'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
     } catch (error) { notify?.(error.message, 'error'); } finally { setBusy(''); }
   };
 
   return <section className="ins-panel">
-    <h2 className="ins-title"><History size={18} />Recent saves</h2>
+    <h2 className="ins-title"><History size={18} />Old records already in the ERP</h2>
+    <p className="ins-hint" style={{ marginTop: 0 }}>These were imported before and still count in your figures. Undo takes them out.</p>
     <div className="ins-table-wrap"><table className="ins-table">
-      <thead><tr><th>Saved</th><th>Module</th><th className="num">Added</th><th className="num">Updated</th><th>When</th><th>Status</th><th /></tr></thead>
-      <tbody>{list.map(batch => {
-        const schema = IMPORT_TARGETS[batch.target];
-        const canUndo = batch.status !== 'Undone' && (batch.status === 'Running' || batch.imported > 0 || batch.updated > 0) && (isAdmin || !schema?.adminOnly);
-        return <tr key={batch.id}>
-          <td data-label="Saved"><b>{batch.file_name || '—'}</b>{batch.sheet && <small>sheet {batch.sheet}</small>}</td>
-          <td data-label="Module">{HISTORY_MODULES[batch.target]?.label || (batch.target === 'cash-entries' ? 'Cash & bank' : schema?.label || batch.target)}</td>
-          <td data-label="Added" className="num">{batch.imported}</td>
-          <td data-label="Updated" className="num">{batch.updated}</td>
-          <td data-label="When">{shortDate(batch.created_at)}<small>{batch.by?.name || ''}</small></td>
-          <td data-label="Status"><span className={`ins-tag ${batch.status === 'Undone' ? 'di-tag-undone' : ''}`}>{batch.status === 'Running' ? 'Interrupted' : batch.status}</span>{batch.undone_at && <small>{shortDate(batch.undone_at)}</small>}</td>
-          <td data-label="">{canUndo && <button className="ins-btn" disabled={busy === batch.id} onClick={() => undo(batch)}><Undo2 size={15} />{busy === batch.id ? 'Undoing…' : 'Undo'}</button>}</td>
-        </tr>;
-      })}</tbody>
+      <thead><tr><th>Import</th><th>Type</th><th className="num">Added</th><th className="num">Updated</th><th>When</th><th /></tr></thead>
+      <tbody>{list.map(batch => <tr key={batch.id}>
+        <td data-label="Import"><b>{batch.file_name || '—'}</b>{batch.sheet && <small>sheet {batch.sheet}</small>}{batch.status === 'Running' && <small>Interrupted</small>}</td>
+        <td data-label="Type">{IMPORT_LABELS[batch.target] || batch.target}</td>
+        <td data-label="Added" className="num">{batch.imported}</td>
+        <td data-label="Updated" className="num">{batch.updated}</td>
+        <td data-label="When">{shortDate(batch.created_at)}<small>{batch.by?.name || ''}</small></td>
+        <td data-label="">{(isAdmin || FINANCE_CAN_UNDO.includes(batch.target)) && <button className="ins-btn" disabled={busy === batch.id} onClick={() => undo(batch)}><Undo2 size={15} />{busy === batch.id ? 'Undoing…' : 'Undo'}</button>}</td>
+      </tr>)}</tbody>
     </table></div>
-    <p className="ins-hint">Undo is not possible once other records use the imported ones.</p>
+    <p className="ins-hint">Undo is not possible once other records use them.</p>
   </section>;
 }

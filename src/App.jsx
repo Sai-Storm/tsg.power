@@ -39,7 +39,6 @@ const Receivables = lazy(() => import('./pages/Receivables.jsx'));
 const Purchasing = lazy(() => import('./pages/Purchasing.jsx'));
 const ManagementReport = lazy(() => import('./pages/ManagementReport.jsx'));
 const DataImport = lazy(() => import('./pages/DataImport.jsx'));
-const HistoricalRecords = lazy(() => import('./pages/HistoricalRecords.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const LeaveOvertime = lazy(() => import('./pages/LeaveOvertime.jsx'));
 const NewsMoments = lazy(() => import('./pages/NewsMoments.jsx'));
@@ -61,7 +60,7 @@ function FilePreviewHost({ notify }) {
   return item && <Suspense fallback={null}><FilePreview item={item} notify={notify} onClose={close} /></Suspense>;
 }
 
-const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Import old data' };
+const PAGE_TITLES = { '/reports': 'Reports', '/cash-board': 'Cash board', '/job-profitability': 'Job profitability', '/receivables': 'Receivables', '/purchasing': 'Purchasing', '/management-report': 'Management report', '/data-import': 'Old data files' };
 
 // Full-screen loading screen (same look as the one in index.html).
 export function AppSplash({ title = 'Loading TSG Power', detail = 'Getting things ready for you' }) {
@@ -324,8 +323,7 @@ export default function App() {
             {['/my-expense-claims', '/my-claims', '/staff-claims', '/my-advances', '/advances', '/advance-overview'].map(path => <Route key={path} path={path} element={<Navigate to="/petty-cash" replace />} />)}
             <Route path="/management-report" element={financeOnly(<ManagementReport />)} />
             <Route path="/data-import" element={financeOnly(<DataImport user={user} notify={notify} />)} />
-            <Route path="/historical-records" element={<Navigate to="/historical-records/income" replace />} />
-            <Route path="/historical-records/:module" element={financeOnly(<HistoricalRecords user={user} notify={notify} />)} />
+            <Route path="/historical-records/*" element={<Navigate to="/data-import" replace />} />
             <Route path="/settings" element={adminOnly(<SettingsPage user={user} notify={notify} />)} />
             <Route path="/company-setup" element={<Navigate to="/settings" replace />} />
             <Route path="/leave-overtime" element={<LeaveOvertime user={user} notify={notify} />} />
