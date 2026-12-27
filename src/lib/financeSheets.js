@@ -202,8 +202,8 @@ export function pettyCashBookSheet(floats = [], claims = [], from = '', to = '99
     columns: historyColumns('petty-cash'), rows: lines.map(line => historyRow('petty-cash', line)) };
 }
 
-// Columns only the blank sheet has: they are not known for a list of open invoices.
-const RECEIVABLE_FIELDS = IMPORT_TARGETS.receivables.fields.filter(field => !['payment_terms', 'note'].includes(field.key));
+// Columns of old invoices that are not known for this list of open invoices.
+const RECEIVABLE_FIELDS = IMPORT_TARGETS.receivables.fields.filter(field => !['payment_terms', 'status', 'po_number', 'attention', 'note'].includes(field.key));
 /** Open invoices, with the same columns as the blank sheet for old unpaid invoices. */
 export function receivablesSheet(receivables = [], subtitle = '') {
   const value = { old_ref: 'number', job_id: 'job_number', customer_id: 'customer', date: 'date', due_date: 'due_date', original_amount: 'total', received: 'received', total: 'outstanding' };

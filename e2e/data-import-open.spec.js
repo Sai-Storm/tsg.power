@@ -79,7 +79,7 @@ async function withErp(page) {
   const answer = (part, value) => page.route(url => url.href.includes(part), route => (route.request().method() === 'OPTIONS' ? route.fallback() : route.fulfill(json(value))));
   await answer('/rest/v1/jobs', [{ number: 'TSG-1' }]);
   await answer('/rest/v1/customers', [{ id: 'c1', name: 'ACME' }]);
-  await answer('/rpc/schema_version', '20261231970000');
+  await answer('/rpc/schema_version', '20261231980000');
   await page.route(/rpc\/save_historical_records/, route => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     const body = route.request().postDataJSON(); sent.push(body);
@@ -165,10 +165,15 @@ test('every module can make its table', async ({ page }) => {
   const errors = await openAs(page, 'Admin', '/data-import');
   const links = await page.locator('a.hist-card').evaluateAll(cards => cards.map(card => card.getAttribute('href')));
   expect(links).toHaveLength(14);
+  const { startLayout } = await import('../src/lib/oldTable.js');
+  const { HISTORY_FIELDS } = await import('../src/lib/historyFields.js');
+  const { IMPORT_TARGETS } = await import('../src/lib/importSchemas.js');
   for (const link of links) {
+    const { fields } = { ...IMPORT_TARGETS, ...HISTORY_FIELDS }[link.split('/').pop()];
     await page.locator(`a.hist-card[href="${link}"], .hist-modules a[href="${link}"]`).first().click();
     await page.getByRole('button', { name: 'Create table', exact: true }).click();
     await expect(page.locator('.hist-grid tbody tr').first(), link).toBeVisible();
+    await expect(page.locator('.hist-grid thead th'), `${link}: every Excel column`).toHaveCount(startLayout(fields).length + 3);
   }
   expect(errors, 'no JavaScript errors').toEqual([]);
 });
@@ -246,4 +251,23 @@ test('phone: a long table is still visible after a reload', async ({ page }) => 
   await cell(page, 'Party row 50').scrollIntoViewIfNeeded();
   await expect(cell(page, 'Party row 50')).toHaveValue('ACME');
   await expect.poll(() => page.locator('#hist-step-3').evaluate(panel => getComputedStyle(panel).opacity)).toBe('1');
+});
+
+test("the ERP's own Invoice Excel becomes the same table; the paid invoice is skipped", async ({ page }) => {
+  const errors = await openAs(page, 'Finance', '/historical-records/receivables');
+  await withErp(page);
+  await page.reload();
+  const { listColumns } = await import('../src/lib/exportColumns.js');
+  const list = [
+    { number: 'INV-1', job_order: 'TSG-1', customer: 'ACME', date: '2024-01-05', due_date: '2024-01-19', invoice_amount: 1000, received: 400, outstanding: 600, payment_terms: '14 days', status: 'Partially paid', po_number: 'PO-7', attention: 'Ko Aung' },
+    { number: 'INV-2', customer: 'ACME', date: '2024-01-06', invoice_amount: 500, received: 500, outstanding: 0, status: 'Paid' }];
+  const columns = listColumns('invoices', list);
+  await choose(page, [{ name: 'Invoices', title: 'TSG Power Engineering · Invoices', subtitle: 'Exported', columns: columns.map(({ header, type }) => ({ header, type })), rows: list.map(row => columns.map(column => column.value(row) ?? '')) }]);
+  await page.getByRole('button', { name: 'Create table with 2 row(s)' }).click();
+  await expect(page.locator('.hist-grid thead th')).toHaveText(['#', ...['Customer', 'Invoice date'].reduce((heads, name) => heads.map(head => (head === name ? `${name}*` : head)), columns.map(column => column.header)), 'Check', '']);
+  await expect(cell(page, 'PO number row 1')).toHaveValue('PO-7');
+  await expect(page.locator('.hist-grid tbody tr').first()).toContainText('Ready');
+  await expect(page.locator('.hist-grid tbody tr').nth(1)).toContainText('Skip');
+  await expect(page.getByText('Fully paid: enter the money under Income')).toBeVisible();
+  expect(errors, 'no JavaScript errors').toEqual([]);
 });

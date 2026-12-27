@@ -14,7 +14,7 @@ import { normalizeKey, normalizeValue, recordKey } from './importSchemas.js';
 export function prepareEntryRows({ schema, target, rows, lookups, existing, asOf = '' }) {
   const seen = new Set();
   return rows.map(({ line, values }) => {
-    const record = {};
+    let record = {};
     const errors = [];
     const warnings = [];
     const links = {};
@@ -40,9 +40,13 @@ export function prepareEntryRows({ schema, target, rows, lookups, existing, asOf
     }
     if (target === 'machines' && !record.name && !record.brand && !record.model && !record.serial_no) errors.push('Needs at least a machine name, manufacturer, model or serial number');
 
-    let action = errors.length ? 'error' : 'create';
-    let note = '';
-    const key = errors.length ? '' : recordKey(record, schema.unique);
+    if (schema.complete) record = schema.complete(record);
+    const checked = errors.length || !schema.check ? {} : schema.check(record);
+    if (checked.error) errors.push(checked.error);
+
+    let action = errors.length ? 'error' : checked.skip ? 'skip' : 'create';
+    let note = checked.skip || '';
+    const key = action !== 'create' ? '' : recordKey(record, schema.unique);
     if (key) {
       const found = existing?.get(key);
       if (seen.has(key)) { action = 'skip'; note = 'Same as a row above'; }

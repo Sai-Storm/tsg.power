@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Link2, Plus, Table2, X } from 'lucide-react';
-import { MAX_ROWS, addOwnColumn, layoutColumns, moveColumn, ownTarget, rowCount } from '../../lib/oldTable.js';
+import { ArrowLeft, ArrowRight, Check, Link2, Plus, RotateCcw, Table2, X } from 'lucide-react';
+import { MAX_ROWS, addOwnColumn, layoutColumns, moveColumn, ownTarget, rowCount, startLayout } from '../../lib/oldTable.js';
 import ExcelTable from './ExcelTable.jsx';
 import { confirmDialog } from '../../components/AskDialog.jsx';
 
 export const isLinked = field => field.type === 'lookup' || ['jobs', 'staff', 'banks'].includes(field.list);
 
 // "Make your table": from an Excel sheet, or by hand: how many rows, which columns, and in which order.
-export default function TableMaker({ fields, oneOf, note, table, onDone, onFilled }) {
+export default function TableMaker({ fields, oneOf, worked, note, table, onDone, onFilled }) {
   const editing = table.created;
   const [count, setCount] = useState(() => (window.matchMedia?.('(max-width:720px)').matches ? '3' : '10'));
   const [layout, setLayout] = useState(table.layout);
@@ -16,6 +16,7 @@ export default function TableMaker({ fields, oneOf, note, table, onDone, onFille
   const columns = layoutColumns(layout, fields);
   const more = fields.filter(field => !layout.includes(field.key));
   const target = ownTarget(fields);
+  const sameAsExcel = startLayout(fields).every((key, i) => layout[i] === key);
   const needsOne = oneOf && !oneOf.some(key => layout.includes(key));
 
   const addOwn = () => { setLayout(old => addOwnColumn(old, fields, own)); setOwn(''); };
@@ -28,12 +29,15 @@ export default function TableMaker({ fields, oneOf, note, table, onDone, onFille
 
   return <div className="hist-maker" data-no-float>
     {note && <p className="ins-hint">{note}</p>}
-    {!editing && <><ExcelTable fields={fields} oneOf={oneOf} onOpen={setExcel} onCreate={({ layout: next, rows }) => { table.fill(next, rows); onFilled?.(rows); onDone?.(); }} />
+    {!editing && <><ExcelTable fields={fields} oneOf={oneOf} worked={worked} onOpen={setExcel} onCreate={({ layout: next, rows }) => { table.fill(next, rows); onFilled?.(rows); onDone?.(); }} />
       {!excel && <p className="hist-maker-or">or make it by hand</p>}</>}
     {!excel && <>{!editing && <label className="hist-maker-rows">Number of rows
       <input type="number" inputMode="numeric" min="1" max={MAX_ROWS} value={count} aria-label="Number of rows" onChange={event => setCount(event.target.value)} onBlur={() => setCount(String(rowCount(count)))} />
       <small>Up to {MAX_ROWS}. You can add more later.</small></label>}
     <h3>Your columns, in this order</h3>
+    {sameAsExcel
+      ? <p className="ins-hint">These are the columns of the ERP&apos;s own Excel file. Remove the ones you do not need.</p>
+      : <div className="ins-actions"><button type="button" className="ins-btn" onClick={() => setLayout(old => [...startLayout(fields), ...old.filter(key => !fields.some(field => field.key === key))])}><RotateCcw size={15} />Same columns as the ERP Excel</button></div>}
     <ol className="hist-maker-list">{columns.map((column, i) => <li key={column.key}>
       <button type="button" className="hist-maker-move" disabled={i === 0} aria-label={`Move ${column.label} earlier`} onClick={() => setLayout(old => moveColumn(old, i, -1))}><ArrowLeft size={16} /></button>
       <span title={column.help}>{column.label}{column.required && <i className="hist-req">*</i>}{isLinked(column) && <Link2 size={13} className="hist-link-icon" aria-label="links to another module" />}</span>

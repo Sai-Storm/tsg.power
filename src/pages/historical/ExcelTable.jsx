@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, Table2, X } from 'lucide-react';
-import { LEAVE_OUT, MAX_EXCEL_ROWS, buildTable, chooseTarget, firstTargets, missingFields, readTable } from '../../lib/excelTable.js';
+import { LEAVE_OUT, MAX_EXCEL_ROWS, buildTable, chooseTarget, firstTargets, isErpFile, missingFields, readTable } from '../../lib/excelTable.js';
 import { ownKey, ownTarget } from '../../lib/oldTable.js';
 import { readSpreadsheet } from '../../lib/sheetReader.js';
 import { MAX_FILE_MB } from '../dataImport/shared.js';
@@ -8,7 +8,7 @@ import { MAX_FILE_MB } from '../dataImport/shared.js';
 // "Create table from Excel": the ERP makes the same table as the sheet and the
 // person says which column is the date, the amount… The file is only read here;
 // it is not stored.
-export default function ExcelTable({ fields, oneOf, onCreate, onOpen }) {
+export default function ExcelTable({ fields, oneOf, worked, onCreate, onOpen }) {
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);       // { name, sheets }
   const [sheetNo, setSheetNo] = useState(0);
@@ -20,7 +20,9 @@ export default function ExcelTable({ fields, oneOf, onCreate, onOpen }) {
 
   const sheet = file?.sheets[sheetNo];
   const table = useMemo(() => (sheet ? readTable(sheet, header) : null), [sheet, header]);
-  const targets = useMemo(() => chosen || (table ? firstTargets(table.columns, fields) : []), [chosen, table, fields]);
+  const targets = useMemo(() => chosen || (table ? firstTargets(table.columns, fields, worked) : []), [chosen, table, fields, worked]);
+  const erpFile = table && isErpFile(table.columns, fields, worked);
+  const left = table ? table.columns.filter((_, i) => targets[i] === LEAVE_OUT).map(column => column.name) : [];
   const missing = table ? missingFields(targets, fields, oneOf) : [];
   const tooMany = table && table.rows.length > MAX_EXCEL_ROWS;
 
@@ -59,7 +61,8 @@ export default function ExcelTable({ fields, oneOf, onCreate, onOpen }) {
           </select></td>
         </tr>)}</tbody>
       </table></div>
-      <p className="ins-hint">Your own columns are saved inside {target.label}.</p>
+      {targets.some(key => key.startsWith(ownKey(''))) && <p className="ins-hint">Your own columns are saved inside {target.label}.</p>}
+      {left.length > 0 && <p className="ins-hint">Left out: {left.join(', ')}.{erpFile && ' The ERP works these out itself.'}</p>}
       {missing.length > 0 && <p className="ins-banner">The ERP needs: <b>{missing.map(field => field.label).join(oneOf?.includes(missing[0]?.key) && missing.length > 1 && !missing.some(field => field.required) ? ' or ' : ', ')}</b>. Choose the Excel column above, or fill it in by hand later.</p>}
       {tooMany && <p className="ins-error">One table takes {MAX_EXCEL_ROWS.toLocaleString('en-US')} rows. Split this sheet into smaller files.</p>}
       <div className="ins-actions"><button type="button" className="ins-btn primary" disabled={!table.rows.length || tooMany || targets.every(item => item === LEAVE_OUT)}

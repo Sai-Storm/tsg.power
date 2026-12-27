@@ -49,13 +49,26 @@ export function readTable(sheet, header = guessHeaderRow(sheet.rows)) {
   return { header, columns, rows: body };
 }
 
+/**
+ * Is this one of the ERP's own Excel files? Then every column is one of the
+ * module's or one the ERP works out (worked), and those are left out.
+ */
+export function isErpFile(columns, fields, worked = []) {
+  const known = new Set(fields.map(field => normalizeKey(field.label)));
+  const own = new Set(worked.map(normalizeKey));
+  const names = columns.map(column => normalizeKey(column.name));
+  const matched = names.filter(name => known.has(name)).length;
+  return matched >= Math.min(5, fields.length) && names.filter(name => !known.has(name) && !own.has(name)).length <= 4;
+}
+
 /** Where every Excel column goes at first: the ERP column of the same name, else an own column. */
-export function firstTargets(columns, fields) {
+export function firstTargets(columns, fields, worked = []) {
+  const leave = isErpFile(columns, fields, worked) ? new Set(worked.map(normalizeKey)) : new Set();
   const used = new Set();
   return columns.map(({ name }) => {
     const field = fields.find(item => !used.has(item.key) && normalizeKey(item.label) === normalizeKey(name) && normalizeKey(name));
     if (field) used.add(field.key);
-    return field ? field.key : ownKey(name);
+    return field ? field.key : leave.has(normalizeKey(name)) ? LEAVE_OUT : ownKey(name);
   });
 }
 

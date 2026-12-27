@@ -8,11 +8,11 @@ import { blankRow } from '../dataImport/shared.js';
 const read = (store, key) => { try { return JSON.parse(window[store].getItem(key)); } catch { return null; } };
 const write = (store, key, value) => { try { if (value == null) window[store].removeItem(key); else window[store].setItem(key, JSON.stringify(value)); } catch { /* storage is off */ } };
 
-export default function useOldTable(module, { fields, oneOf }, userId, emptyForm) {
-  const layoutKey = `tsg-old-columns-${module}`;
+export default function useOldTable(module, { fields }, userId, emptyForm) {
+  const layoutKey = `tsg-old-columns-2-${module}`;
   const draftKey = `tsg-old-draft-${userId || 'me'}-${module}`;
   const [draft] = useState(() => read('sessionStorage', draftKey));
-  const [layout, setLayout] = useState(() => cleanLayout(draft?.layout || read('localStorage', layoutKey), fields, oneOf));
+  const [layout, setLayout] = useState(() => cleanLayout(draft?.layout || read('localStorage', layoutKey), fields));
   // No rows: the table is not made yet.
   const [rows, setRows] = useState(() => (Array.isArray(draft?.rows) ? draft.rows : []));
   const [form, setForm] = useState(() => ({ ...emptyForm, ...draft?.form }));
@@ -43,7 +43,7 @@ export default function useOldTable(module, { fields, oneOf }, userId, emptyForm
   };
   /** The table made from an Excel sheet. The columns remembered for tables made by hand stay as they were. */
   const fill = (next, values) => {
-    setLayout(cleanLayout(next, fields, oneOf));
+    setLayout(cleanLayout(next, fields));
     setRows(values.map(value => ({ ...value, ...blankRow() })));
   };
   /** After saving, or to start again: only the given rows stay. */

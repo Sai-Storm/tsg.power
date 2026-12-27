@@ -26,7 +26,7 @@ test('cash board: Income, Expense and Petty cash book have exactly the old-data 
 test('Cash book and Receivables start with the old-data columns; what the ERP works out comes after', () => {
   const cashFields = labels(HISTORY_FIELDS['cash-bank'].fields);
   assert.deepEqual(headers(cash), [...cashFields, 'Balance', 'Type', 'Nature']);
-  assert.deepEqual([...headers(receivablesSheet([])).slice(0, -1), 'Payment terms', 'Note'], labels(IMPORT_TARGETS.receivables.fields));
+  assert.deepEqual([...headers(receivablesSheet([])).slice(0, -1), 'Payment terms', 'Status', 'PO number', 'Attention', 'Note'], labels(IMPORT_TARGETS.receivables.fields));
 });
 
 test('every list export starts with its old-data columns', () => {

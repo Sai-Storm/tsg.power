@@ -9,16 +9,16 @@ import { normalizeKey } from './importSchemas.js';
 export const MAX_ROWS = 100;
 const OWN = 'own:';
 export const ownKey = name => OWN + name;
-const START_COLUMNS = 10;
 
 /** The field that keeps the values of own columns, or undefined when the module has none. */
 export const ownTarget = fields => ['note', 'notes', 'description'].map(key => fields.find(field => field.key === key && field.type === 'text')).find(Boolean);
 
-export const startLayout = (fields, oneOf = []) => fields.filter((field, i) => i < START_COLUMNS || field.required || oneOf.includes(field.key)).map(field => field.key);
+/** Every column of the module, in the order of its working Excel file. */
+export const startLayout = fields => fields.map(field => field.key);
 
 /** A saved layout made safe: known columns once each, and every required one. */
-export function cleanLayout(saved, fields, oneOf) {
-  if (!Array.isArray(saved) || !saved.length) return startLayout(fields, oneOf);
+export function cleanLayout(saved, fields) {
+  if (!Array.isArray(saved) || !saved.length) return startLayout(fields);
   const known = new Set(fields.map(field => field.key));
   const target = ownTarget(fields);
   const kept = [...new Set(saved)].filter(key => known.has(key) || (target && typeof key === 'string' && key.startsWith(OWN) && key.length > OWN.length));

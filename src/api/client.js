@@ -914,7 +914,7 @@ const IMPORT_TABLE = {
   income: 'cash_entries', 'petty-cash': 'cash_entries',
 };
 // Columns an import keeps although the normal forms never write them (old document numbers).
-const IMPORT_KEEP = { jobs: ['number'], 'service-reports': ['number'] };
+const IMPORT_KEEP = { jobs: ['number'], 'service-reports': ['number'], receivables: ['number'], staff: ['employee_id'] };
 
 async function fetchAllRows(table, columns, apply = query => query) {
   const rows = [];
@@ -1052,7 +1052,7 @@ export async function importRecords(target, records, batchId, onProgress) {
     if (error) {
       for (const [offset, record] of batch.entries()) {
         const { error: rowError } = await insert([record]);
-        if (rowError) failed.push({ index: start + offset, error: errorMessage(rowError) });
+        if (rowError) failed.push({ index: start + offset, error: rowError.code === '23505' && /number|employee_id/.test(rowError.message) ? `${record.number || record.employee_id || 'This number'} is already used in the ERP` : errorMessage(rowError) });
       }
     }
     onProgress?.(Math.min(start + 50, records.length), records.length);

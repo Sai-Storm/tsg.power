@@ -8,6 +8,7 @@ import {
 } from '../../api/client.js';
 import { confirmDialog } from '../../components/AskDialog.jsx';
 import { LOOKUP_SOURCES, normalizeKey, recordKey } from '../../lib/importSchemas.js';
+import { workedOutColumns } from '../../lib/exportColumns.js';
 import { withOwnColumns } from '../../lib/oldTable.js';
 import { entryCounts, prepareEntryRows } from '../../lib/recordEntry.js';
 import { filled, shortDate, today } from '../dataImport/shared.js';
@@ -133,9 +134,9 @@ export default function RecordsEditor({ module, config, userId, notify, onSaved 
     <section className="ins-panel" id="hist-step-2">
       <StepTitle n={2} extra={table.created && <small>{used.length} of {rows.length} row(s) filled</small>}>{table.created ? 'Fill in your table' : 'Make your table'}</StepTitle>
       {lookupKeys.map((name, i) => <datalist key={name} id={`hist-lk-${name}`}>{(names[i]?.data || []).slice(0, 2000).map(value => <option key={value} value={value} />)}</datalist>)}
-      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={schema.oneOf} note={schema.note} table={table} onDone={() => setChoosing(false)} />}
+      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={schema.oneOf} worked={workedOutColumns(module)} note={schema.note} table={table} onDone={() => setChoosing(false)} />}
       {table.created && !choosing && <EntryTable table={table} marks={index => (lookupIndex.data && byIndex[index]?.links) || {}} bad={index => byIndex[index]?.action === 'error'} onColumns={() => setChoosing(true)}
-        end={{ label: 'Status', text: index => STATUS[byIndex[index]?.action]?.[0], className: index => `ins-tag ${STATUS[byIndex[index]?.action]?.[1]}` }} />}
+        end={{ label: 'Check', text: index => STATUS[byIndex[index]?.action]?.[0], className: index => `ins-tag ${STATUS[byIndex[index]?.action]?.[1]}` }} />}
     </section>
 
     <section className="ins-panel" id="hist-step-3">

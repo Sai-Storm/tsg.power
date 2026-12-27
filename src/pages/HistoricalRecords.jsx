@@ -8,6 +8,7 @@ import {
 import { confirmDialog, promptDialog } from '../components/AskDialog.jsx';
 import { IMPORT_TARGETS, toIsoDate, toNumber } from '../lib/importSchemas.js';
 import { CASH_CATEGORIES, ENTRIES, EXPENSE_CATEGORIES, HISTORY_FIELDS, INCOME_TYPES, METHODS, PAID_BY } from '../lib/historyFields.js';
+import { workedOutColumns } from '../lib/exportColumns.js';
 import { withOwnColumns } from '../lib/oldTable.js';
 import { isAdminRole } from '../lib/roles.js';
 import EntryTable from './historical/EntryTable.jsx';
@@ -44,7 +45,7 @@ export const HISTORY_MODULES = {
 };
 // The other modules use the field lists of importSchemas.js and are saved in the browser.
 const SCHEMA_MODULES = {
-  receivables: ['Unpaid invoices', '/receivables', 'Receivables', 'Invoices customers still owe from the old books. Each row links to its customer and job order.'],
+  receivables: ['Invoices (unpaid)', '/receivables', 'Receivables', 'Invoices customers still owe from the old books. Each row links to its customer and job order.'],
   jobs: ['Job orders', '/jobs', 'Job orders', 'Old job orders with their old numbers. Each row links to its customer, machine and staff by name.'],
   'service-reports': ['Service reports', '/service-reports', 'Service reports', 'Old service reports. Each row links to its job order by number and to the technician by name.'],
   machines: ['Machines', '/machines', 'Machines', 'Customer machines. Each row links to its customer by name.'],
@@ -285,7 +286,7 @@ function Editor({ module, config, choices, userId, notify, onSaved }) {
 
     <section className="ins-panel" id="hist-step-3">
       <StepTitle n={3} extra={table.created && <small>{used.length} of {rows.length} row(s) filled</small>}>{table.created ? 'Fill in your table' : 'Make your table'}</StepTitle>
-      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={config.oneOf} table={table} onDone={() => setChoosing(false)} onFilled={takePeriod} />}
+      {(!table.created || choosing) && <TableMaker key={String(table.created)} fields={fields} oneOf={config.oneOf} worked={workedOutColumns(module)} table={table} onDone={() => setChoosing(false)} onFilled={takePeriod} />}
       {table.created && !choosing && <EntryTable table={table} marks={marks} bad={index => Boolean(local[index] || issuesByIndex[index])} onColumns={() => setChoosing(true)}
         end={{ label: balanceLabel, className: () => 'hist-balance', text: index => (index in balance.byRow ? money(balance.byRow[index]) : '') }} />}
       {Object.keys(local).length > 0 && <ul className="hist-list hist-local">{Object.entries(local).slice(0, 8).map(([index, list]) => <li key={index}>Row {Number(index) + 1}: {list.join('; ')}</li>)}</ul>}

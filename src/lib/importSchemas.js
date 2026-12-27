@@ -7,6 +7,7 @@
 // unique: the fields that together identify a record already in the ERP.
 // adminOnly: master data only an admin may write.
 // oneOf: at least one of these columns must be in the table.
+// complete / check: fills in or refuses a whole record before it is saved.
 // extra: a value used when saving but not stored as a column of its own.
 // help: shown on the column name.
 // keep: columns stored even though the normal forms do not write them (old numbers).
@@ -125,7 +126,7 @@ export const IMPORT_TARGETS = {
     ],
   },
   staff: {
-    label: 'Staff', resource: 'staff', unique: ['name'], adminOnly: true,
+    label: 'Staff', resource: 'staff', unique: ['name'], adminOnly: true, keep: ['employee_id'],
     fields: [
       f('name', 'Full name', 'text', { required: true }),
       f('phone', 'Phone', 'phone'),
@@ -134,6 +135,10 @@ export const IMPORT_TARGETS = {
       f('join_date', 'Join date', 'date'),
       f('salary', 'Salary', 'number'),
       f('status', 'Status', 'select', { options: ['Active', 'Inactive'], default: 'Active', strict: true }),
+      f('employee_id', 'Employee ID', 'text', { help: 'Your old employee ID. Left empty: the ERP gives a new one.' }),
+      f('date_of_birth', 'Date of birth', 'date'),
+      f('blood_group', 'Blood group', 'select', { options: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] }),
+      f('emergency_contact', 'Emergency contact', 'text'),
       f('notes', 'Notes', 'text'),
     ],
   },
@@ -158,6 +163,8 @@ export const IMPORT_TARGETS = {
       f('planned_start_date', 'Start date', 'date'),
       f('planned_end_date', 'Completion date', 'date'),
       f('job_amount', 'Job amount', 'number'),
+      f('service_charge', 'Service charge', 'number'),
+      f('travel_fee', 'Travel fee', 'number'),
       f('additional_charges', 'Additional charges', 'number'),
       f('payment_terms', 'Payment terms', 'text'),
       f('description', 'Job description', 'text'),
@@ -187,23 +194,36 @@ export const IMPORT_TARGETS = {
   },
   // Income, cash & bank, expenses and petty cash have their columns in historyFields.js.
   receivables: {
-    label: 'Opening receivables (unpaid invoices)', resource: 'receivables', unique: ['customer_id', 'date', 'total'],
-    note: 'Each row becomes an issued invoice for the amount still unpaid, so Receivables and customer statements are right from day one. Old payments are not recorded as cash received.',
+    label: 'Opening receivables (unpaid invoices)', resource: 'receivables', unique: ['customer_id', 'date', 'total'], keep: ['number'], oneOf: ['total', 'original_amount'],
+    note: 'Same columns as the Invoice Excel. The unpaid part is saved. Paid and cancelled invoices are skipped: enter that money under Income, so it is not counted twice.',
     fields: [
-      f('old_ref', 'Invoice', 'text', { extra: true, help: 'Your old invoice number.' }),
+      f('old_ref', 'Invoice', 'text', { extra: true, help: 'Your old invoice number. Left empty: the ERP gives a new one.' }),
       f('job_id', 'Job order', 'lookup', { lookup: 'jobs' }),
       f('customer_id', 'Customer', 'lookup', { lookup: 'customers', required: true }),
       f('date', 'Invoice date', 'date', { required: true }),
       f('due_date', 'Due date', 'date'),
       f('original_amount', 'Invoice amount', 'number', { extra: true, help: 'The full amount of the old invoice.' }),
       f('received', 'Received', 'number', { extra: true, help: 'What the customer already paid before. Only written on the invoice, not added to cash.' }),
-      f('total', 'Outstanding', 'number', { required: true, positive: true, help: 'The amount still unpaid.' }),
+      f('total', 'Outstanding', 'number', { help: 'The amount still unpaid. Left empty: Invoice amount less Received.' }),
       f('payment_terms', 'Payment terms', 'text'),
+      f('status', 'Status', 'select', { options: ['Draft', 'Issued', 'Unpaid', 'Partially paid', 'Paid', 'Overdue', 'Cancelled', 'Void'], default: 'Issued' }),
+      f('po_number', 'PO number', 'text'),
+      f('attention', 'Attention', 'text'),
       f('note', 'Note', 'text', { extra: true }),
     ],
+    // What is still owed, and which invoices are not saved.
+    complete: record => (record.total == null && record.original_amount != null ? { ...record, total: record.original_amount - (record.received || 0) } : record),
+    check: record => {
+      if (/^(draft|cancelled|void)$/i.test(record.status || '')) return { skip: `${record.status} invoices are not saved` };
+      if (record.total == null) return { error: 'Outstanding or Invoice amount is needed' };
+      if (record.total < 0) return { error: 'Outstanding is less than 0' };
+      if (record.total === 0) return { skip: 'Fully paid: enter the money under Income' };
+      return {};
+    },
     // The invoice the ERP stores for one opening-balance row.
     transform: ({ old_ref, original_amount, received, note, ...invoice }) => ({
       ...invoice,
+      ...(old_ref ? { number: String(old_ref) } : {}),
       items: [{
         description: ['Opening balance', old_ref && `old invoice ${old_ref}`, original_amount && `original amount ${Number(original_amount).toLocaleString('en-US')}`, received && `already received ${Number(received).toLocaleString('en-US')}`, note].filter(Boolean).join(' · '),
         qty: 1, unit: 'lot', unit_price: invoice.total, discount: 0,
